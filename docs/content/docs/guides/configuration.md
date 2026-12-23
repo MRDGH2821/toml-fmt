@@ -1,0 +1,85 @@
+---
+description: Set up user config, project config, explicit --config files, and CLI overrides for toml-fmt.
+title: Configure toml-fmt
+---
+
+This guide shows how to place configuration files, override settings for a
+single run, and handle stdin input.
+
+## Create a project config
+
+Place project settings in `.config/toml-fmt.toml` (preferred) or
+`toml-fmt.toml` at the repository root. `toml-fmt` walks upward from each
+input file's directory until it finds one.
+
+```toml
+# .config/toml-fmt.toml
+toml_version = "v1.1.0"
+indent_style = "space"
+indent_width = 2
+line_width = 80
+end_of_line = "lf"
+insert_final_newline = true
+array_trailing_comma = true
+table_blank_lines = 1
+allowed_blank_lines = 2
+align_entries = false
+align_comments = false
+```
+
+If both `.config/toml-fmt.toml` and `toml-fmt.toml` exist in the same
+directory, `.config/toml-fmt.toml` wins.
+
+## Set personal defaults with XDG config
+
+To apply defaults across repositories that do not have a project config,
+create `$XDG_CONFIG_HOME/toml-fmt/config.toml` (or
+`$HOME/.config/toml-fmt/config.toml` when `XDG_CONFIG_HOME` is unset, empty,
+or relative):
+
+```toml
+indent_width = 4
+sort_method = "version_sort"
+```
+
+Project config files and `.editorconfig` override XDG user defaults.
+
+## Use an explicit config file
+
+Pass `--config <PATH>` to ignore both XDG and project config discovery:
+
+```sh
+toml-fmt --config ./strict.toml config.toml
+```
+
+`.editorconfig` still applies below the explicit config file, and explicit CLI
+flags still override it.
+
+## Override settings on the CLI
+
+Every TOML config key in `snake_case` maps to a `kebab-case` CLI flag:
+
+```sh
+toml-fmt --line-width 100 --align-entries --sort-keys=false config.toml
+```
+
+Use `=` when supplying an explicit boolean value (`--sort-keys=false`). Passing
+`--sort-keys` without `=` sets it to `true`.
+
+## Format from stdin with project config
+
+When reading from stdin (no path argument or `-`), `toml-fmt` starts upward
+config and `.editorconfig` discovery from your current working directory:
+
+```sh
+cat Cargo.toml | toml-fmt --diff
+```
+
+## Verify key spelling
+
+`toml-fmt` rejects unknown keys and invalid values with exit code `3`. Note
+that `trim_trailing_whitespace` is only valid in `.editorconfig`, not in
+`toml-fmt.toml`.
+
+See the [Configuration reference](/toml-fmt/reference/configuration/) for
+every key and default.

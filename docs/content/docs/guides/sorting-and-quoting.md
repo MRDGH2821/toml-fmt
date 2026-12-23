@@ -1,0 +1,95 @@
+---
+description: Sort keys, tables, arrays, inline tables, and targeted [[...]] arrays, and normalize key or string quotes safely.
+title: Sort and Normalize Quotes
+---
+
+This guide covers general sorting toggles, `version_sort`, Array-of-Tables
+Sort Rules, and `[quote]` options.
+
+## Enable general sorting
+
+Turn on only the sorting passes you want in `.config/toml-fmt.toml`:
+
+```toml
+sort_keys = true
+sort_tables = true
+sort_arrays = true
+sort_inline_tables = true
+sort_method = "version_sort" # or "lexicographic" (default)
+```
+
+Use `version_sort` when sorting identifiers with numbers, version operators,
+or `_`/`-` separators (for example, `item2` before `item10`). See
+[`version_sort` vs `lexicographic`](/toml-fmt/explanation/concepts/#version_sort-vs-lexicographic)
+for exact chunk ordering.
+
+On the CLI:
+
+```sh
+toml-fmt --sort-keys --sort-method version_sort config.toml
+```
+
+## Sort specific `[[...]]` arrays
+
+Add one or more `[[sort.array_of_tables]]` Array-of-Tables Sort Rules to
+`.config/toml-fmt.toml`:
+
+```toml
+[[sort.array_of_tables]]
+files = ["Cargo.toml", "!target/**"]
+path = "$.dependencies"
+by = "first_key"       # default; or an explicit key name
+order = "ascending"    # default; or "descending"
+method = "version_sort" # optional; inherits global sort_method
+```
+
+Key behaviors:
+
+- `files` globs resolve relative to the repository root when placed in
+  `.config/toml-fmt.toml` (or the config file's directory otherwise). Patterns
+  without `/` match the basename.
+- Omitting `files` (or setting `files = []`) matches all files, including
+  stdin.
+- `by = "first_key"` records each element's first key as written in source
+  before `sort_keys` runs.
+- If an explicit `by` key is missing from an element, `toml-fmt` falls back to
+  that element's alphabetically first key.
+- Elements with non-scalar keys or empty tables stay at the end in source
+  order.
+- When multiple rules match the same array, the first matching rule wins.
+
+See the [JSONPath subset](/toml-fmt/reference/configuration/#jsonpath-subset)
+for supported `path` segments (`$`, `.name`, `['name']`, `[*]`, `.*`).
+
+## Remove redundant quotes from keys
+
+Strip quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`:
+
+```toml
+[quote]
+keys = "remove"
+```
+
+Or on the CLI:
+
+```sh
+toml-fmt --quote-keys remove config.toml
+```
+
+Keys containing spaces, dots, or non-ASCII characters remain quoted. String
+values are never unquoted.
+
+## Normalize quote style
+
+Convert string values and non-bare quoted keys to double quotes or single
+quotes:
+
+```toml
+[quote]
+keys = "remove"
+style = "double" # "preserve" (default), "double", or "single"
+```
+
+When `quote.style = "single"`, values that cannot be represented losslessly
+as literal strings (for example, strings containing `'`, control characters, or
+line-ending backslashes in multiline strings) stay in basic double quotes.
