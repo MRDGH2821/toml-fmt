@@ -1,0 +1,898 @@
+use toml_fmt::config::parse_config_str;
+use toml_fmt::{Config, FileContext, PartialConfig, TomlVersion, format};
+
+fn fmt_with(input: &str, config: &Config) -> String {
+    let out = format(input, config, &FileContext::default()).unwrap();
+    let again = format(&out, config, &FileContext::default()).unwrap();
+    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
+    out
+}
+
+#[test]
+fn reshape_config_defaults_match_spec() {
+    let cfg = Config::default();
+    assert_eq!(cfg.table_depth, None);
+    assert!(cfg.expand_tables.is_empty());
+    assert!(cfg.collapse_tables.is_empty());
+    assert!(!cfg.collapse_arrays_of_tables);
+    assert!(cfg.collapse_empty_tables);
+    assert!(!cfg.skip_collapse_on_line_width);
+    assert!(!cfg.collapse_commented_only_tables);
+}
+
+#[test]
+fn parses_and_merges_reshape_config_fields() {
+    let parsed = parse_config_str(
+        r#"
+table_depth = 0
+expand_tables = ["a.b", 'a."c.d"']
+collapse_tables = ["x.y"]
+collapse_arrays_of_tables = true
+collapse_empty_tables = false
+skip_collapse_on_line_width = true
+collapse_commented_only_tables = true
+"#,
+        None,
+    )
+    .unwrap();
+
+    let mut base = PartialConfig::default();
+    base.merge_from(&parsed);
+    let mut cfg = Config::default();
+    base.apply_to(&mut cfg);
+
+    assert_eq!(cfg.table_depth, Some(0));
+    assert_eq!(cfg.expand_tables, vec!["a.b", "a.\"c.d\""]);
+    assert_eq!(cfg.collapse_tables, vec!["x.y"]);
+    assert!(cfg.collapse_arrays_of_tables);
+    assert!(!cfg.collapse_empty_tables);
+    assert!(cfg.skip_collapse_on_line_width);
+    assert!(cfg.collapse_commented_only_tables);
+}
+
+#[test]
+fn rejects_invalid_reshape_config_values() {
+    let cases = [
+        ("table_depth = -1\n", "table_depth"),
+        ("table_depth = \"2\"\n", "table_depth"),
+        ("expand_tables = \"a.b\"\n", "expand_tables"),
+        ("expand_tables = [1]\n", "expand_tables"),
+        ("expand_tables = [\"\"]\n", "expand_tables"),
+        ("expand_tables = [\"a..b\"]\n", "expand_tables"),
+        ("collapse_tables = [\"a.\"]\n", "collapse_tables"),
+        (
+            "collapse_arrays_of_tables = \"yes\"\n",
+            "collapse_arrays_of_tables",
+        ),
+        ("collapse_empty_tables = 1\n", "collapse_empty_tables"),
+        (
+            "skip_collapse_on_line_width = \"true\"\n",
+            "skip_collapse_on_line_width",
+        ),
+        (
+            "collapse_commented_only_tables = []\n",
+            "collapse_commented_only_tables",
+        ),
+    ];
+
+    for (input, key) in cases {
+        let err = parse_config_str(input, None)
+            .expect_err(&format!("expected error for config: {input:?}"));
+        assert!(
+            err.to_string().contains(key),
+            "expected error mentioning {key} for {input:?}, got: {err}"
+        );
+    }
+}
+
+#[test]
+fn unset_table_depth_preserves_source_shape() {
+    let input = "\
+a.b.c = 1
+
+[x]
+k = 1
+sub.v = 2
+
+[x.y.z]
+deep = true
+";
+    assert_eq!(fmt_with(input, &Config::default()), input);
+}
+
+#[test]
+fn collapses_tables_deeper_than_table_depth_into_dotted_keys() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+[server]
+host = \"localhost\"
+
+[server.tls]
+enabled = true
+cert = \"cert.pem\"
+";
+    let expected = "\
+[server]
+host = \"localhost\"
+tls.enabled = true
+tls.cert = \"cert.pem\"
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn collapses_all_tables_to_root_when_table_depth_is_zero() {
+    let cfg = Config {
+        table_depth: Some(0),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+x = 1
+
+[a.b]
+y = 2
+";
+    let expected = "\
+a.x = 1
+a.b.y = 2
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn collapses_deep_hierarchy_deepest_first_into_nearest_ancestor_within_depth() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+top = true
+
+[a.b.c]
+leaf = 1
+other = 2
+";
+    let expected = "\
+[a]
+top = true
+b.c.leaf = 1
+b.c.other = 2
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn migrates_header_comments_onto_first_collapsed_dotted_key() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+x = 1
+
+# Database settings
+# Production pool
+[a.db]
+# Localhost for dev
+host = \"localhost\"
+port = 5432
+";
+    let expected = "\
+[a]
+x = 1
+# Database settings
+# Production pool
+# Localhost for dev
+db.host = \"localhost\"
+db.port = 5432
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn migrates_header_comment_when_collapsing_through_empty_intermediate_table() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+x = 1
+
+# Outer comment
+[a.b]
+
+# Inner comment
+[a.b.c]
+leaf = 42
+";
+    let expected = "\
+[a]
+x = 1
+# Outer comment
+# Inner comment
+b.c.leaf = 42
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn expands_dotted_keys_within_table_depth_into_headers() {
+    let input = "a.b.c.x = 1\na.b.c.y = 2\n";
+
+    let d1 = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &d1), "[a]\nb.c.x = 1\nb.c.y = 2\n");
+
+    let d2 = Config {
+        table_depth: Some(2),
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &d2), "[a.b]\nc.x = 1\nc.y = 2\n");
+
+    let d3 = Config {
+        table_depth: Some(3),
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &d3), "[a.b.c]\nx = 1\ny = 2\n");
+}
+
+#[test]
+fn expands_dotted_keys_inside_existing_table_keeping_direct_keys() {
+    let cfg = Config {
+        table_depth: Some(2),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+direct = 1
+# Sub comment
+b.x = 2
+b.y = 3
+";
+    let expected = "\
+[a]
+direct = 1
+
+# Sub comment
+[a.b]
+x = 2
+y = 3
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn expands_dotted_keys_without_emitting_empty_parent_header() {
+    let cfg = Config {
+        table_depth: Some(2),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+b.x = 1
+b.y = 2
+";
+    let expected = "\
+[a.b]
+x = 1
+y = 2
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn table_expansion_does_not_expand_inline_tables() {
+    let cfg = Config {
+        table_depth: Some(3),
+        ..Config::default()
+    };
+    let input = "a.inline = { x = 1, y = 2 }\n";
+    let expected = "\
+[a]
+inline = { x = 1, y = 2 }
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn expands_and_collapses_simultaneously_to_target_depth() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+a.x = 1
+
+[b.c]
+y = 2
+";
+    let expected = "\
+[a]
+x = 1
+
+[b]
+c.y = 2
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn expand_and_collapse_tables_nearest_ancestor_and_tie_win() {
+    let expand_cfg = Config {
+        table_depth: Some(1),
+        expand_tables: vec!["a.b".to_owned()],
+        ..Config::default()
+    };
+    let input = "\
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.b.c]
+y = 2
+
+[a.other]
+z = 3
+";
+    let expected = "\
+[a]
+k = 1
+other.z = 3
+
+[a.b]
+x = 1
+
+[a.b.c]
+y = 2
+";
+    assert_eq!(fmt_with(input, &expand_cfg), expected);
+
+    // Nearest ancestor wins: collapse_tables = ["a.b"] beats expand_tables = ["a"]
+    let nested_cfg = Config {
+        table_depth: Some(1),
+        expand_tables: vec!["a".to_owned()],
+        collapse_tables: vec!["a.b".to_owned()],
+        ..Config::default()
+    };
+    let nested_input = "\
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.b.c]
+y = 2
+";
+    let nested_expected = "\
+[a]
+k = 1
+b.x = 1
+b.c.y = 2
+";
+    assert_eq!(fmt_with(nested_input, &nested_cfg), nested_expected);
+
+    // Same-depth tie: collapse_tables wins over expand_tables
+    let tie_cfg = Config {
+        table_depth: Some(2),
+        expand_tables: vec!["a.b".to_owned()],
+        collapse_tables: vec!["a.b".to_owned()],
+        ..Config::default()
+    };
+    let tie_input = "\
+[a]
+k = 1
+
+[a.b]
+x = 1
+";
+    assert_eq!(fmt_with(tie_input, &tie_cfg), "[a]\nk = 1\nb.x = 1\n");
+}
+
+#[test]
+fn overrides_parse_quoted_toml_key_paths_distinguishing_dots() {
+    let cfg = Config {
+        table_depth: Some(1),
+        expand_tables: vec!["a.\"b.c\"".to_owned()],
+        ..Config::default()
+    };
+    let input = "\
+[a]
+top = 1
+
+[a.\"b.c\"]
+quoted = true
+
+[a.b.c]
+dotted = true
+";
+    let expected = "\
+[a]
+top = 1
+b.c.dotted = true
+
+[a.\"b.c\"]
+quoted = true
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn overrides_work_without_table_depth_leaving_other_tables_unchanged() {
+    let cfg = Config {
+        collapse_tables: vec!["a.b".to_owned()],
+        expand_tables: vec!["x.y".to_owned()],
+        ..Config::default()
+    };
+    let input = "\
+x.y.k = 1
+
+[a]
+top = 1
+
+[a.b]
+v = 2
+
+[keep.sub]
+stay = true
+";
+    let expected = "\
+[x.y]
+k = 1
+
+[a]
+top = 1
+b.v = 2
+
+[keep.sub]
+stay = true
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn expand_override_reaches_nested_dotted_key_when_parent_collapses() {
+    let cfg = Config {
+        table_depth: Some(0),
+        expand_tables: vec!["a.b".to_owned()],
+        ..Config::default()
+    };
+    let input = "a.b.x = 1\n";
+    assert_eq!(fmt_with(input, &cfg), "[a.b]\nx = 1\n");
+
+    let mixed_input = "a.z = 0\na.b.x = 1\n";
+    let mixed_out = fmt_with(mixed_input, &cfg);
+    assert!(
+        mixed_out.contains("[a.b]\nx = 1"),
+        "expected expanded [a.b], got:\n{mixed_out}"
+    );
+    assert!(
+        mixed_out.contains("z = 0"),
+        "expected z = 0 preserved, got:\n{mixed_out}"
+    );
+}
+
+#[test]
+fn empty_parent_with_child_tables_is_never_collapsed() {
+    let cfg = Config {
+        table_depth: Some(0),
+        expand_tables: vec!["a.b".to_owned()],
+        collapse_empty_tables: true,
+        ..Config::default()
+    };
+    let input = "\
+[a]
+
+[a.b]
+x = 1
+";
+    let out = fmt_with(input, &cfg);
+    assert!(
+        !out.contains("a = {}"),
+        "empty parent collapsed into {{}}:\n{out}"
+    );
+    assert!(out.contains("[a.b]\nx = 1"), "child lost:\n{out}");
+}
+
+#[test]
+fn repeated_parent_headers_are_always_skipped() {
+    let cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let input = "\
+[[items]]
+name = \"one\"
+
+[items.meta]
+k = \"v\"
+
+[[items]]
+name = \"two\"
+
+[items.meta]
+k = \"w\"
+";
+    let expected = "\
+[[items]]
+name = \"one\"
+
+[items.meta]
+k = \"v\"
+
+[[items]]
+name = \"two\"
+
+[items.meta]
+k = \"w\"
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn collapse_empty_tables_option_controls_empty_leaf_tables() {
+    let input = "\
+[a]
+x = 1
+
+# Empty section
+[a.empty]
+";
+    let on = Config {
+        table_depth: Some(1),
+        collapse_empty_tables: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        fmt_with(input, &on),
+        "[a]\nx = 1\n# Empty section\nempty = {}\n"
+    );
+
+    let off = Config {
+        table_depth: Some(1),
+        collapse_empty_tables: false,
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &off), input);
+}
+
+#[test]
+fn collapse_arrays_of_tables_option_and_v1_0_0_compat() {
+    let input = "\
+[a]
+x = 1
+
+# Items list
+[[a.items]]
+name = \"one\"
+val = 1
+
+[[a.items]]
+name = \"two\"
+val = 2
+";
+    let off = Config {
+        table_depth: Some(1),
+        collapse_arrays_of_tables: false,
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &off), input);
+
+    let on = Config {
+        table_depth: Some(1),
+        collapse_arrays_of_tables: true,
+        line_width: 80,
+        ..Config::default()
+    };
+    let out = fmt_with(input, &on);
+    assert_eq!(
+        out,
+        "\
+[a]
+x = 1
+# Items list
+items = [{ name = \"one\", val = 1 }, { name = \"two\", val = 2 }]
+"
+    );
+
+    // TOML v1.0.0: never emit multiline inline tables or trailing commas in inline tables
+    let v100 = Config {
+        toml_version: TomlVersion::V1_0_0,
+        table_depth: Some(1),
+        collapse_arrays_of_tables: true,
+        line_width: 24,
+        ..Config::default()
+    };
+    let v100_out = fmt_with(input, &v100);
+    assert!(
+        !v100_out.contains(", }"),
+        "trailing comma in v1.0.0:\n{v100_out}"
+    );
+    assert!(
+        !v100_out.contains(",}"),
+        "trailing comma in v1.0.0:\n{v100_out}"
+    );
+    assert!(
+        !v100_out.contains("{\n"),
+        "multiline inline table in v1.0.0:\n{v100_out}"
+    );
+}
+
+#[test]
+fn skip_collapse_on_line_width_skips_tables_exceeding_limit() {
+    let input = "\
+[server]
+host = \"localhost\"
+
+[server.tls]
+certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
+
+[server.short]
+ok = true
+";
+    let skip_cfg = Config {
+        table_depth: Some(1),
+        line_width: 40,
+        skip_collapse_on_line_width: true,
+        ..Config::default()
+    };
+    let expected = "\
+[server]
+host = \"localhost\"
+short.ok = true
+
+[server.tls]
+certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
+";
+    assert_eq!(fmt_with(input, &skip_cfg), expected);
+
+    let force_cfg = Config {
+        table_depth: Some(1),
+        line_width: 40,
+        skip_collapse_on_line_width: false,
+        ..Config::default()
+    };
+    let forced = fmt_with(input, &force_cfg);
+    assert!(
+        forced.contains("tls.certificate_path = \"/etc/ssl/certs/very/long/path.pem\""),
+        "expected collapse when skip_collapse_on_line_width = false, got:\n{forced}"
+    );
+}
+
+#[test]
+fn collapse_commented_only_tables_option() {
+    let input = "\
+[a]
+x = 1
+
+[a.optional]
+# enabled = true
+# retries = 3
+
+[a.next]
+y = 2
+";
+    let default_cfg = Config {
+        table_depth: Some(1),
+        collapse_commented_only_tables: false,
+        ..Config::default()
+    };
+    let kept = fmt_with(input, &default_cfg);
+    assert!(
+        kept.contains("[a.optional]\n# enabled = true\n# retries = 3"),
+        "expected commented-only [a.optional] preserved:\n{kept}"
+    );
+    assert!(
+        kept.contains("next.y = 2"),
+        "expected normal [a.next] collapsed:\n{kept}"
+    );
+
+    let collapse_cfg = Config {
+        table_depth: Some(1),
+        collapse_commented_only_tables: true,
+        ..Config::default()
+    };
+    let out = fmt_with(input, &collapse_cfg);
+    assert!(
+        out.contains("optional = {}"),
+        "expected optional = {{}}:\n{out}"
+    );
+    assert!(
+        out.contains("# enabled = true") && out.contains("# retries = 3"),
+        "expected comments preserved:\n{out}"
+    );
+
+    // Also test commented-only table at EOF
+    let eof_input = "\
+[a]
+x = 1
+
+[a.future]
+# flag = false
+";
+    assert_eq!(fmt_with(eof_input, &default_cfg), eof_input);
+    let eof_out = fmt_with(eof_input, &collapse_cfg);
+    assert!(
+        eof_out.contains("future = {}"),
+        "expected future = {{}}:\n{eof_out}"
+    );
+    assert!(
+        eof_out.contains("# flag = false"),
+        "expected comment preserved:\n{eof_out}"
+    );
+}
+
+#[test]
+fn commented_only_body_comment_is_not_stolen_by_following_collapsed_header() {
+    let input = "\
+[a]
+x = 1
+
+[a.optional]
+# enabled = true
+
+# Header for next
+[a.next]
+y = 2
+";
+    let cfg = Config {
+        table_depth: Some(1),
+        collapse_commented_only_tables: false,
+        ..Config::default()
+    };
+    let out = fmt_with(input, &cfg);
+    assert!(
+        out.contains("[a.optional]\n# enabled = true"),
+        "body comment should stay under [a.optional]:\n{out}"
+    );
+    assert!(
+        out.contains("# Header for next\nnext.y = 2"),
+        "next header comment should migrate onto next.y:\n{out}"
+    );
+}
+
+#[test]
+fn cli_table_reshape_flags_and_overrides_work_end_to_end() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let bin = env!("CARGO_BIN_EXE_toml-fmt");
+
+    let run = |args: &[&str], input: &str| {
+        let mut child = Command::new(bin)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    // --table-depth and --expand-tables / --collapse-tables (including quoted comma key)
+    let input = "\
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.\"c,d\"]
+y = 2
+
+[a.e]
+z = 3
+";
+    let out = run(
+        &["--table-depth", "1", "--expand-tables", "a.b,a.\"c,d\""],
+        input,
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "\
+[a]
+k = 1
+e.z = 3
+
+[a.b]
+x = 1
+
+[a.\"c,d\"]
+y = 2
+"
+    );
+
+    // Edge-case CLI flags
+    let edge_input = "\
+[a]
+x = 1
+
+[a.empty]
+
+[[a.items]]
+name = \"one\"
+";
+    let edge_out = run(
+        &[
+            "--table-depth",
+            "1",
+            "--collapse-empty-tables=false",
+            "--collapse-arrays-of-tables",
+        ],
+        edge_input,
+    );
+    assert_eq!(
+        edge_out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&edge_out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&edge_out.stdout),
+        "\
+[a]
+x = 1
+items = [{ name = \"one\" }]
+
+[a.empty]
+"
+    );
+
+    // Invalid key path exits 2 with toml-fmt: prefix
+    let bad = run(&["--expand-tables", "a..b"], "a = 1\n");
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stderr).starts_with("toml-fmt:"));
+}
+
+#[test]
+fn collapse_arrays_of_tables_preserves_comments_between_elements() {
+    let input = "\
+[a]
+x = 1
+
+# First
+[[a.items]]
+name = \"one\"
+
+# Second
+[[a.items]]
+name = \"two\"
+";
+    let cfg = Config {
+        table_depth: Some(1),
+        collapse_arrays_of_tables: true,
+        ..Config::default()
+    };
+    let out = fmt_with(input, &cfg);
+    assert!(
+        out.contains("# First") && out.contains("# Second"),
+        "expected both element comments preserved:\n{out}"
+    );
+    assert!(
+        out.contains("name = \"one\"") && out.contains("name = \"two\""),
+        "expected both elements preserved:\n{out}"
+    );
+}

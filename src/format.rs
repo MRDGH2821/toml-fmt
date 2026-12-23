@@ -47,8 +47,10 @@ pub fn format(
         validate_v1_0(&normalized, &doc).map_err(|msg| format_error(file_context, msg))?;
     }
 
+    // Table Collapse / Table Expansion (#6)
+    crate::reshape::reshape_document(&mut doc, config);
+
     // Future passes slot cleanly here:
-    // - #6: Table Collapse / Table Expansion
     // - #7: Sorting and Array-of-Tables Sort Rules
     // - #8: Quote normalization
 
@@ -106,7 +108,7 @@ fn indent_unit(config: &Config) -> String {
     }
 }
 
-fn visual_width(s: &str, tab_width: usize) -> usize {
+pub(crate) fn visual_width(s: &str, tab_width: usize) -> usize {
     let mut width = 0usize;
     for ch in s.chars() {
         if ch == '\t' {
@@ -138,20 +140,42 @@ fn format_document(doc: &mut DocumentMut, config: &Config) {
     normalize_nested_tables(doc.as_table_mut(), config, &unit, &mut saw_content);
 }
 
+pub(crate) fn effective_table_position(table: &Table) -> isize {
+    if let Some(pos) = table.position() {
+        return pos;
+    }
+    table
+        .iter()
+        .filter_map(|(_, item)| match item {
+            Item::Table(sub) if !sub.is_dotted() => Some(effective_table_position(sub)),
+            Item::ArrayOfTables(aot) => aot.iter().next().map(effective_table_position),
+            _ => None,
+        })
+        .min()
+        .unwrap_or(isize::MAX)
+}
+
 fn normalize_nested_tables(table: &mut Table, config: &Config, unit: &str, saw_content: &mut bool) {
-    // We need tables sorted by their `position()` just like `DocumentMut::fmt`.
-    let mut keys: Vec<(Option<isize>, String, bool)> = table
+    // We need tables sorted by their effective `position()` just like `DocumentMut::fmt`
+    // to normalize `table_blank_lines` accurately (implicit parents have position = None).
+    let mut keys: Vec<(isize, String, bool)> = table
         .iter()
         .filter_map(|(k, item)| match item {
-            Item::Table(sub) if !sub.is_dotted() => Some((sub.position(), k.to_owned(), false)),
+            Item::Table(sub) if !sub.is_dotted() => {
+                Some((effective_table_position(sub), k.to_owned(), false))
+            }
             Item::ArrayOfTables(aot) => {
-                let first_pos = aot.iter().next().and_then(Table::position);
+                let first_pos = aot
+                    .iter()
+                    .next()
+                    .map(effective_table_position)
+                    .unwrap_or(isize::MAX);
                 Some((first_pos, k.to_owned(), true))
             }
             _ => None,
         })
         .collect();
-    keys.sort_by_key(|(pos, _, _)| pos.unwrap_or(isize::MAX));
+    keys.sort_by_key(|(pos, _, _)| *pos);
 
     for (_, key, is_aot) in keys {
         if is_aot {
@@ -409,7 +433,7 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
     }
 }
 
-fn strip_decor_from_rendered_value(val: &Value) -> String {
+pub(crate) fn strip_decor_from_rendered_value(val: &Value) -> String {
     let mut cloned = val.clone();
     cloned.decor_mut().clear();
     cloned.to_string()
@@ -781,7 +805,7 @@ fn value_requires_multiline(val: &Value, config: &Config) -> bool {
     }
 }
 
-fn value_single_line_repr(val: &Value) -> Option<String> {
+pub(crate) fn value_single_line_repr(val: &Value) -> Option<String> {
     match val {
         Value::Array(arr) => {
             let mut parts = Vec::with_capacity(arr.len());

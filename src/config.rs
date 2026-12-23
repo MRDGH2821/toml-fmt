@@ -2,7 +2,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use toml_edit::{DocumentMut, Item, Value};
+use toml_edit::{DocumentMut, Item, Key, Value};
 
 use crate::editorconfig::resolve_editorconfig;
 
@@ -65,6 +65,20 @@ pub struct Config {
     pub align_comments: bool,
     /// Strip trailing spaces/tabs outside multiline strings (controlled via `.editorconfig`).
     pub trim_trailing_whitespace: bool,
+    /// Target **Table Depth** for collapse/expansion (`None` preserves source shape).
+    pub table_depth: Option<usize>,
+    /// Table key paths always written with explicit `[table]` headers.
+    pub expand_tables: Vec<String>,
+    /// Table key paths always collapsed into dotted keys.
+    pub collapse_tables: Vec<String>,
+    /// Whether `[[array_of_tables]]` deeper than `table_depth` collapse into inline-table arrays.
+    pub collapse_arrays_of_tables: bool,
+    /// Whether empty leaf tables deeper than `table_depth` collapse into `name = {}`.
+    pub collapse_empty_tables: bool,
+    /// Whether to skip collapsing a table if any collapsed dotted key would exceed `line_width`.
+    pub skip_collapse_on_line_width: bool,
+    /// Whether tables containing only comments (no active keys) may collapse.
+    pub collapse_commented_only_tables: bool,
 }
 
 impl Default for Config {
@@ -82,6 +96,13 @@ impl Default for Config {
             align_entries: false,
             align_comments: false,
             trim_trailing_whitespace: true,
+            table_depth: None,
+            expand_tables: Vec::new(),
+            collapse_tables: Vec::new(),
+            collapse_arrays_of_tables: false,
+            collapse_empty_tables: true,
+            skip_collapse_on_line_width: false,
+            collapse_commented_only_tables: false,
         }
     }
 }
@@ -101,6 +122,13 @@ pub struct PartialConfig {
     pub align_entries: Option<bool>,
     pub align_comments: Option<bool>,
     pub trim_trailing_whitespace: Option<bool>,
+    pub table_depth: Option<usize>,
+    pub expand_tables: Option<Vec<String>>,
+    pub collapse_tables: Option<Vec<String>>,
+    pub collapse_arrays_of_tables: Option<bool>,
+    pub collapse_empty_tables: Option<bool>,
+    pub skip_collapse_on_line_width: Option<bool>,
+    pub collapse_commented_only_tables: Option<bool>,
 }
 
 impl PartialConfig {
@@ -142,6 +170,27 @@ impl PartialConfig {
         if other.trim_trailing_whitespace.is_some() {
             self.trim_trailing_whitespace = other.trim_trailing_whitespace;
         }
+        if other.table_depth.is_some() {
+            self.table_depth = other.table_depth;
+        }
+        if other.expand_tables.is_some() {
+            self.expand_tables = other.expand_tables.clone();
+        }
+        if other.collapse_tables.is_some() {
+            self.collapse_tables = other.collapse_tables.clone();
+        }
+        if other.collapse_arrays_of_tables.is_some() {
+            self.collapse_arrays_of_tables = other.collapse_arrays_of_tables;
+        }
+        if other.collapse_empty_tables.is_some() {
+            self.collapse_empty_tables = other.collapse_empty_tables;
+        }
+        if other.skip_collapse_on_line_width.is_some() {
+            self.skip_collapse_on_line_width = other.skip_collapse_on_line_width;
+        }
+        if other.collapse_commented_only_tables.is_some() {
+            self.collapse_commented_only_tables = other.collapse_commented_only_tables;
+        }
     }
 
     /// Apply all set fields onto `config`.
@@ -181,6 +230,27 @@ impl PartialConfig {
         }
         if let Some(v) = self.trim_trailing_whitespace {
             config.trim_trailing_whitespace = v;
+        }
+        if self.table_depth.is_some() {
+            config.table_depth = self.table_depth;
+        }
+        if let Some(ref v) = self.expand_tables {
+            config.expand_tables = v.clone();
+        }
+        if let Some(ref v) = self.collapse_tables {
+            config.collapse_tables = v.clone();
+        }
+        if let Some(v) = self.collapse_arrays_of_tables {
+            config.collapse_arrays_of_tables = v;
+        }
+        if let Some(v) = self.collapse_empty_tables {
+            config.collapse_empty_tables = v;
+        }
+        if let Some(v) = self.skip_collapse_on_line_width {
+            config.skip_collapse_on_line_width = v;
+        }
+        if let Some(v) = self.collapse_commented_only_tables {
+            config.collapse_commented_only_tables = v;
         }
     }
 }
@@ -378,6 +448,27 @@ pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialCon
             "align_comments" => {
                 cfg.align_comments = Some(expect_bool(source, key, item)?);
             }
+            "table_depth" => {
+                cfg.table_depth = Some(expect_usize(source, key, item)?);
+            }
+            "expand_tables" => {
+                cfg.expand_tables = Some(expect_key_path_array(source, key, item)?);
+            }
+            "collapse_tables" => {
+                cfg.collapse_tables = Some(expect_key_path_array(source, key, item)?);
+            }
+            "collapse_arrays_of_tables" => {
+                cfg.collapse_arrays_of_tables = Some(expect_bool(source, key, item)?);
+            }
+            "collapse_empty_tables" => {
+                cfg.collapse_empty_tables = Some(expect_bool(source, key, item)?);
+            }
+            "skip_collapse_on_line_width" => {
+                cfg.skip_collapse_on_line_width = Some(expect_bool(source, key, item)?);
+            }
+            "collapse_commented_only_tables" => {
+                cfg.collapse_commented_only_tables = Some(expect_bool(source, key, item)?);
+            }
             other => {
                 return Err(config_error(
                     source,
@@ -471,4 +562,44 @@ fn expect_positive_usize(
         ));
     }
     Ok(val)
+}
+
+fn expect_key_path_array(
+    source: Option<&Path>,
+    key: &str,
+    item: &Item,
+) -> Result<Vec<String>, ConfigError> {
+    let Some(Value::Array(arr)) = item.as_value() else {
+        return Err(config_error(
+            source,
+            &format!("invalid value for '{key}': expected an array of TOML key paths"),
+        ));
+    };
+    let mut paths = Vec::with_capacity(arr.len());
+    for elem in arr.iter() {
+        let Value::String(s) = elem else {
+            return Err(config_error(
+                source,
+                &format!("invalid value for '{key}': expected an array of TOML key paths"),
+            ));
+        };
+        let raw = s.value().as_str();
+        parse_key_path(raw)
+            .map_err(|msg| config_error(source, &format!("invalid value for '{key}': {msg}")))?;
+        paths.push(raw.to_owned());
+    }
+    Ok(paths)
+}
+
+pub(crate) fn parse_key_path(raw: &str) -> Result<Vec<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("empty TOML key path".to_owned());
+    }
+    let keys =
+        Key::parse(trimmed).map_err(|err| format!("invalid TOML key path \"{raw}\": {err}"))?;
+    if keys.is_empty() {
+        return Err(format!("invalid TOML key path \"{raw}\""));
+    }
+    Ok(keys.into_iter().map(|k| k.get().to_owned()).collect())
 }
