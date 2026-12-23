@@ -1,7 +1,5 @@
 mod common;
 
-use std::path::PathBuf;
-
 use common::{TempDir, fmt_with, run_isolated, run_stdin_isolated};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{
@@ -66,16 +64,18 @@ method = "version_sort"
     );
 
     // Inline table array syntax is also accepted
+    let proj_root = std::env::current_dir().unwrap().join("proj");
+    let proj_cfg = proj_root.join("toml-fmt.toml");
     let inline = parse_config_str(
         r#"
 [sort]
 array_of_tables = [{ path = "$['items']", method = "lexicographic" }]
 "#,
-        Some(&PathBuf::from("/proj/toml-fmt.toml")),
+        Some(&proj_cfg),
     )
     .unwrap();
     let inline_rules = inline.sort_array_of_tables.expect("expected rules");
-    assert_eq!(inline_rules[0].base_dir, Some(PathBuf::from("/proj")));
+    assert_eq!(inline_rules[0].base_dir, Some(proj_root));
     assert_eq!(inline_rules[0].method, Some(SortMethod::Lexicographic));
 
     let invalid_cases = [
