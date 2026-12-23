@@ -501,16 +501,18 @@ fn main() -> ExitCode {
     };
 
     if cli.indent_width == Some(0) {
-        let _ = writeln!(
-            io::stderr(),
-            "toml-fmt: invalid value for '--indent-width': expected a positive integer, got 0"
+        write_stderr_prefix(
+            stderr_color,
+            ANSI_BOLD_RED,
+            "invalid value for '--indent-width': expected a positive integer, got 0",
         );
         return ExitCode::from(EXIT_USAGE);
     }
     if cli.line_width == Some(0) {
-        let _ = writeln!(
-            io::stderr(),
-            "toml-fmt: invalid value for '--line-width': expected a positive integer, got 0"
+        write_stderr_prefix(
+            stderr_color,
+            ANSI_BOLD_RED,
+            "invalid value for '--line-width': expected a positive integer, got 0",
         );
         return ExitCode::from(EXIT_USAGE);
     }
