@@ -21,7 +21,7 @@ fn core_config_defaults_match_spec() {
     assert_eq!(cfg.allowed_blank_lines, 2);
     assert!(!cfg.align_entries);
     assert!(!cfg.align_comments);
-    assert!(cfg.trim_trailing_whitespace);
+    assert!(!cfg.trim_trailing_whitespace);
 }
 
 #[test]

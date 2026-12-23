@@ -340,6 +340,16 @@ indent_style = tab
         "# note   \narr = [\n\t\"alpha\",\n\t\"beta\",\n\t\"gamma\",\n]\n"
     );
 
+    // Explicit trim_trailing_whitespace = true overrides default false
+    dir.write(
+        "trim/.editorconfig",
+        "[*.toml]\ntrim_trailing_whitespace = true\n",
+    );
+    let trim_file = dir.write("trim/cfg.toml", "# note   \na = 1   \n");
+    let trim_out = cmd_isolated(xdg.path()).arg(&trim_file).output().unwrap();
+    assert_eq!(trim_out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&trim_out.stdout), "# note\na = 1\n");
+
     // Subdirectory clears max_line_length via unset
     dir.write(
         "wide/.editorconfig",

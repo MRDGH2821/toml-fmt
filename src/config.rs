@@ -216,7 +216,7 @@ impl Default for Config {
             sort_arrays: false,
             sort_inline_tables: false,
             sort_method: SortMethod::Lexicographic,
-            trim_trailing_whitespace: true,
+            trim_trailing_whitespace: false,
             quote: QuoteConfig::default(),
             sort: SortConfig::default(),
             table_depth: None,
