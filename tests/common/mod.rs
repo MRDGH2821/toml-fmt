@@ -92,3 +92,44 @@ pub fn fmt_with(input: &str, config: &Config) -> String {
     assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
     out
 }
+
+pub fn assert_err_exit(out: &Output, code: i32, contains: Option<&str>) {
+    assert_eq!(
+        out.status.code(),
+        Some(code),
+        "stderr: {:?}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stdout.is_empty(),
+        "expected empty stdout, got: {:?}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.starts_with("toml-fmt:"),
+        "expected toml-fmt: prefix, got: {stderr:?}"
+    );
+    if let Some(needle) = contains {
+        assert!(
+            stderr.contains(needle),
+            "expected {needle:?} in stderr, got: {stderr:?}"
+        );
+    }
+}
+
+pub fn assert_ok_stdout(out: &Output, expected: &str) {
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
+}
+
+pub fn assert_clean_ok(out: &Output) {
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty());
+    assert!(out.stderr.is_empty());
+}

@@ -4,19 +4,23 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use common::{BIN, TempDir as SharedTempDir, run_with_stdin};
+use common::{BIN, TempDir as SharedTempDir, assert_clean_ok, assert_err_exit, run_with_stdin};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-modes-test", name)
 }
 
 fn temp_artifacts_in(dir: &Path) -> Vec<String> {
-    fs::read_dir(dir)
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with(".toml-fmt.") && name.ends_with(".tmp"))
-        .collect()
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        if let Ok(name) = entry.file_name().into_string()
+            && name.starts_with(".toml-fmt.")
+            && name.ends_with(".tmp")
+        {
+            found.push(name);
+        }
+    }
+    found
 }
 
 #[test]
@@ -87,13 +91,7 @@ fn in_place_with_stdin_or_conflicting_flags_exits_2() {
         vec!["--in-place", "--diff", path.to_str().unwrap()],
     ] {
         let out = Command::new(BIN).args(&args).output().unwrap();
-        assert_eq!(out.status.code(), Some(2), "args: {args:?}");
-        assert!(out.stdout.is_empty(), "args: {args:?}");
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            stderr.starts_with("toml-fmt:"),
-            "expected toml-fmt: prefix for {args:?}, got: {stderr:?}"
-        );
+        assert_err_exit(&out, 2, None);
     }
 }
 
@@ -108,9 +106,7 @@ fn check_exits_0_when_clean_and_1_when_unformatted_without_writing() {
         .arg(&clean)
         .output()
         .unwrap();
-    assert_eq!(ok.status.code(), Some(0));
-    assert!(ok.stdout.is_empty());
-    assert!(ok.stderr.is_empty());
+    assert_clean_ok(&ok);
 
     let fail = Command::new(BIN)
         .args(["--check"])
@@ -149,9 +145,7 @@ fn diff_prints_unified_diff_without_writing_and_respects_no_color() {
         .arg(&clean)
         .output()
         .unwrap();
-    assert_eq!(ok.status.code(), Some(0));
-    assert!(ok.stdout.is_empty());
-    assert!(ok.stderr.is_empty());
+    assert_clean_ok(&ok);
 
     let fail = Command::new(BIN)
         .env("NO_COLOR", "1")

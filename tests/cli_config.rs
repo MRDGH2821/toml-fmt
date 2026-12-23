@@ -2,7 +2,9 @@ mod common;
 
 use std::fs;
 
-use common::{TempDir as SharedTempDir, cmd_isolated, run_stdin_isolated};
+use common::{
+    TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_stdin_isolated,
+};
 
 struct TempDir(SharedTempDir);
 
@@ -35,17 +37,7 @@ fn rejects_unknown_config_key_with_exit_3() {
         .output()
         .unwrap();
 
-    assert_eq!(out.status.code(), Some(3));
-    assert!(out.stdout.is_empty());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.starts_with("toml-fmt:"),
-        "expected toml-fmt: prefix, got: {stderr:?}"
-    );
-    assert!(
-        stderr.contains("no_such_option"),
-        "expected unknown key name in stderr, got: {stderr:?}"
-    );
+    assert_err_exit(&out, 3, Some("no_such_option"));
 }
 
 #[test]
@@ -102,13 +94,7 @@ fn rejects_missing_explicit_config_with_exit_3() {
         .output()
         .unwrap();
 
-    assert_eq!(out.status.code(), Some(3));
-    assert!(out.stdout.is_empty());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.starts_with("toml-fmt:"),
-        "expected toml-fmt: prefix, got: {stderr:?}"
-    );
+    assert_err_exit(&out, 3, None);
 }
 
 #[test]
@@ -398,14 +384,8 @@ z = 1
         ],
         input,
     );
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
+    assert_ok_stdout(
+        &out,
         "\
 u8 = { x2 = 2, x10 = 1 }
 u256 = [\"v00\", \"v0\", \"v1\"]
@@ -416,6 +396,6 @@ z = 1
 [t10]
 a = 2
 b = 1
-"
+",
     );
 }

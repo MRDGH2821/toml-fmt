@@ -1,6 +1,6 @@
 mod common;
 
-use common::{fmt_with, run_with_stdin};
+use common::{assert_ok_stdout, fmt_with, run_with_stdin};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{Config, PartialConfig, TomlVersion};
 
@@ -778,14 +778,8 @@ z = 3
         &["--table-depth", "1", "--expand-tables", "a.b,a.\"c,d\""],
         input,
     );
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
+    assert_ok_stdout(
+        &out,
         "\
 [a]
 k = 1
@@ -796,7 +790,7 @@ x = 1
 
 [a.\"c,d\"]
 y = 2
-"
+",
     );
 
     // Edge-case CLI flags
