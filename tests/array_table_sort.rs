@@ -24,6 +24,8 @@ fn array_of_tables_config_defaults_and_strict_parsing() {
     let cfg = Config::default();
     assert!(cfg.sort.array_of_tables.is_empty());
 
+    let repo_root = std::env::current_dir().unwrap().join("repo");
+    let config_path = repo_root.join(".config").join("toml-fmt.toml");
     let parsed = parse_config_str(
         r#"
 [[sort.array_of_tables]]
@@ -36,7 +38,7 @@ by = "name"
 order = "descending"
 method = "version_sort"
 "#,
-        Some(&PathBuf::from("/repo/.config/toml-fmt.toml")),
+        Some(&config_path),
     )
     .unwrap();
 
@@ -47,7 +49,7 @@ method = "version_sort"
         rules[0],
         ArrayOfTablesRule {
             files: vec!["Cargo.toml".to_owned(), "!target/**".to_owned()],
-            base_dir: Some(PathBuf::from("/repo")),
+            base_dir: Some(repo_root.clone()),
             path: "$.dependencies".to_owned(),
             by: ArraySortBy::FirstKey,
             order: SortOrder::Ascending,
@@ -59,7 +61,7 @@ method = "version_sort"
         rules[1],
         ArrayOfTablesRule {
             files: Vec::new(),
-            base_dir: Some(PathBuf::from("/repo")),
+            base_dir: Some(repo_root),
             path: "$.services.*.routes[*].headers".to_owned(),
             by: ArraySortBy::Key("name".to_owned()),
             order: SortOrder::Descending,
