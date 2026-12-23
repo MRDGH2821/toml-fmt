@@ -21,5 +21,5 @@ A configuration rule matching files and a path selector that orders the elements
 _Avoid_: Table sort rule, custom order
 
 **Comment Directive**:
-An inline `# toml-fmt:` comment on a value or header, or a top-of-file `#:toml-fmt` header comment, that overrides config-file formatting and sorting settings for that scope.
+A `# toml-fmt:` comment that overrides config-file formatting and sorting settings for a document (when in the leading comment block separated by a blank line) or for the immediately following key, table, array, or `[[...]]` header.
 _Avoid_: Pragma, magic comment

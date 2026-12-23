@@ -54,7 +54,7 @@ Settings resolve from lowest to highest precedence:
    `$HOME/.config/toml-fmt/config.toml`)
 3. `.editorconfig` (walking upward until `root = true`)
 4. Project config (`.config/toml-fmt.toml` preferred, then `toml-fmt.toml`)
-5. Comment Directives (`#:toml-fmt` and `# toml-fmt:`)
+5. Comment Directives (`# toml-fmt:`)
 6. Explicit CLI flags
 
 When `--config <PATH>` is passed, steps 2 and 4 are skipped, while
@@ -71,7 +71,8 @@ For each input, `toml-fmt` runs these passes in order:
 1. Parse TOML (normalizing CRLF to LF internally).
 2. Validate strict TOML v1.0.0 rules when `toml_version = "v1.0.0"`.
 3. Parse and validate Comment Directives. Return input unchanged if
-   `#:toml-fmt disabled = true` and no CLI override flags were passed.
+   `# toml-fmt: disabled = true` (document level) and no CLI override flags were
+   passed.
 4. Normalize key and string quotes (`quote.keys`, `quote.style`).
 5. Capture sort keys and apply Array-of-Tables Sort Rules (before `sort_keys`
    changes which key appears first in a block).

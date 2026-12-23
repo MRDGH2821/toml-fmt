@@ -80,9 +80,7 @@ default `--toml-version v1.1.0`.
 
 **Symptom:** One of these errors appears:
 
-- `document directive '#:toml-fmt' must appear in the leading comment block before any TOML content`
-  — Move `#:toml-fmt ...` above the first key, table header, or value.
-- `empty document directive '#:toml-fmt'` or `empty comment directive '# toml-fmt:'`
+- `empty comment directive '# toml-fmt:'`
   — Add at least one `key = value` pair or remove the line.
 - `invalid directive syntax` / `unknown directive key`
   — Format the body as a TOML inline table without outer braces (for example,
