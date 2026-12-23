@@ -502,7 +502,7 @@ Sorting by the first key as written needs a rule for elements whose first keys d
   - [options](https://prettier.io/docs/options)
   - [configuration](https://prettier.io/docs/configuration)
 - prettier-plugin-toml 4.1.0 at commit `c382200f479ac6a26000928d8ae519d198e6e4a9`
-  - [npm](https://www.npmjs.com/package/prettier-plugin-toml/v/4.1.0)
+  - [npm registry](https://registry.npmjs.org/prettier-plugin-toml/4.1.0)
   - [src/config.ts](https://github.com/un-ts/prettier/blob/c382200f479ac6a26000928d8ae519d198e6e4a9/packages/toml/src/config.ts)
   - [src/options.ts](https://github.com/un-ts/prettier/blob/c382200f479ac6a26000928d8ae519d198e6e4a9/packages/toml/src/options.ts)
   - [src/index.ts](https://github.com/un-ts/prettier/blob/c382200f479ac6a26000928d8ae519d198e6e4a9/packages/toml/src/index.ts)
