@@ -1,0 +1,14 @@
+---
+_commit: v0.38.0
+_src_path: gh:MRDGH2821/copier-mr-mise
+q000_ci: github
+q000_project_name: toml-fmt
+q000_project_slug: toml-fmt
+q001_use_docs: true
+q001_use_typst: false
+q005_use_python: false
+q005_use_rust: true
+q007_build_cli: true
+q010_use_ai: true
+q010_use_orca: true
+q010_use_taste_skill: false

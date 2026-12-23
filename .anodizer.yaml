@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://tj-smith47.github.io/anodizer/schema.json
+# Lean forge-release config: binaries + archives only. git-cliff owns CHANGELOG.md.
+---
+changelog:
+  skip: true
+defaults:
+  archives:
+    format_overrides:
+      - formats:
+          - zip
+        os: windows
+    formats:
+      - tar.gz
+    name_template: "toml-fmt-{{ Version }}-{{ Os }}-{{ Arch }}"
+  crates:
+    tag_template: "v{{ Version }}"
+  cross: auto
+  targets:
+    - x86_64-unknown-linux-gnu
+    - aarch64-unknown-linux-gnu
+    - x86_64-apple-darwin
+    - aarch64-apple-darwin
+    - x86_64-pc-windows-msvc
+    - aarch64-pc-windows-msvc
+dist: ./dist
+
+project_name: toml-fmt
+
+release:
+  on_failure: hold
+  provider: github
+
+version: 2

@@ -1,0 +1,153 @@
+amends "hk:/Config.pkl"
+
+import "hk:/Builtins.pkl"
+// The release pre-bump hook updates this tag pin.
+import "hk:/git/github.com/MRDGH2821/copier-mr-mise@v0.38.0/src/hk-hooks/MrHkHooks.pkl"
+
+local sorting = new Group {
+  steps {
+    ["keep-sorted"] = Builtins.keep_sorted
+    ["cspell-sort"] = MrHkHooks.cspell_sort
+    ["jscpd-sort"] = MrHkHooks.jscpd_sort
+    ["key-sort"] = MrHkHooks.key_sort
+    ["toml-sort"] = MrHkHooks.toml_sort
+    ["gitignore-tidy"] = MrHkHooks.gitignore_tidy
+  }
+}
+
+local config_files = new Group {
+  steps {
+    ["hk-validate"] = Builtins.hk_validate
+    ["pkl"] = (Builtins.pkl) {
+      check { command = "pkl eval --external-module-reader 'hk=hk read' {{files}} >/dev/null" }
+    }
+    ["pkl-format"] = Builtins.pkl_format
+    ["tombi-format"] = Builtins.tombi_format
+    ["tombi"] = (Builtins.tombi) { depends = "tombi-format" }
+    ["ryl"] = (Builtins.ryl) { depends = "ryl-format" }
+    ["ryl-format"] = Builtins.ryl_format
+  }
+}
+
+local rust_linters = new Group {
+  steps {
+    // Serialize Cargo steps that rewrite sources or share the target directory.
+    ["cargo_fmt"] = Builtins.cargo_fmt
+    ["cargo_check"] = (Builtins.cargo_check) { depends = "cargo_fmt" }
+    ["cargo_clippy"] = (Builtins.cargo_clippy) { depends = "cargo_check" }
+    ["cargo_test"] = Builtins.cargo_test
+  }
+}
+
+local typescript = new Group {
+  steps {
+    ["bun-check"] = Builtins.bun_check
+    ["bun-test"] = Builtins.bun_test
+  }
+}
+
+local text_style = new Group {
+  steps {
+    ["trailing-whitespace"] = Builtins.trailing_whitespace
+    ["mixed-line-ending"] = Builtins.mixed_line_ending
+    ["editorconfig-checker"] = Builtins.editorconfig_checker
+    ["fix-smart-quotes"] = Builtins.fix_smart_quotes
+  }
+}
+
+local markdown = new Group {
+  steps {
+    ["rumdl-format"] = Builtins.rumdl_format
+    ["rumdl"] = (Builtins.rumdl) { depends = List("rumdl-format") }
+    ["ryl-markdown-format"] = Builtins.ryl_markdown_format
+    ["ryl-markdown"] = (Builtins.ryl_markdown) { depends = List("ryl-markdown-format") }
+    ["sort-markdown-tables"] = MrHkHooks.sort_markdown_tables
+  }
+}
+
+local repository_checks = new Group {
+  steps {
+    ["check-added-large-files"] = Builtins.check_added_large_files
+    ["check-case-conflict"] = Builtins.check_case_conflict
+    ["check-executables-have-shebangs"] = Builtins.check_executables_have_shebangs
+    ["check-merge-conflict"] = Builtins.check_merge_conflict
+    ["check-portable-filenames"] = Builtins.check_portable_filenames
+    ["check-shebang-scripts-are-executable"] = Builtins.check_shebang_scripts_are_executable
+    ["check-symlinks"] = Builtins.check_symlinks
+    ["destroyed-symlinks"] = Builtins.destroyed_symlinks
+    ["check-placeholders"] = MrHkHooks.check_placeholders
+    ["ls-lint"] = Builtins.ls_lint
+  }
+}
+
+local secrets = new Group {
+  steps {
+    ["betterleaks"] = Builtins.betterleaks
+    ["detect-private-key"] = Builtins.detect_private_key
+  }
+}
+
+local spelling = new Group {
+  steps {
+    ["cspell"] = Builtins.cspell
+    ["typos"] = Builtins.typos
+  }
+}
+
+local formatting = new Group {
+  steps {
+    ["bun-fmt"] = Builtins.bun_fmt
+  }
+}
+
+exclude =
+  List(
+    // keep-sorted start
+    "**/*.lock",
+    "**/.mise/**",
+    "**/go.sum",
+    "**/locks/**",
+    "**/mise/locks/**",
+    "**/npm-shrinkwrap.json",
+    "**/package-lock.json",
+    "**/pnpm-lock.yaml",
+    "LICENSE"
+    // "AGENTS.md",
+    // "CLAUDE.md"
+    // keep-sorted end
+  )
+
+steps = new Mapping<String, Step | Group> {
+  ["sorting"] = sorting
+  ["config-files"] = config_files
+  ["rust"] = rust_linters
+  ["typescript"] = typescript
+  ["text-style"] = text_style
+  ["markdown"] = markdown
+  ["repository-checks"] = repository_checks
+  ["secrets"] = secrets
+  ["spelling"] = spelling
+  ["formatting"] = formatting
+  ["newlines"] = (Builtins.newlines) { exclusive = true }
+}
+
+hooks {
+  ["pre-commit"] {
+    steps {
+      ["no-commit-to-branch"] = Builtins.no_commit_to_branch
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["no-commit-to-branch"] = Builtins.no_commit_to_branch
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      ["check-conventional-commit"] = Builtins.check_conventional_commit
+      ["cocogitto-commit-msg"] = Builtins.cocogitto_commit_msg
+      ["cspell"] = Builtins.cspell_commit_message
+      ["typos"] = Builtins.typos
+    }
+  }
+}

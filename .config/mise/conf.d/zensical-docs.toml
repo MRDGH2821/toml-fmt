@@ -1,0 +1,5 @@
+[tasks]
+docs = "zensical serve"
+
+[tools]
+"pypi:zensical" = "0.1.7"

@@ -1,0 +1,5 @@
+[tools]
+"cargo:cargo-edit" = "0.13.14"
+"github:tj-smith47/anodizer" = "0.31.3"
+mr-boxington = "2.5.1"
+rust = { components = ["clippy", "rustfmt"], mr_boxington = true, version = "1.100.1" }
