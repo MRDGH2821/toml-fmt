@@ -311,6 +311,7 @@ impl Cli {
             trim_trailing_whitespace: None,
             quote_keys: self.quote_keys.map(Into::into),
             quote_style: self.quote_style.map(Into::into),
+            sort_array_of_tables: None,
         }
     }
 }

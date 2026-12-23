@@ -255,7 +255,7 @@ fn match_section(pattern: &str, rel_path: &str, file_name: &str) -> bool {
     match_glob(&pat_chars, &tgt_chars)
 }
 
-fn match_glob(pat: &[char], text: &[char]) -> bool {
+pub(crate) fn match_glob(pat: &[char], text: &[char]) -> bool {
     match_glob_at(pat, 0, text, 0)
 }
 

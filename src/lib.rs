@@ -1,3 +1,4 @@
+mod array_table_sort;
 pub mod config;
 pub mod editorconfig;
 mod format;
@@ -5,7 +6,8 @@ mod quote;
 mod sort;
 
 pub use config::{
-    Config, ConfigError, EndOfLine, IndentStyle, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle,
-    SortMethod, TomlVersion, resolve_config,
+    ArrayOfTablesRule, ArraySortBy, Config, ConfigError, EndOfLine, IndentStyle, KeyQuote,
+    PartialConfig, QuoteConfig, QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion,
+    resolve_config,
 };
 pub use format::{FileContext, FormatError, format};

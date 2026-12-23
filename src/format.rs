@@ -51,7 +51,9 @@ pub fn format(
     // - #6: Table Collapse / Table Expansion
     // - #7: Sorting and Array-of-Tables Sort Rules
     crate::quote::normalize_quotes(&mut doc, config);
+    let aot_snapshots = crate::array_table_sort::capture_sort_keys(&doc, config, file_context);
     crate::sort::sort_document(&mut doc, config);
+    crate::array_table_sort::apply_sorted_arrays(&mut doc, aot_snapshots);
 
     format_document(&mut doc, config);
 
@@ -139,14 +141,30 @@ fn format_document(doc: &mut DocumentMut, config: &Config) {
     normalize_nested_tables(doc.as_table_mut(), config, &unit, &mut saw_content);
 }
 
+pub(crate) fn effective_position(table: &Table) -> Option<isize> {
+    if let Some(pos) = table.position() {
+        return Some(pos);
+    }
+    table
+        .iter()
+        .filter_map(|(_, item)| match item {
+            Item::Table(sub) if !sub.is_dotted() => effective_position(sub),
+            Item::ArrayOfTables(aot) => aot.iter().filter_map(effective_position).min(),
+            _ => None,
+        })
+        .min()
+}
+
 fn normalize_nested_tables(table: &mut Table, config: &Config, unit: &str, saw_content: &mut bool) {
     // We need tables sorted by their `position()` just like `DocumentMut::fmt`.
     let mut keys: Vec<(Option<isize>, String, bool)> = table
         .iter()
         .filter_map(|(k, item)| match item {
-            Item::Table(sub) if !sub.is_dotted() => Some((sub.position(), k.to_owned(), false)),
+            Item::Table(sub) if !sub.is_dotted() => {
+                Some((effective_position(sub), k.to_owned(), false))
+            }
             Item::ArrayOfTables(aot) => {
-                let first_pos = aot.iter().next().and_then(Table::position);
+                let first_pos = aot.iter().filter_map(effective_position).min();
                 Some((first_pos, k.to_owned(), true))
             }
             _ => None,

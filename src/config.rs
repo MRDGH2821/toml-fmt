@@ -79,6 +79,64 @@ pub struct QuoteConfig {
     pub style: QuoteStyle,
 }
 
+/// Sort direction for an Array-of-Tables Sort Rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SortOrder {
+    /// Ascending order (default).
+    #[default]
+    Ascending,
+    /// Descending order.
+    Descending,
+}
+
+/// Key selector for sorting elements of a `[[...]]` array of tables.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum ArraySortBy {
+    /// Sort by each element's first key as written in source, captured before `sort_keys` runs (default).
+    #[default]
+    FirstKey,
+    /// Sort by an explicit key name, falling back to the block's alphabetically first key if absent.
+    Key(String),
+}
+
+/// A single targeted Array-of-Tables Sort Rule (`[[sort.array_of_tables]]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArrayOfTablesRule {
+    /// File glob patterns relative to `base_dir` (or basename when pattern has no `/`),
+    /// supporting `!` negation. Empty matches all files (including stdin).
+    pub files: Vec<String>,
+    /// Base directory used to resolve relative `files` patterns (populated from config file location).
+    pub base_dir: Option<PathBuf>,
+    /// JSONPath subset selector (`$`, `.name`, `['name']`, `[*]`, `.*`).
+    pub path: String,
+    /// Sort key selection (`"first_key"` default, or an explicit key name).
+    pub by: ArraySortBy,
+    /// Sort direction (`ascending` default, or `descending`).
+    pub order: SortOrder,
+    /// Optional per-rule comparison method override (inherits global `sort_method` when `None`).
+    pub method: Option<SortMethod>,
+}
+
+impl Default for ArrayOfTablesRule {
+    fn default() -> Self {
+        Self {
+            files: Vec::new(),
+            base_dir: None,
+            path: String::new(),
+            by: ArraySortBy::FirstKey,
+            order: SortOrder::Ascending,
+            method: None,
+        }
+    }
+}
+
+/// Targeted sorting options (`[sort]`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SortConfig {
+    /// Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.
+    pub array_of_tables: Vec<ArrayOfTablesRule>,
+}
+
 /// Resolved formatting configuration passed to [`crate::format`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -118,6 +176,8 @@ pub struct Config {
     pub trim_trailing_whitespace: bool,
     /// Key unquoting and quote-style normalization options (`[quote]`).
     pub quote: QuoteConfig,
+    /// Targeted sorting options (`[sort]`).
+    pub sort: SortConfig,
 }
 
 impl Default for Config {
@@ -141,6 +201,7 @@ impl Default for Config {
             sort_method: SortMethod::Lexicographic,
             trim_trailing_whitespace: true,
             quote: QuoteConfig::default(),
+            sort: SortConfig::default(),
         }
     }
 }
@@ -167,6 +228,7 @@ pub struct PartialConfig {
     pub trim_trailing_whitespace: Option<bool>,
     pub quote_keys: Option<KeyQuote>,
     pub quote_style: Option<QuoteStyle>,
+    pub sort_array_of_tables: Option<Vec<ArrayOfTablesRule>>,
 }
 
 impl PartialConfig {
@@ -229,6 +291,9 @@ impl PartialConfig {
         if other.quote_style.is_some() {
             self.quote_style = other.quote_style;
         }
+        if other.sort_array_of_tables.is_some() {
+            self.sort_array_of_tables = other.sort_array_of_tables.clone();
+        }
     }
 
     /// Apply all set fields onto `config`.
@@ -289,6 +354,9 @@ impl PartialConfig {
         }
         if let Some(v) = self.quote_style {
             config.quote.style = v;
+        }
+        if let Some(ref rules) = self.sort_array_of_tables {
+            config.sort.array_of_tables = rules.clone();
         }
     }
 }
@@ -516,6 +584,9 @@ pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialCon
             "quote" => {
                 parse_quote_section(source, item, &mut cfg)?;
             }
+            "sort" => {
+                parse_sort_section(source, item, &mut cfg)?;
+            }
             other => {
                 return Err(config_error(
                     source,
@@ -583,7 +654,195 @@ fn parse_quote_section(
     Ok(())
 }
 
-fn abs_path(path: &Path) -> PathBuf {
+fn parse_sort_section(
+    source: Option<&Path>,
+    item: &Item,
+    cfg: &mut PartialConfig,
+) -> Result<(), ConfigError> {
+    let table = item
+        .as_table_like()
+        .ok_or_else(|| config_error(source, "invalid value for 'sort': expected a table"))?;
+
+    for (sub_key, sub_item) in table.iter() {
+        let full_key = format!("sort.{sub_key}");
+        match sub_key {
+            "array_of_tables" => {
+                let rules = parse_array_of_tables_rules(source, sub_item)?;
+                cfg.sort_array_of_tables = Some(rules);
+            }
+            _ => {
+                return Err(config_error(
+                    source,
+                    &format!("unknown config key '{full_key}'"),
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn parse_array_of_tables_rules(
+    source: Option<&Path>,
+    item: &Item,
+) -> Result<Vec<ArrayOfTablesRule>, ConfigError> {
+    let base_dir = source.and_then(config_base_dir);
+    let mut rules = Vec::new();
+
+    match item {
+        Item::ArrayOfTables(aot) => {
+            for table in aot.iter() {
+                rules.push(parse_single_aot_rule(source, table, base_dir.clone())?);
+            }
+        }
+        Item::Value(Value::Array(arr)) => {
+            for elem in arr.iter() {
+                let tbl = elem.as_inline_table().ok_or_else(|| {
+                    config_error(
+                        source,
+                        "invalid value for 'sort.array_of_tables': expected an array of tables",
+                    )
+                })?;
+                rules.push(parse_single_aot_rule(source, tbl, base_dir.clone())?);
+            }
+        }
+        _ => {
+            return Err(config_error(
+                source,
+                "invalid value for 'sort.array_of_tables': expected an array of tables",
+            ));
+        }
+    }
+
+    Ok(rules)
+}
+
+fn parse_single_aot_rule(
+    source: Option<&Path>,
+    table: &dyn toml_edit::TableLike,
+    base_dir: Option<PathBuf>,
+) -> Result<ArrayOfTablesRule, ConfigError> {
+    let mut files: Vec<String> = Vec::new();
+    let mut path: Option<String> = None;
+    let mut by = ArraySortBy::FirstKey;
+    let mut order = SortOrder::Ascending;
+    let mut method: Option<SortMethod> = None;
+
+    for (key, item) in table.iter() {
+        let full_key = format!("sort.array_of_tables.{key}");
+        match key {
+            "files" => {
+                let arr = item.as_value().and_then(Value::as_array).ok_or_else(|| {
+                    config_error(
+                        source,
+                        &format!("invalid value for '{full_key}': expected an array of strings"),
+                    )
+                })?;
+                for elem in arr.iter() {
+                    let s = elem.as_str().ok_or_else(|| {
+                        config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': expected an array of strings"
+                            ),
+                        )
+                    })?;
+                    if s.is_empty() {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': glob pattern must not be empty"
+                            ),
+                        ));
+                    }
+                    files.push(s.to_owned());
+                }
+            }
+            "path" => {
+                let s = expect_str(source, &full_key, item)?;
+                crate::array_table_sort::parse_json_path(s)
+                    .map_err(|msg| config_error(source, &format!("invalid '{full_key}': {msg}")))?;
+                path = Some(s.to_owned());
+            }
+            "by" => {
+                let s = expect_str(source, &full_key, item)?;
+                if s.is_empty() {
+                    return Err(config_error(
+                        source,
+                        &format!("invalid value for '{full_key}': key name must not be empty"),
+                    ));
+                }
+                by = if s == "first_key" {
+                    ArraySortBy::FirstKey
+                } else {
+                    ArraySortBy::Key(s.to_owned())
+                };
+            }
+            "order" => {
+                let s = expect_str(source, &full_key, item)?;
+                order = match s {
+                    "ascending" => SortOrder::Ascending,
+                    "descending" => SortOrder::Descending,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': expected \"ascending\" or \"descending\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                };
+            }
+            "method" => {
+                let s = expect_str(source, &full_key, item)?;
+                method = Some(match s {
+                    "lexicographic" => SortMethod::Lexicographic,
+                    "version_sort" => SortMethod::VersionSort,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': expected \"lexicographic\" or \"version_sort\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            _ => {
+                return Err(config_error(
+                    source,
+                    &format!("unknown config key '{full_key}'"),
+                ));
+            }
+        }
+    }
+
+    let path = path
+        .ok_or_else(|| config_error(source, "missing required key 'sort.array_of_tables.path'"))?;
+
+    Ok(ArrayOfTablesRule {
+        files,
+        base_dir,
+        path,
+        by,
+        order,
+        method,
+    })
+}
+
+fn config_base_dir(path: &Path) -> Option<PathBuf> {
+    let abs = abs_path(path);
+    let parent = abs.parent()?;
+    if abs.file_name().and_then(|n| n.to_str()) == Some("toml-fmt.toml")
+        && parent.file_name().and_then(|n| n.to_str()) == Some(".config")
+        && let Some(repo_root) = parent.parent()
+    {
+        return Some(repo_root.to_path_buf());
+    }
+    Some(parent.to_path_buf())
+}
+
+pub(crate) fn abs_path(path: &Path) -> PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
     } else {
