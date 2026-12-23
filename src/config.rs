@@ -192,6 +192,9 @@ pub struct Config {
     pub skip_collapse_on_line_width: bool,
     /// Whether tables containing only comments (no active keys) may collapse.
     pub collapse_commented_only_tables: bool,
+    /// Explicit CLI flag overrides captured by [`resolve_config`], used to keep CLI flags
+    /// above **Comment Directives** without letting default values clobber directives.
+    pub cli_overrides: PartialConfig,
 }
 
 impl Default for Config {
@@ -223,6 +226,7 @@ impl Default for Config {
             collapse_empty_tables: true,
             skip_collapse_on_line_width: false,
             collapse_commented_only_tables: false,
+            cli_overrides: PartialConfig::default(),
         }
     }
 }
@@ -487,6 +491,7 @@ pub fn resolve_config(
     }
 
     cli_overrides.apply_to(&mut config);
+    config.cli_overrides = cli_overrides.clone();
     Ok(config)
 }
 

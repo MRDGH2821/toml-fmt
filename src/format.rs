@@ -47,19 +47,31 @@ pub fn format(
         validate_v1_0(&normalized, &doc).map_err(|msg| format_error(file_context, msg))?;
     }
 
-    crate::reshape::reshape_document(&mut doc, config);
-    crate::quote::normalize_quotes(&mut doc, config);
-    let aot_snapshots = crate::array_table_sort::capture_sort_keys(&doc, config, file_context);
-    crate::sort::sort_document(&mut doc, config);
+    let directives = crate::directives::parse_directives(&normalized, &doc, file_context)
+        .map_err(|msg| FormatError { message: msg })?;
+    if directives.is_doc_fully_disabled(config) {
+        return Ok(input.to_owned());
+    }
+    let effective_config = directives.effective_doc_config(config);
+
+    crate::reshape::reshape_document(&mut doc, &effective_config, &directives);
+    crate::quote::normalize_quotes(&mut doc, &effective_config, &directives);
+    let aot_snapshots = crate::array_table_sort::capture_sort_keys(
+        &doc,
+        &effective_config,
+        file_context,
+        &directives,
+    );
+    crate::sort::sort_document(&mut doc, &effective_config, &directives);
     crate::array_table_sort::apply_sorted_arrays(&mut doc, aot_snapshots);
 
-    format_document(&mut doc, config);
+    format_document(&mut doc, &effective_config, &directives);
 
     let mut output = doc.to_string();
-    if config.trim_trailing_whitespace {
+    if effective_config.trim_trailing_whitespace {
         output = trim_trailing_ws_outside_multiline_strings(&output);
     }
-    output = apply_final_newline(output, config.insert_final_newline);
+    output = apply_final_newline(output, effective_config.insert_final_newline);
     if eol == "\r\n" {
         output = output.replace('\n', "\r\n");
     }
@@ -119,7 +131,11 @@ pub(crate) fn visual_width(s: &str, tab_width: usize) -> usize {
     width
 }
 
-fn format_document(doc: &mut DocumentMut, config: &Config) {
+fn format_document(
+    doc: &mut DocumentMut,
+    config: &Config,
+    directives: &crate::directives::DocumentDirectives,
+) {
     let unit = indent_unit(config);
 
     // Format root table entries.
@@ -131,12 +147,20 @@ fn format_document(doc: &mut DocumentMut, config: &Config) {
             config.allowed_blank_lines,
         ));
     }
-    format_table_entries(doc.as_table_mut(), config, &unit);
+    let mut scope_path = Vec::new();
+    format_table_entries(doc.as_table_mut(), config, &unit, directives, &scope_path);
 
     // Collect nested tables in output order (matching `toml_edit`'s Display order)
     // to normalize `table_blank_lines` accurately.
     let mut saw_content = root_has_entries;
-    normalize_nested_tables(doc.as_table_mut(), config, &unit, &mut saw_content);
+    normalize_nested_tables(
+        doc.as_table_mut(),
+        config,
+        &unit,
+        directives,
+        &mut scope_path,
+        &mut saw_content,
+    );
 }
 
 pub(crate) fn effective_table_position(table: &Table) -> isize {
@@ -154,7 +178,14 @@ pub(crate) fn effective_table_position(table: &Table) -> isize {
         .unwrap_or(isize::MAX)
 }
 
-fn normalize_nested_tables(table: &mut Table, config: &Config, unit: &str, saw_content: &mut bool) {
+fn normalize_nested_tables(
+    table: &mut Table,
+    config: &Config,
+    unit: &str,
+    directives: &crate::directives::DocumentDirectives,
+    scope_path: &mut Vec<crate::directives::ScopeStep>,
+    saw_content: &mut bool,
+) {
     // We need tables sorted by their effective `position()` just like `DocumentMut::fmt`
     // to normalize `table_blank_lines` accurately (implicit parents have position = None).
     let mut keys: Vec<(isize, String, bool)> = table
@@ -177,24 +208,28 @@ fn normalize_nested_tables(table: &mut Table, config: &Config, unit: &str, saw_c
     keys.sort_by_key(|(pos, _, _)| *pos);
 
     for (_, key, is_aot) in keys {
+        scope_path.push(crate::directives::ScopeStep::Key(key.clone()));
         if is_aot {
             if let Some(Item::ArrayOfTables(aot)) = table.get_mut(&key) {
-                for sub in aot.iter_mut() {
+                for (idx, sub) in aot.iter_mut().enumerate() {
+                    scope_path.push(crate::directives::ScopeStep::Index(idx));
                     normalize_table_header_prefix(sub, config, *saw_content);
-                    format_table_entries(sub, config, unit);
+                    format_table_entries(sub, config, unit, directives, scope_path);
                     *saw_content = true;
-                    normalize_nested_tables(sub, config, unit, saw_content);
+                    normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
+                    scope_path.pop();
                 }
             }
         } else if let Some(Item::Table(sub)) = table.get_mut(&key) {
             let is_visible = !(sub.is_implicit() && sub.get_values().is_empty());
             if is_visible {
                 normalize_table_header_prefix(sub, config, *saw_content);
-                format_table_entries(sub, config, unit);
+                format_table_entries(sub, config, unit, directives, scope_path);
                 *saw_content = true;
             }
-            normalize_nested_tables(sub, config, unit, saw_content);
+            normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
         }
+        scope_path.pop();
     }
 }
 
@@ -240,13 +275,37 @@ fn normalize_table_header_prefix(table: &mut Table, config: &Config, saw_content
     table.decor_mut().set_prefix(new_prefix);
 }
 
-fn format_table_entries(table: &mut Table, config: &Config, unit: &str) {
+fn format_table_entries(
+    table: &mut Table,
+    config: &Config,
+    unit: &str,
+    directives: &crate::directives::DocumentDirectives,
+    scope_path: &[crate::directives::ScopeStep],
+) {
+    if !scope_path.is_empty()
+        && directives.effective_table_directive(scope_path).disabled == Some(true)
+    {
+        return;
+    }
+
     let mut collected: Vec<EntryInfo> = Vec::new();
     collect_entry_infos(table, &mut Vec::new(), &mut collected);
 
+    // Exclude entries marked `disabled = true` from value formatting and alignment.
+    let active: Vec<EntryInfo> = collected
+        .into_iter()
+        .filter(|info| {
+            let mut full = scope_path.to_vec();
+            for seg in &info.path {
+                full.push(crate::directives::ScopeStep::Key(seg.clone()));
+            }
+            directives.effective_entry_directive(&full).disabled != Some(true)
+        })
+        .collect();
+
     // Format values (arrays & inline tables) and normalize blank lines in entry prefixes.
     let mut key_paths: Vec<(Vec<String>, usize)> = Vec::new();
-    for info in &collected {
+    for info in &active {
         let key_width = visual_width(&info.display_key, config.indent_width);
         let value_prefix_width = key_width + 3; // `key = `
         key_paths.push((info.path.clone(), value_prefix_width));
@@ -265,7 +324,7 @@ fn format_table_entries(table: &mut Table, config: &Config, unit: &str) {
 
     // Align `=` and/or trailing `#` comments within consecutive groups.
     if config.align_entries || config.align_comments {
-        align_entry_groups(table, &collected, config);
+        align_entry_groups(table, &active, config);
     }
 }
 

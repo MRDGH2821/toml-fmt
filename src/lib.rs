@@ -1,5 +1,6 @@
 mod array_table_sort;
 pub mod config;
+mod directives;
 pub mod editorconfig;
 mod format;
 mod quote;

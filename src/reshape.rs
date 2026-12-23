@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 
-use crate::config::{Config, TomlVersion, parse_key_path};
+use crate::config::{Config, PartialConfig, TomlVersion, parse_key_path};
+use crate::directives::{DocumentDirectives, ScopeStep};
 use crate::format::{
     effective_table_position, strip_decor_from_rendered_value, value_single_line_repr, visual_width,
 };
@@ -32,17 +33,72 @@ impl ReshapeRules {
         }
     }
 
-    fn is_noop(&self) -> bool {
+    fn is_noop(&self, directives: &DocumentDirectives) -> bool {
+        let any_directive_reshape = directives.doc.table_depth.is_some()
+            || directives.doc.expand_tables.is_some()
+            || directives.doc.collapse_tables.is_some()
+            || directives.tables.values().any(|d| {
+                d.table_depth.is_some() || d.expand_tables.is_some() || d.collapse_tables.is_some()
+            })
+            || directives.entries.values().any(|d| {
+                d.table_depth.is_some() || d.expand_tables.is_some() || d.collapse_tables.is_some()
+            });
         self.table_depth.is_none()
             && self.expand_tables.is_empty()
             && self.collapse_tables.is_empty()
+            && !any_directive_reshape
     }
 
     /// Return `Some(true)` to collapse, `Some(false)` to expand, or `None` to leave unchanged.
     ///
-    /// Nearest ancestor match wins; `collapse_tables` is checked before `expand_tables`
-    /// at each depth so `collapse_tables` wins same-depth ties.
-    fn should_collapse(&self, path: &[String]) -> Option<bool> {
+    /// Precedence:
+    /// 1. Explicit CLI flags (`cli.collapse_tables` / `cli.expand_tables` / `cli.table_depth`)
+    /// 2. Inline **Comment Directives** scoped to `scope_path` (or ancestors)
+    /// 3. Document-level config (`collapse_tables` / `expand_tables` / `table_depth`)
+    ///
+    /// Within each layer, nearest ancestor match wins and `collapse_tables` wins same-depth ties.
+    fn should_collapse(
+        &self,
+        path: &[String],
+        scope_path: &[ScopeStep],
+        directives: &DocumentDirectives,
+        cli: &PartialConfig,
+    ) -> Option<bool> {
+        let dir = directives.effective_table_directive(scope_path);
+        let cli_has_reshape = cli.table_depth.is_some()
+            || cli.expand_tables.is_some()
+            || cli.collapse_tables.is_some();
+        if dir.disabled == Some(true) && !cli_has_reshape {
+            return None;
+        }
+
+        // Check CLI explicit expand/collapse lists first.
+        if let Some(ref cli_collapse) = cli.collapse_tables
+            && let Some(true) = match_list_only(path, cli_collapse, &[])
+        {
+            return Some(true);
+        }
+        if let Some(ref cli_expand) = cli.expand_tables
+            && let Some(false) = match_list_only(path, &[], cli_expand)
+        {
+            return Some(false);
+        }
+
+        // Check directive-level expand/collapse lists on this scope (when not overridden by CLI lists).
+        if cli.collapse_tables.is_none()
+            && let Some(ref d_collapse) = dir.collapse_tables
+            && matches_path_list(path, d_collapse)
+        {
+            return Some(true);
+        }
+        if cli.expand_tables.is_none()
+            && let Some(ref d_expand) = dir.expand_tables
+            && matches_path_list(path, d_expand)
+        {
+            return Some(false);
+        }
+
+        // Check config-level expand/collapse lists (nearest ancestor wins, collapse wins ties).
         for depth in (1..=path.len()).rev() {
             let prefix = &path[..depth];
             if self.collapse_tables.iter().any(|p| p.as_slice() == prefix) {
@@ -52,21 +108,92 @@ impl ReshapeRules {
                 return Some(false);
             }
         }
-        self.table_depth.map(|target| path.len() > target)
+
+        let effective_depth = cli.table_depth.or(dir.table_depth).or(self.table_depth);
+        effective_depth.map(|target| path.len() > target)
     }
 
-    /// Return true if any `expand_tables` entry is a strict descendant of `path`.
-    fn has_expand_descendant(&self, path: &[String]) -> bool {
-        self.expand_tables
+    /// Return true if any active `expand_tables` entry is a strict descendant of `path`.
+    fn has_expand_descendant(
+        &self,
+        path: &[String],
+        directives: &DocumentDirectives,
+        cli: &PartialConfig,
+    ) -> bool {
+        if self
+            .expand_tables
             .iter()
             .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+        {
+            return true;
+        }
+        if cli.expand_tables.is_none() {
+            for dir in directives
+                .tables
+                .values()
+                .chain(directives.entries.values())
+            {
+                if let Some(ref list) = dir.expand_tables
+                    && list
+                        .iter()
+                        .filter_map(|r| parse_key_path(r).ok())
+                        .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }
 
-/// Apply depth-limited Table Collapse and Table Expansion to `doc`.
-pub(crate) fn reshape_document(doc: &mut DocumentMut, config: &Config) {
+fn matches_path_list(path: &[String], raw_list: &[String]) -> bool {
+    let parsed: Vec<Vec<String>> = raw_list
+        .iter()
+        .filter_map(|r| parse_key_path(r).ok())
+        .collect();
+    for depth in (1..=path.len()).rev() {
+        let prefix = &path[..depth];
+        if parsed.iter().any(|p| p.as_slice() == prefix) {
+            return true;
+        }
+    }
+    false
+}
+
+fn match_list_only(
+    path: &[String],
+    collapse_raw: &[String],
+    expand_raw: &[String],
+) -> Option<bool> {
+    let collapse: Vec<Vec<String>> = collapse_raw
+        .iter()
+        .filter_map(|r| parse_key_path(r).ok())
+        .collect();
+    let expand: Vec<Vec<String>> = expand_raw
+        .iter()
+        .filter_map(|r| parse_key_path(r).ok())
+        .collect();
+    for depth in (1..=path.len()).rev() {
+        let prefix = &path[..depth];
+        if collapse.iter().any(|p| p.as_slice() == prefix) {
+            return Some(true);
+        }
+        if expand.iter().any(|p| p.as_slice() == prefix) {
+            return Some(false);
+        }
+    }
+    None
+}
+
+/// Apply depth-limited Table Collapse and Table Expansion to `doc`, honoring **Comment Directives**.
+pub(crate) fn reshape_document(
+    doc: &mut DocumentMut,
+    config: &Config,
+    directives: &DocumentDirectives,
+) {
     let rules = ReshapeRules::from_config(config);
-    if rules.is_noop() {
+    if rules.is_noop(directives) {
         return;
     }
 
@@ -75,11 +202,14 @@ pub(crate) fn reshape_document(doc: &mut DocumentMut, config: &Config) {
     let mut body_comments = detach_empty_table_body_comments(doc);
 
     let mut path = Vec::new();
+    let mut scope_path = Vec::new();
     collapse_children(
         doc.as_table_mut(),
         &mut path,
+        &mut scope_path,
         &rules,
         config,
+        directives,
         false,
         &mut body_comments,
     );
@@ -88,7 +218,10 @@ pub(crate) fn reshape_document(doc: &mut DocumentMut, config: &Config) {
     expand_children(
         doc.as_table_mut(),
         &mut path,
+        &mut scope_path,
         &rules,
+        config,
+        directives,
         true,
         &mut expanded_paths,
     );
@@ -281,11 +414,14 @@ fn reattach_body_comments(doc: &mut DocumentMut, body_comments: &HashMap<Vec<Str
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collapse_children(
     parent: &mut Table,
     parent_path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
     rules: &ReshapeRules,
     config: &Config,
+    directives: &DocumentDirectives,
     parent_is_repeated: bool,
     body_comments: &mut HashMap<Vec<String>, String>,
 ) {
@@ -304,18 +440,32 @@ fn collapse_children(
 
     for (_, key_str, is_aot) in keys {
         parent_path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
 
         if is_aot {
             if let Some(Item::ArrayOfTables(aot)) = parent.get_mut(&key_str) {
                 let repeated = aot.len() > 1;
-                for elem in aot.iter_mut() {
-                    collapse_children(elem, parent_path, rules, config, repeated, body_comments);
+                for (idx, elem) in aot.iter_mut().enumerate() {
+                    scope_path.push(ScopeStep::Index(idx));
+                    collapse_children(
+                        elem,
+                        parent_path,
+                        scope_path,
+                        rules,
+                        config,
+                        directives,
+                        repeated,
+                        body_comments,
+                    );
+                    scope_path.pop();
                 }
             }
 
-            let decision = rules.should_collapse(parent_path);
+            let decision =
+                rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
             let child_path = parent_path.clone();
             parent_path.pop();
+            scope_path.pop();
 
             if parent_is_repeated || !config.collapse_arrays_of_tables || decision != Some(true) {
                 continue;
@@ -327,12 +477,23 @@ fn collapse_children(
 
         // First recurse deepest-first into this child table.
         if let Some(Item::Table(sub)) = parent.get_mut(&key_str) {
-            collapse_children(sub, parent_path, rules, config, false, body_comments);
+            collapse_children(
+                sub,
+                parent_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+                false,
+                body_comments,
+            );
         }
 
         let child_path = parent_path.clone();
-        let decision = rules.should_collapse(parent_path);
+        let decision =
+            rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
         parent_path.pop();
+        scope_path.pop();
 
         if parent_is_repeated || decision != Some(true) {
             continue;
@@ -409,13 +570,16 @@ fn collapse_children(
             continue;
         }
 
-        let header_comment = extract_header_comment(sub);
+        let (stationary_prefix, header_comment) = split_header_prefix_for_collapse(sub);
         sub.set_implicit(false);
         sub.set_dotted(true);
         sub.decor_mut().clear();
 
         if let Some(comment) = header_comment {
             prepend_comment_to_first_entry(sub, &comment);
+        }
+        if let Some(stationary) = stationary_prefix {
+            prepend_prefix_to_table(parent, &stationary);
         }
     }
 }
@@ -546,6 +710,53 @@ fn extract_header_comment(table: &Table) -> Option<String> {
     Some(trimmed.to_owned())
 }
 
+/// Separate any leading `#:toml-fmt` document directive block (including blank lines between
+/// it and the header) from the header's own attached comments so collapsing a table never
+/// drags a document directive inside its ancestor table header.
+fn split_header_prefix_for_collapse(table: &Table) -> (Option<String>, Option<String>) {
+    let Some(prefix) = table.decor().prefix().and_then(|r| r.as_str()) else {
+        return (None, None);
+    };
+    let trimmed = prefix.trim_start_matches('\n');
+    if trimmed.is_empty() || !trimmed.contains('#') {
+        return (None, None);
+    }
+    let lines: Vec<&str> = trimmed.split_inclusive('\n').collect();
+    let last_doc_idx = lines
+        .iter()
+        .rposition(|line| crate::directives::is_doc_directive_line(line.trim_start()));
+    let Some(idx) = last_doc_idx else {
+        return (None, Some(trimmed.to_owned()));
+    };
+    let mut split_at = idx + 1;
+    while split_at < lines.len() && lines[split_at].trim().is_empty() {
+        split_at += 1;
+    }
+    let stationary = lines[..split_at].concat();
+    let attached: String = lines[split_at..].concat();
+    let attached = if attached.contains('#') {
+        Some(attached)
+    } else {
+        None
+    };
+    (Some(stationary), attached)
+}
+
+fn prepend_prefix_to_table(table: &mut Table, prefix: &str) {
+    let existing = table
+        .decor()
+        .prefix()
+        .and_then(|r| r.as_str())
+        .unwrap_or("")
+        .to_owned();
+    let mut combined = prefix.to_owned();
+    if !combined.ends_with('\n') {
+        combined.push('\n');
+    }
+    combined.push_str(&existing);
+    table.decor_mut().set_prefix(combined);
+}
+
 /// Prepend `comment` (ending with `\n`) onto the first key-value entry of `table`.
 fn prepend_comment_to_first_entry(table: &mut Table, comment: &str) {
     let Some(first_key) = table.iter().find_map(|(k, item)| match item {
@@ -581,10 +792,14 @@ fn prepend_comment_to_first_entry(table: &mut Table, comment: &str) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn expand_children(
     table: &mut Table,
     table_path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
     rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
     is_root: bool,
     expanded_paths: &mut Vec<Vec<String>>,
 ) {
@@ -602,23 +817,47 @@ fn expand_children(
     for (key_str, is_dotted) in existing_keys {
         if !is_dotted {
             table_path.push(key_str.clone());
+            scope_path.push(ScopeStep::Key(key_str.clone()));
             match table.get_mut(&key_str) {
                 Some(Item::Table(sub)) => {
-                    expand_children(sub, table_path, rules, false, expanded_paths);
+                    expand_children(
+                        sub,
+                        table_path,
+                        scope_path,
+                        rules,
+                        config,
+                        directives,
+                        false,
+                        expanded_paths,
+                    );
                 }
                 Some(Item::ArrayOfTables(aot)) => {
-                    for elem in aot.iter_mut() {
-                        expand_children(elem, table_path, rules, false, expanded_paths);
+                    for (idx, elem) in aot.iter_mut().enumerate() {
+                        scope_path.push(ScopeStep::Index(idx));
+                        expand_children(
+                            elem,
+                            table_path,
+                            scope_path,
+                            rules,
+                            config,
+                            directives,
+                            false,
+                            expanded_paths,
+                        );
+                        scope_path.pop();
                     }
                 }
                 _ => {}
             }
             table_path.pop();
+            scope_path.pop();
             continue;
         }
 
         table_path.push(key_str.clone());
-        let decision = rules.should_collapse(table_path);
+        scope_path.push(ScopeStep::Key(key_str.clone()));
+        let decision =
+            rules.should_collapse(table_path, scope_path, directives, &config.cli_overrides);
         if decision == Some(false) {
             if let Some(Item::Table(sub)) = table.get_mut(&key_str) {
                 let comment = take_first_entry_comment(sub);
@@ -628,16 +867,34 @@ fn expand_children(
                     sub.decor_mut().set_prefix(c);
                 }
                 expanded_paths.push(table_path.clone());
-                expand_children(sub, table_path, rules, false, expanded_paths);
+                expand_children(
+                    sub,
+                    table_path,
+                    scope_path,
+                    rules,
+                    config,
+                    directives,
+                    false,
+                    expanded_paths,
+                );
                 newly_expanded.push(key_str.clone());
             }
-        } else if rules.has_expand_descendant(table_path)
+        } else if rules.has_expand_descendant(table_path, directives, &config.cli_overrides)
             && let Some(Item::Table(sub)) = table.get_mut(&key_str)
         {
             // A descendant overrides this dotted parent with expand_tables:
             // promote the intermediate parent to non-dotted implicit so `[a.b]` can emit.
             let before = expanded_paths.len();
-            expand_children(sub, table_path, rules, false, expanded_paths);
+            expand_children(
+                sub,
+                table_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+                false,
+                expanded_paths,
+            );
             if expanded_paths.len() > before {
                 sub.set_dotted(false);
                 sub.set_implicit(!has_direct_entries(sub));
@@ -646,6 +903,7 @@ fn expand_children(
             }
         }
         table_path.pop();
+        scope_path.pop();
     }
 
     if !newly_expanded.is_empty()

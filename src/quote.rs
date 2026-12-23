@@ -1,40 +1,109 @@
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Key, Table, Value};
 
-use crate::config::{Config, KeyQuote, QuoteConfig, QuoteStyle};
+use crate::config::{Config, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle};
+use crate::directives::{DocumentDirectives, ScopeStep};
 
-pub(crate) fn normalize_quotes(doc: &mut DocumentMut, config: &Config) {
-    let quote = config.quote;
-    if quote.keys == KeyQuote::Preserve && quote.style == QuoteStyle::Preserve {
+pub(crate) fn normalize_quotes(
+    doc: &mut DocumentMut,
+    config: &Config,
+    directives: &DocumentDirectives,
+) {
+    let any_directive_quote = directives.doc.quote_keys.is_some()
+        || directives.doc.quote_style.is_some()
+        || directives
+            .tables
+            .values()
+            .any(|d| d.quote_keys.is_some() || d.quote_style.is_some())
+        || directives
+            .entries
+            .values()
+            .any(|d| d.quote_keys.is_some() || d.quote_style.is_some());
+
+    if config.quote.keys == KeyQuote::Preserve
+        && config.quote.style == QuoteStyle::Preserve
+        && !any_directive_quote
+    {
         return;
     }
-    normalize_table(doc.as_table_mut(), quote);
+    let mut path = Vec::new();
+    normalize_table(doc.as_table_mut(), config, directives, &mut path);
 }
 
-fn normalize_table(table: &mut Table, quote: QuoteConfig) {
+fn effective_quote(
+    base: QuoteConfig,
+    cli: &PartialConfig,
+    dir: &crate::directives::Directive,
+) -> QuoteConfig {
+    let disabled = dir.disabled == Some(true);
+    let keys = cli.quote_keys.unwrap_or(if disabled {
+        KeyQuote::Preserve
+    } else {
+        dir.quote_keys.unwrap_or(base.keys)
+    });
+    let style = cli.quote_style.unwrap_or(if disabled {
+        QuoteStyle::Preserve
+    } else {
+        dir.quote_style.unwrap_or(base.style)
+    });
+    QuoteConfig { keys, style }
+}
+
+fn normalize_table(
+    table: &mut Table,
+    config: &Config,
+    directives: &DocumentDirectives,
+    path: &mut Vec<ScopeStep>,
+) {
     let keys: Vec<String> = table.iter().map(|(k, _)| k.to_owned()).collect();
     for key_str in keys {
+        path.push(ScopeStep::Key(key_str.clone()));
+        let key_quote = match table.get(&key_str) {
+            Some(Item::Value(_)) => {
+                let dir = directives.effective_entry_directive(path);
+                effective_quote(config.quote, &config.cli_overrides, &dir)
+            }
+            Some(Item::ArrayOfTables(_)) => {
+                let dir = directives.effective_aot_directive(path);
+                effective_quote(config.quote, &config.cli_overrides, &dir)
+            }
+            _ => {
+                let dir = directives.effective_table_directive(path);
+                effective_quote(config.quote, &config.cli_overrides, &dir)
+            }
+        };
+
         if let Some(item) = table.get_mut(&key_str) {
-            normalize_item(item, quote);
+            match item {
+                Item::Value(val) => {
+                    if key_quote.style != QuoteStyle::Preserve
+                        || key_quote.keys != KeyQuote::Preserve
+                    {
+                        normalize_value(val, key_quote);
+                    }
+                }
+                Item::Table(sub) => {
+                    normalize_table(sub, config, directives, path);
+                }
+                Item::ArrayOfTables(aot) => {
+                    for (idx, sub) in aot.iter_mut().enumerate() {
+                        path.push(ScopeStep::Index(idx));
+                        normalize_table(sub, config, directives, path);
+                        path.pop();
+                    }
+                }
+                Item::None => {}
+            }
         }
-        if let Some(new_key) = table.key(&key_str).and_then(|k| rewritten_key(k, quote))
+        if (key_quote.keys != KeyQuote::Preserve || key_quote.style != QuoteStyle::Preserve)
+            && let Some(new_key) = table
+                .key(&key_str)
+                .and_then(|k| rewritten_key(k, key_quote))
             && let Some(item) = table.get_mut(&key_str)
         {
             let old_item = std::mem::replace(item, Item::None);
             table.insert_formatted(&new_key, old_item);
         }
-    }
-}
-
-fn normalize_item(item: &mut Item, quote: QuoteConfig) {
-    match item {
-        Item::Value(val) => normalize_value(val, quote),
-        Item::Table(sub) => normalize_table(sub, quote),
-        Item::ArrayOfTables(aot) => {
-            for sub in aot.iter_mut() {
-                normalize_table(sub, quote);
-            }
-        }
-        Item::None => {}
+        path.pop();
     }
 }
 

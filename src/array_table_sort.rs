@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder, abs_path};
+use crate::directives::{DocumentDirectives, ScopeStep, is_value_directive_line};
 use crate::editorconfig::match_glob;
 use crate::format::{FileContext, effective_table_position};
 use crate::sort::compare_value;
@@ -114,13 +115,24 @@ pub(crate) fn parse_json_path(input: &str) -> Result<Vec<PathSegment>, String> {
 }
 
 /// Capture sort keys for every `[[...]]` array matching an active rule **before**
-/// `sort_document` reorders keys or tables.
+/// `sort_document` reorders keys or tables, honoring **Comment Directives** and CLI overrides.
 pub(crate) fn capture_sort_keys(
     doc: &DocumentMut,
     config: &Config,
     file_context: &FileContext,
+    directives: &DocumentDirectives,
 ) -> Vec<AotSnapshot> {
-    if config.sort.array_of_tables.is_empty() {
+    let any_directive_aot = directives.doc.array_tables_order.is_some()
+        || directives
+            .aot_groups
+            .values()
+            .any(|d| d.array_tables_order.is_some())
+        || directives
+            .tables
+            .values()
+            .any(|d| d.array_tables_order.is_some());
+
+    if config.sort.array_of_tables.is_empty() && !any_directive_aot {
         return Vec::new();
     }
 
@@ -135,50 +147,93 @@ pub(crate) fn capture_sort_keys(
         })
         .collect();
 
-    if compiled.is_empty() {
+    if compiled.is_empty() && !any_directive_aot {
         return Vec::new();
     }
 
     let mut path = Vec::new();
     let mut snapshots = Vec::new();
-    collect_table_snapshots(doc.as_table(), config, &compiled, &mut path, &mut snapshots);
+    collect_table_snapshots(
+        doc.as_table(),
+        config,
+        directives,
+        &compiled,
+        &mut path,
+        &mut snapshots,
+    );
     snapshots
 }
 
 fn collect_table_snapshots(
     table: &Table,
     config: &Config,
+    directives: &DocumentDirectives,
     rules: &[CompiledRule<'_>],
     path: &mut Vec<NodeStep>,
     out: &mut Vec<AotSnapshot>,
 ) {
+    let cli = &config.cli_overrides;
     for (key, item) in table.iter() {
         path.push(NodeStep::Key(key.to_owned()));
         match item {
             Item::Table(sub) => {
-                collect_table_snapshots(sub, config, rules, path, out);
+                collect_table_snapshots(sub, config, directives, rules, path, out);
             }
             Item::ArrayOfTables(aot) => {
                 // Recurse into elements first so snapshots are ordered bottom-up.
                 for (idx, sub) in aot.iter().enumerate() {
                     path.push(NodeStep::Index(idx));
-                    collect_table_snapshots(sub, config, rules, path, out);
+                    collect_table_snapshots(sub, config, directives, rules, path, out);
                     path.pop();
                 }
 
-                if aot.len() > 1
-                    && let Some(matched) = rules.iter().find(|r| match_path(&r.segments, path))
-                {
-                    let keys = aot
+                if aot.len() > 1 {
+                    let scope_path: Vec<ScopeStep> = path
                         .iter()
-                        .map(|elem| extract_sort_key(elem, &matched.rule.by))
+                        .map(|s| match s {
+                            NodeStep::Key(k) => ScopeStep::Key(k.clone()),
+                            NodeStep::Index(i) => ScopeStep::Index(*i),
+                        })
                         .collect();
-                    out.push(AotSnapshot {
-                        path: path.clone(),
-                        order: matched.rule.order,
-                        method: matched.rule.method.unwrap_or(config.sort_method),
-                        keys,
-                    });
+                    let aot_dir = directives.effective_aot_directive(&scope_path);
+                    if aot_dir.disabled == Some(true) {
+                        path.pop();
+                        continue;
+                    }
+
+                    if let Some(matched) = rules.iter().find(|r| match_path(&r.segments, path)) {
+                        let order = aot_dir.array_tables_order.unwrap_or(matched.rule.order);
+                        let method = cli
+                            .sort_method
+                            .or(aot_dir.sort_method)
+                            .or(matched.rule.method)
+                            .unwrap_or(config.sort_method);
+                        let keys = aot
+                            .iter()
+                            .map(|elem| extract_sort_key(elem, &matched.rule.by))
+                            .collect();
+                        out.push(AotSnapshot {
+                            path: path.clone(),
+                            order,
+                            method,
+                            keys,
+                        });
+                    } else if let Some(order) = aot_dir.array_tables_order {
+                        let method = cli
+                            .sort_method
+                            .or(aot_dir.sort_method)
+                            .unwrap_or(config.sort_method);
+                        let keys = aot
+                            .iter()
+                            .map(|elem| extract_sort_key(elem, &ArraySortBy::FirstKey))
+                            .collect();
+                        out.push(AotSnapshot {
+                            path: path.clone(),
+                            order,
+                            method,
+                            keys,
+                        });
+                    }
                 }
             }
             _ => {}
@@ -482,8 +537,10 @@ fn compare_sort_keys(a: &SortKey, b: &SortKey, order: SortOrder, method: SortMet
 }
 
 /// Split a `[[...]]` table header's leading prefix into:
-/// - `stationary`: blank-line-separated section comments / leading blank lines that stay at the slot.
-/// - `attached`: comment lines directly above the header (no separating blank line) that travel with the block.
+/// - `stationary`: blank-line-separated section comments, leading blank lines, and `# toml-fmt:`
+///   directive lines that stay anchored at the slot.
+/// - `attached`: non-directive comment lines directly above the header (no separating blank line)
+///   that travel with the block.
 fn split_header_prefix(raw: &str) -> (String, String) {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
     let mut split_at = lines.len();
@@ -495,7 +552,14 @@ fn split_header_prefix(raw: &str) -> (String, String) {
             break;
         }
     }
-    let stationary: String = lines[..split_at].concat();
-    let attached: String = lines[split_at..].concat();
+    let mut stationary: String = lines[..split_at].concat();
+    let mut attached = String::new();
+    for line in &lines[split_at..] {
+        if is_value_directive_line(line.trim_start()) {
+            stationary.push_str(line);
+        } else {
+            attached.push_str(line);
+        }
+    }
     (stationary, attached)
 }
