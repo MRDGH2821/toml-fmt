@@ -76,6 +76,7 @@
     "pypi",
     "pyproject",
     "pytest",
+    "rignore",
     "rumdl",
     "rustc",
     "stefanzweifel",
