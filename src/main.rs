@@ -232,6 +232,58 @@ struct Cli {
     )]
     align_comments: Option<bool>,
 
+    /// Target Table Depth for collapse/expansion (unset preserves source shape).
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    table_depth: Option<usize>,
+
+    /// Table key paths always written with explicit `[table]` headers (repeatable or comma-separated).
+    #[arg(long, value_name = "PATH")]
+    expand_tables: Option<Vec<String>>,
+
+    /// Table key paths always collapsed into dotted keys (repeatable or comma-separated).
+    #[arg(long, value_name = "PATH")]
+    collapse_tables: Option<Vec<String>>,
+
+    /// Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    collapse_arrays_of_tables: Option<bool>,
+
+    /// Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    collapse_empty_tables: Option<bool>,
+
+    /// Skip collapsing a table if any collapsed dotted key would exceed `--line-width` (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    skip_collapse_on_line_width: Option<bool>,
+
+    /// Allow collapsing tables containing only comments (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    collapse_commented_only_tables: Option<bool>,
+
     /// Sort keys inside tables (default: false).
     #[arg(
         long,
@@ -290,8 +342,17 @@ struct Cli {
 }
 
 impl Cli {
-    fn overrides(&self) -> PartialConfig {
-        PartialConfig {
+    fn overrides(&self) -> Result<PartialConfig, String> {
+        let expand_tables = match &self.expand_tables {
+            Some(raw) => Some(parse_cli_key_paths("--expand-tables", raw)?),
+            None => None,
+        };
+        let collapse_tables = match &self.collapse_tables {
+            Some(raw) => Some(parse_cli_key_paths("--collapse-tables", raw)?),
+            None => None,
+        };
+
+        Ok(PartialConfig {
             toml_version: self.toml_version.map(Into::into),
             indent_style: self.indent_style.map(Into::into),
             indent_width: self.indent_width,
@@ -312,8 +373,78 @@ impl Cli {
             quote_keys: self.quote_keys.map(Into::into),
             quote_style: self.quote_style.map(Into::into),
             sort_array_of_tables: None,
+            table_depth: self.table_depth,
+            expand_tables,
+            collapse_tables,
+            collapse_arrays_of_tables: self.collapse_arrays_of_tables,
+            collapse_empty_tables: self.collapse_empty_tables,
+            skip_collapse_on_line_width: self.skip_collapse_on_line_width,
+            collapse_commented_only_tables: self.collapse_commented_only_tables,
+        })
+    }
+}
+
+fn parse_cli_key_paths(flag: &str, raw_args: &[String]) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for arg in raw_args {
+        if arg.trim().is_empty() {
+            continue;
+        }
+        for part in split_unquoted_commas(arg) {
+            let trimmed = part.trim();
+            if trimmed.is_empty() {
+                return Err(format!("invalid value for '{flag}': empty TOML key path"));
+            }
+            let keys = toml_edit::Key::parse(trimmed).map_err(|err| {
+                format!("invalid value for '{flag}': invalid TOML key path \"{trimmed}\": {err}")
+            })?;
+            if keys.is_empty() {
+                return Err(format!(
+                    "invalid value for '{flag}': invalid TOML key path \"{trimmed}\""
+                ));
+            }
+            out.push(trimmed.to_owned());
         }
     }
+    Ok(out)
+}
+
+fn split_unquoted_commas(input: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut quote: Option<u8> = None;
+    let mut escaped = false;
+    let bytes = input.as_bytes();
+
+    for (i, &b) in bytes.iter().enumerate() {
+        match quote {
+            Some(b'"') => {
+                if escaped {
+                    escaped = false;
+                } else if b == b'\\' {
+                    escaped = true;
+                } else if b == b'"' {
+                    quote = None;
+                }
+            }
+            Some(b'\'') => {
+                if b == b'\'' {
+                    quote = None;
+                }
+            }
+            Some(_) => {}
+            None => match b {
+                b'"' | b'\'' => quote = Some(b),
+                b',' => {
+                    parts.push(&input[start..i]);
+                    start = i + 1;
+                }
+                _ => {}
+            },
+        }
+    }
+    parts.push(&input[start..]);
+    parts
 }
 
 fn write_stderr_prefix(stderr_color: bool, color: &str, msg: &str) {
@@ -384,7 +515,13 @@ fn main() -> ExitCode {
         return ExitCode::from(EXIT_USAGE);
     }
 
-    let cli_overrides = cli.overrides();
+    let cli_overrides = match cli.overrides() {
+        Ok(overrides) => overrides,
+        Err(msg) => {
+            write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &msg);
+            return ExitCode::from(EXIT_USAGE);
+        }
+    };
     let explicit_config = cli.config.as_deref();
 
     let raw_inputs: Vec<PathBuf> = if cli.files.is_empty() {
