@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
 toml_edit = "0.25.22"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
