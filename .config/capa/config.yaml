@@ -1,6 +1,9 @@
 ---
 agents:
   additional:
+    - id: agent-skills
+      path: ./instructions/agent-skills.md
+      type: local
     - id: template-context
       path: ./instructions/template.md
       type: local
