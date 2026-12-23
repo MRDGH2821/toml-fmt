@@ -1,6 +1,18 @@
 {
   "name": "toml-fmt",
   "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "astro": "astro",
+    "docs:build": "astro build",
+    "docs:dev": "astro dev",
+    "docs:preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.3.6",
+    "sharp": "^0.35.3"
+  },
   "engines": {
     "bun": "^1.4.5"
   },

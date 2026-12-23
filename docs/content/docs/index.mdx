@@ -1,0 +1,64 @@
+---
+title: toml-fmt
+description: Comment-preserving TOML v1.1.0 formatter CLI with depth-limited table reshaping and targeted array-of-tables sorting.
+template: splash
+hero:
+  tagline: Format TOML v1.1.0 files on stdout by default, while preserving comments and supporting layered configuration.
+  actions:
+    - text: Getting Started
+      link: /toml-fmt/tutorials/getting-started/
+      icon: right-arrow
+    - text: CLI Reference
+      link: /toml-fmt/reference/cli/
+      icon: document
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+## Capabilities
+
+<CardGrid>
+  <Card
+    title="Safe by default"
+    icon="approve-check-circle"
+  >
+    Writes formatted output to stdout for stdin and file arguments. Use `-i` /
+    `--in-place` for atomic same-directory rewrites, or `--check` and `--diff`
+    for CI.
+  </Card>
+  <Card
+    title="Layered configuration"
+    icon="setting"
+  >
+    Merges built-in defaults, XDG user config, `.editorconfig`, project config
+    (`.config/toml-fmt.toml` or `toml-fmt.toml`), Comment Directives, and CLI
+    flags in predictable order.
+  </Card>
+  <Card
+    title="Table reshaping"
+    icon="list-format"
+  >
+    Control Table Depth with `table_depth`, override specific paths with
+    `expand_tables` and `collapse_tables`, and configure empty-table,
+    line-width, and comment-only edge cases.
+  </Card>
+  <Card
+    title="Targeted sorting and quoting"
+    icon="rocket"
+  >
+    Sort keys, tables, arrays, and inline tables with `lexicographic` or
+    `version_sort` order, target `[[...]]` arrays with JSONPath rules, and
+    normalize key or string quoting.
+  </Card>
+</CardGrid>
+
+## Where to start
+
+- New to `toml-fmt`? Follow [Getting Started](/toml-fmt/tutorials/getting-started/)
+  to build from source and format your first file.
+- Need exact flags, config keys, or exit codes? Open the
+  [CLI reference](/toml-fmt/reference/cli/) or
+  [Configuration reference](/toml-fmt/reference/configuration/).
+- Want to understand precedence, Table Depth, or `version_sort`? Read
+  [Core Concepts](/toml-fmt/explanation/concepts/).

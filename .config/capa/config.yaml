@@ -140,7 +140,71 @@ skills:
     id: unix-cli
     type: github
   - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/accuracy-verifier
+    id: accuracy-verifier
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/clarifying-questions
+    id: clarifying-questions
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/concept-writer
+    id: concept-writer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/docs-humanizer
+    id: docs-humanizer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/docs-lint-check
+    id: docs-lint-check
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/docs-planner
+    id: docs-planner
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/docs-quality-scorer
+    id: docs-quality-scorer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/docs-reviewer
+    id: docs-reviewer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/fact-ledger
+    id: fact-ledger
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/follow-up-interviewer
+    id: follow-up-interviewer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/how-to-writer
+    id: how-to-writer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/reference-writer
+    id: reference-writer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/source-analyzer
+    id: source-analyzer
+    type: github
+  - def:
       repo: meharshit/technical-writing-pro-max-skill::skills/technical-writing-pro-max
     id: technical-writing-pro-max
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/terminology-keeper
+    id: terminology-keeper
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/troubleshooting-writer
+    id: troubleshooting-writer
+    type: github
+  - def:
+      repo: meharshit/technical-writing-pro-max-skill::skills/tutorial-writer
+    id: tutorial-writer
     type: github
 tools: []

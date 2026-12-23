@@ -9,17 +9,14 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Install, build, and upload site
+        uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6.1.4
         with:
-          cache: true
-      - run: mise exec pypi:zensical -- zensical build --clean --strict
-      - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: site
+          build-cmd: bun run docs:build
   deploy:
     environment:
       name: github-pages
@@ -32,8 +29,8 @@ jobs:
       pages: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - id: deployment
+        name: Deploy to GitHub Pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 name: Docs
 on: # ryl disable-line rule:truthy
@@ -43,18 +40,28 @@ on: # ryl disable-line rule:truthy
       - master
       - dev
     paths:
-      - .config/mise/conf.d/zensical-docs.toml
       - .github/workflows/docs.yml
-      - docs/src/**
-      - zensical.toml
+      - astro.config.mjs
+      - bun.lock
+      - docs/assets/**
+      - docs/content/**
+      - docs/content.config.ts
+      - docs/public/**
+      - package.json
+      - tsconfig.json
   push:
     branches:
       - main
       - master
     paths:
-      - .config/mise/conf.d/zensical-docs.toml
       - .github/workflows/docs.yml
-      - docs/src/**
-      - zensical.toml
+      - astro.config.mjs
+      - bun.lock
+      - docs/assets/**
+      - docs/content/**
+      - docs/content.config.ts
+      - docs/public/**
+      - package.json
+      - tsconfig.json
   workflow_dispatch: {}
 permissions: {}

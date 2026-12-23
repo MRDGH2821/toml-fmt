@@ -39,6 +39,7 @@
     "designmd",
     "devenv",
     "direnv",
+    "Diátaxis",
     "dotenv",
     "elif",
     "envrc",
@@ -76,6 +77,7 @@
     "pyproject",
     "pytest",
     "rumdl",
+    "rustc",
     "stefanzweifel",
     "Taplo",
     "Taplo's",
@@ -90,6 +92,7 @@
     "typst",
     "Unflattening",
     "venv",
+    "withastro",
     "ZIZMOR"
   ]
 }
