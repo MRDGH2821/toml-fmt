@@ -39,6 +39,7 @@
     "designmd",
     "devenv",
     "direnv",
+    "Diátaxis",
     "dotenv",
     "elif",
     "envrc",
@@ -86,6 +87,7 @@
     "typst",
     "Unflattening",
     "venv",
+    "withastro",
     "ZIZMOR"
   ]
 }
