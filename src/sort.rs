@@ -3,8 +3,10 @@ use std::cmp::Ordering;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 
 use crate::config::{Config, SortMethod, SortOrder};
-use crate::directives::{DocumentDirectives, ScopeStep, is_doc_directive_line};
-use crate::format::{extract_array_comments, extract_item_comments, prepend_decor_prefix};
+use crate::directives::{DocumentDirectives, ScopeStep, split_stationary_header_prefix};
+use crate::format::{
+    collect_child_table_order, extract_array_comments, extract_item_comments, prepend_decor_prefix,
+};
 
 /// Compare two strings using the selected [`SortMethod`].
 pub(crate) fn compare_str(a: &str, b: &str, method: SortMethod) -> Ordering {
@@ -289,6 +291,12 @@ fn sort_table_recursive(
     }
 
     if effective_sort_tables {
+        let root_header_prefix = if path.is_empty() && first_leaf_key_path(table).is_none() {
+            detach_first_table_header_prefix(table)
+        } else {
+            None
+        };
+
         let mut child_keys: Vec<String> = table
             .iter()
             .filter_map(|(k, item)| match item {
@@ -317,6 +325,9 @@ fn sort_table_recursive(
 
         for key in child_keys {
             recurse_child_scope(table, &key, config, directives, path, next_pos, true);
+        }
+        if let Some(prefix) = root_header_prefix {
+            reattach_first_table_header_prefix(table, &prefix);
         }
         return;
     }
@@ -796,18 +807,38 @@ fn detach_root_doc_directive_prefix(table: &mut Table) -> Option<String> {
     let first_path = first_leaf_key_path(table)?;
     let mut key_mut = get_leaf_key_mut(table, &first_path)?;
     let raw = key_mut.leaf_decor().prefix()?.as_str()?.to_owned();
-    let lines: Vec<&str> = raw.split_inclusive('\n').collect();
-    let last_doc_idx = lines
-        .iter()
-        .rposition(|line| is_doc_directive_line(line.trim_start()))?;
-    let mut split_at = last_doc_idx + 1;
-    while split_at < lines.len() && lines[split_at].trim().is_empty() {
-        split_at += 1;
-    }
-    let stationary: String = lines[..split_at].concat();
-    let remainder: String = lines[split_at..].concat();
+    let (stationary, remainder) = split_stationary_header_prefix(&raw)?;
     key_mut.leaf_decor_mut().set_prefix(remainder);
     Some(stationary)
+}
+
+fn first_visible_table_decor_mut(table: &mut Table) -> Option<&mut toml_edit::Decor> {
+    let (_, key, is_aot) = collect_child_table_order(table, false).into_iter().next()?;
+    if is_aot {
+        match table.get_mut(&key) {
+            Some(Item::ArrayOfTables(aot)) => aot.get_mut(0).map(Table::decor_mut),
+            _ => None,
+        }
+    } else {
+        match table.get_mut(&key) {
+            Some(Item::Table(sub)) => Some(sub.decor_mut()),
+            _ => None,
+        }
+    }
+}
+
+fn detach_first_table_header_prefix(table: &mut Table) -> Option<String> {
+    let decor = first_visible_table_decor_mut(table)?;
+    let raw = decor.prefix()?.as_str()?.to_owned();
+    let (stationary, remainder) = split_stationary_header_prefix(&raw)?;
+    decor.set_prefix(remainder);
+    Some(stationary)
+}
+
+fn reattach_first_table_header_prefix(table: &mut Table, prefix: &str) {
+    if let Some(decor) = first_visible_table_decor_mut(table) {
+        prepend_decor_prefix(decor, prefix);
+    }
 }
 
 fn reattach_root_doc_directive_prefix(table: &mut Table, prefix: &str) {

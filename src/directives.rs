@@ -15,7 +15,7 @@ pub(crate) enum ScopeStep {
     Index(usize),
 }
 
-/// Parsed settings from one or more `#:toml-fmt` / `# toml-fmt:` **Comment Directives**.
+/// Parsed settings from one or more `# toml-fmt:` **Comment Directives**.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Directive {
     pub array_tables_order: Option<SortOrder>,
@@ -178,14 +178,13 @@ pub(crate) fn has_any_cli_override(cli: &PartialConfig) -> bool {
     *cli != PartialConfig::default()
 }
 
-/// Return true if a trimmed comment line is a `#:toml-fmt` document directive.
-pub(crate) fn is_doc_directive_line(trimmed: &str) -> bool {
-    trimmed
-        .strip_prefix("#:toml-fmt")
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
+/// Return true if a trimmed comment line is a `#:` document header line
+/// (such as `#:schema`, `#:tombi`, or `#:taplo`).
+pub(crate) fn is_foreign_header_line(trimmed: &str) -> bool {
+    trimmed.starts_with("#:")
 }
 
-/// Return true if a trimmed comment line is a `# toml-fmt:` value/header directive.
+/// Return true if a trimmed comment line is a `# toml-fmt:` directive.
 pub(crate) fn is_value_directive_line(trimmed: &str) -> bool {
     let Some(after_hash) = trimmed.strip_prefix('#') else {
         return false;
@@ -194,50 +193,73 @@ pub(crate) fn is_value_directive_line(trimmed: &str) -> bool {
     rest.starts_with("toml-fmt:")
 }
 
-/// Parse and validate all document-level (`#:toml-fmt`) and inline (`# toml-fmt:`)
-/// directives from `normalized` and `doc`.
+/// Split a leading node prefix into `(stationary, attached)`.
+///
+/// Stationary lines stay anchored at the top of the document across sorting and
+/// reshaping:
+/// - Any `#:` header line (e.g. `#:schema`, `#:tombi`, `#:taplo`), regardless of
+///   whether a blank line follows it.
+/// - Any `# toml-fmt:` line separated by at least one blank line from the node.
+pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, String)> {
+    let lines: Vec<&str> = raw.split_inclusive('\n').collect();
+    let last_stationary = lines.iter().enumerate().rev().find_map(|(idx, line)| {
+        let trimmed = line.trim_start();
+        if is_foreign_header_line(trimmed) {
+            return Some(idx);
+        }
+        if is_value_directive_line(trimmed) && lines[idx + 1..].iter().any(|l| l.trim().is_empty())
+        {
+            return Some(idx);
+        }
+        None
+    })?;
+    let mut split_at = last_stationary + 1;
+    while split_at < lines.len() && lines[split_at].trim().is_empty() {
+        split_at += 1;
+    }
+    Some((lines[..split_at].concat(), lines[split_at..].concat()))
+}
+
+/// Parse and validate all `# toml-fmt:` directives from `normalized` and `doc`.
+///
+/// A `# toml-fmt:` line in the leading comment block separated from the first TOML
+/// content token by at least one blank line applies to the whole document; otherwise
+/// it attaches to the immediately following key, table, array, or `[[...]]` header.
 pub(crate) fn parse_directives(
     normalized: &str,
     doc: &DocumentMut,
     file_context: &FileContext,
 ) -> Result<DocumentDirectives, String> {
     let mut out = DocumentDirectives::default();
+    let raw_lines: Vec<&str> = normalized.lines().collect();
+    let first_content_line = scan_first_content_line(normalized);
 
-    // 1. Scan raw source outside strings to validate every directive line and collect `#:toml-fmt`.
+    // 1. Scan raw source outside strings to validate every `# toml-fmt:` line and
+    // collect document-level directives (leading comment block separated by a blank line).
     for comment in scan_comments(normalized) {
-        if let Some(after) = comment.text.strip_prefix("#:toml-fmt") {
-            if !after.is_empty() && !after.starts_with([' ', '\t']) {
-                continue;
-            }
-            if !comment.before_any_content {
-                return Err(directive_error(
-                    file_context,
-                    comment.line_no,
-                    "document directive '#:toml-fmt' must appear in the leading comment block before any TOML content",
-                ));
-            }
-            let body = after.trim();
-            if body.is_empty() {
-                return Err(directive_error(
-                    file_context,
-                    comment.line_no,
-                    "empty document directive '#:toml-fmt'",
-                ));
-            }
-            let parsed = parse_directive_body(body)
-                .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
+        if !is_value_directive_line(comment.text) {
+            continue;
+        }
+        let body = value_directive_body(comment.text).unwrap_or("");
+        if body.is_empty() {
+            return Err(directive_error(
+                file_context,
+                comment.line_no,
+                "empty comment directive '# toml-fmt:'",
+            ));
+        }
+        let parsed = parse_directive_body(body)
+            .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
+
+        let is_doc_scope = comment.before_any_content
+            && match first_content_line {
+                Some(content_line) => raw_lines
+                    .get(comment.line_no..content_line.saturating_sub(1))
+                    .is_some_and(|between| between.iter().any(|l| l.trim().is_empty())),
+                None => true,
+            };
+        if is_doc_scope {
             out.doc.merge_from(&parsed);
-        } else if is_value_directive_line(comment.text) {
-            let body = value_directive_body(comment.text).unwrap_or("");
-            if body.is_empty() {
-                return Err(directive_error(
-                    file_context,
-                    comment.line_no,
-                    "empty comment directive '# toml-fmt:'",
-                ));
-            }
-            parse_directive_body(body)
-                .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
         }
     }
 
@@ -246,6 +268,17 @@ pub(crate) fn parse_directives(
     collect_ast_directives(doc.as_table(), &mut path, &mut out);
 
     Ok(out)
+}
+
+fn scan_first_content_line(input: &str) -> Option<usize> {
+    for (idx, line) in input.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        return Some(idx + 1);
+    }
+    None
 }
 
 fn value_directive_body(trimmed: &str) -> Option<&str> {

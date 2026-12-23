@@ -905,7 +905,7 @@ x = 1
 
     // Explicit CLI --table-depth overrides directive collapse_tables / expand_tables.
     let dir_override_input = "\
-#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+# toml-fmt: collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
 
 [a]
 k = 1
@@ -925,7 +925,7 @@ y = 2
     assert_eq!(
         String::from_utf8_lossy(&d1_out.stdout),
         "\
-#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+# toml-fmt: collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
 
 [a]
 k = 1
@@ -936,7 +936,7 @@ c.y = 2
 
     // Explicit CLI --collapse-tables / --expand-tables override directive table_depth.
     let list_beats_depth = "\
-#:toml-fmt table_depth = 1
+# toml-fmt: table_depth = 1
 
 [a]
 k = 1
@@ -952,7 +952,7 @@ y = 2
     assert_eq!(
         String::from_utf8_lossy(&list_out.stdout),
         "\
-#:toml-fmt table_depth = 1
+# toml-fmt: table_depth = 1
 
 [a]
 k = 1

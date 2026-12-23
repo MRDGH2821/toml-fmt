@@ -721,9 +721,10 @@ fn extract_header_comment(table: &Table) -> Option<String> {
     Some(trimmed.to_owned())
 }
 
-/// Separate any leading `#:toml-fmt` document directive block (including blank lines between
-/// it and the header) from the header's own attached comments so collapsing a table never
-/// drags a document directive inside its ancestor table header.
+/// Separate any leading `#:` header comments (such as `#:schema`) or document-level
+/// `# toml-fmt:` directive block (including blank lines between it and the header) from
+/// the header's own attached comments so collapsing a table never drags them inside its
+/// ancestor table header.
 fn split_header_prefix_for_collapse(table: &Table) -> (Option<String>, Option<String>) {
     let Some(prefix) = table.decor().prefix().and_then(|r| r.as_str()) else {
         return (None, None);
@@ -732,19 +733,10 @@ fn split_header_prefix_for_collapse(table: &Table) -> (Option<String>, Option<St
     if trimmed.is_empty() || !trimmed.contains('#') {
         return (None, None);
     }
-    let lines: Vec<&str> = trimmed.split_inclusive('\n').collect();
-    let last_doc_idx = lines
-        .iter()
-        .rposition(|line| crate::directives::is_doc_directive_line(line.trim_start()));
-    let Some(idx) = last_doc_idx else {
+    let Some((stationary, attached)) = crate::directives::split_stationary_header_prefix(trimmed)
+    else {
         return (None, Some(trimmed.to_owned()));
     };
-    let mut split_at = idx + 1;
-    while split_at < lines.len() && lines[split_at].trim().is_empty() {
-        split_at += 1;
-    }
-    let stationary = lines[..split_at].concat();
-    let attached: String = lines[split_at..].concat();
     let attached = if attached.contains('#') {
         Some(attached)
     } else {
