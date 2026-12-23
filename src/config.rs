@@ -48,6 +48,37 @@ pub enum SortMethod {
     VersionSort,
 }
 
+/// Key unquoting policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KeyQuote {
+    /// Keep existing key quoting as written (default).
+    #[default]
+    Preserve,
+    /// Strip quotes from bare-safe ASCII key segments (`[A-Za-z0-9_-]+`).
+    Remove,
+}
+
+/// Quote style normalization policy for string values and non-bare keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum QuoteStyle {
+    /// Keep existing quote styles as written (default).
+    #[default]
+    Preserve,
+    /// Prefer double-quoted basic strings (`"..."`).
+    Double,
+    /// Prefer single-quoted literal strings (`'...'`) when representable.
+    Single,
+}
+
+/// Key unquoting and quote-style normalization options (`[quote]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct QuoteConfig {
+    /// Whether to strip quotes from bare-safe keys.
+    pub keys: KeyQuote,
+    /// Quote style preference for string values and non-bare keys.
+    pub style: QuoteStyle,
+}
+
 /// Resolved formatting configuration passed to [`crate::format`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -85,6 +116,8 @@ pub struct Config {
     pub sort_method: SortMethod,
     /// Strip trailing spaces/tabs outside multiline strings (controlled via `.editorconfig`).
     pub trim_trailing_whitespace: bool,
+    /// Key unquoting and quote-style normalization options (`[quote]`).
+    pub quote: QuoteConfig,
 }
 
 impl Default for Config {
@@ -107,6 +140,7 @@ impl Default for Config {
             sort_inline_tables: false,
             sort_method: SortMethod::Lexicographic,
             trim_trailing_whitespace: true,
+            quote: QuoteConfig::default(),
         }
     }
 }
@@ -131,6 +165,8 @@ pub struct PartialConfig {
     pub sort_inline_tables: Option<bool>,
     pub sort_method: Option<SortMethod>,
     pub trim_trailing_whitespace: Option<bool>,
+    pub quote_keys: Option<KeyQuote>,
+    pub quote_style: Option<QuoteStyle>,
 }
 
 impl PartialConfig {
@@ -187,6 +223,12 @@ impl PartialConfig {
         if other.trim_trailing_whitespace.is_some() {
             self.trim_trailing_whitespace = other.trim_trailing_whitespace;
         }
+        if other.quote_keys.is_some() {
+            self.quote_keys = other.quote_keys;
+        }
+        if other.quote_style.is_some() {
+            self.quote_style = other.quote_style;
+        }
     }
 
     /// Apply all set fields onto `config`.
@@ -241,6 +283,12 @@ impl PartialConfig {
         }
         if let Some(v) = self.trim_trailing_whitespace {
             config.trim_trailing_whitespace = v;
+        }
+        if let Some(v) = self.quote_keys {
+            config.quote.keys = v;
+        }
+        if let Some(v) = self.quote_style {
+            config.quote.style = v;
         }
     }
 }
@@ -465,6 +513,9 @@ pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialCon
                     }
                 });
             }
+            "quote" => {
+                parse_quote_section(source, item, &mut cfg)?;
+            }
             other => {
                 return Err(config_error(
                     source,
@@ -475,6 +526,61 @@ pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialCon
     }
 
     Ok(cfg)
+}
+
+fn parse_quote_section(
+    source: Option<&Path>,
+    item: &Item,
+    cfg: &mut PartialConfig,
+) -> Result<(), ConfigError> {
+    let table = item
+        .as_table_like()
+        .ok_or_else(|| config_error(source, "invalid value for 'quote': expected a table"))?;
+
+    for (sub_key, sub_item) in table.iter() {
+        let full_key = format!("quote.{sub_key}");
+        match sub_key {
+            "keys" => {
+                let s = expect_str(source, &full_key, sub_item)?;
+                cfg.quote_keys = Some(match s {
+                    "preserve" => KeyQuote::Preserve,
+                    "remove" => KeyQuote::Remove,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': expected \"preserve\" or \"remove\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            "style" => {
+                let s = expect_str(source, &full_key, sub_item)?;
+                cfg.quote_style = Some(match s {
+                    "preserve" => QuoteStyle::Preserve,
+                    "double" => QuoteStyle::Double,
+                    "single" => QuoteStyle::Single,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{full_key}': expected \"preserve\", \"double\", or \"single\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            _ => {
+                return Err(config_error(
+                    source,
+                    &format!("unknown config key '{full_key}'"),
+                ));
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn abs_path(path: &Path) -> PathBuf {

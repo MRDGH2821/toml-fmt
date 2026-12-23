@@ -9,8 +9,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use toml_fmt::{
-    EndOfLine, FileContext, IndentStyle, PartialConfig, SortMethod, TomlVersion, format,
-    resolve_config,
+    EndOfLine, FileContext, IndentStyle, KeyQuote, PartialConfig, QuoteStyle, SortMethod,
+    TomlVersion, format, resolve_config,
 };
 
 const EXIT_SUCCESS: u8 = 0;
@@ -89,6 +89,43 @@ impl From<CliSortMethod> for SortMethod {
         match value {
             CliSortMethod::Lexicographic => SortMethod::Lexicographic,
             CliSortMethod::VersionSort => SortMethod::VersionSort,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliKeyQuote {
+    #[value(name = "preserve")]
+    Preserve,
+    #[value(name = "remove")]
+    Remove,
+}
+
+impl From<CliKeyQuote> for KeyQuote {
+    fn from(value: CliKeyQuote) -> Self {
+        match value {
+            CliKeyQuote::Preserve => KeyQuote::Preserve,
+            CliKeyQuote::Remove => KeyQuote::Remove,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliQuoteStyle {
+    #[value(name = "preserve")]
+    Preserve,
+    #[value(name = "double")]
+    Double,
+    #[value(name = "single")]
+    Single,
+}
+
+impl From<CliQuoteStyle> for QuoteStyle {
+    fn from(value: CliQuoteStyle) -> Self {
+        match value {
+            CliQuoteStyle::Preserve => QuoteStyle::Preserve,
+            CliQuoteStyle::Double => QuoteStyle::Double,
+            CliQuoteStyle::Single => QuoteStyle::Single,
         }
     }
 }
@@ -239,6 +276,14 @@ struct Cli {
     #[arg(long, value_enum)]
     sort_method: Option<CliSortMethod>,
 
+    /// Key unquoting policy (default: preserve).
+    #[arg(long, value_enum)]
+    quote_keys: Option<CliKeyQuote>,
+
+    /// Quote style for string values and non-bare keys (default: preserve).
+    #[arg(long, value_enum)]
+    quote_style: Option<CliQuoteStyle>,
+
     /// TOML file or directory paths to format (use `-` or omit to read from stdin).
     #[arg(value_name = "PATH")]
     files: Vec<PathBuf>,
@@ -264,6 +309,8 @@ impl Cli {
             sort_inline_tables: self.sort_inline_tables,
             sort_method: self.sort_method.map(Into::into),
             trim_trailing_whitespace: None,
+            quote_keys: self.quote_keys.map(Into::into),
+            quote_style: self.quote_style.map(Into::into),
         }
     }
 }

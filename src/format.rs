@@ -50,7 +50,7 @@ pub fn format(
     // Future passes slot cleanly here:
     // - #6: Table Collapse / Table Expansion
     // - #7: Sorting and Array-of-Tables Sort Rules
-    // - #8: Quote normalization
+    crate::quote::normalize_quotes(&mut doc, config);
     crate::sort::sort_document(&mut doc, config);
 
     format_document(&mut doc, config);
