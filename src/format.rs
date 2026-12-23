@@ -51,6 +51,7 @@ pub fn format(
     // - #6: Table Collapse / Table Expansion
     // - #7: Sorting and Array-of-Tables Sort Rules
     // - #8: Quote normalization
+    crate::sort::sort_document(&mut doc, config);
 
     format_document(&mut doc, config);
 
@@ -823,7 +824,7 @@ fn measure_inline_table_single_line(tbl: &InlineTable, config: &Config) -> usize
         .unwrap_or(usize::MAX)
 }
 
-fn split_decor_comments(raw: &str) -> (Option<String>, Vec<String>) {
+pub(crate) fn split_decor_comments(raw: &str) -> (Option<String>, Vec<String>) {
     let mut lines = raw.split('\n');
     let first = lines.next().unwrap_or("");
     let inline = first
