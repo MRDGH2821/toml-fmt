@@ -3,6 +3,9 @@
 ---
 changelog:
   skip: true
+crates:
+  - name: toml-fmt
+    path: "."
 defaults:
   archives:
     format_overrides:
@@ -23,11 +26,8 @@ defaults:
     - x86_64-pc-windows-msvc
     - aarch64-pc-windows-msvc
 dist: ./dist
-
 project_name: toml-fmt
-
 release:
   on_failure: hold
   provider: github
-
 version: 2
