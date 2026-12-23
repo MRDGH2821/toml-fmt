@@ -5,7 +5,8 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 use crate::config::{Config, PartialConfig, TomlVersion, parse_key_path};
 use crate::directives::{DocumentDirectives, ScopeStep};
 use crate::format::{
-    effective_table_position, strip_decor_from_rendered_value, value_single_line_repr, visual_width,
+    collect_child_table_order, prepend_decor_prefix, strip_decor_from_rendered_value,
+    value_single_line_repr, visual_width,
 };
 
 pub(crate) struct ReshapeRules {
@@ -236,24 +237,7 @@ fn collect_visible_tables_in_order(
     path: &mut Vec<String>,
     out: &mut Vec<VisibleTableRef>,
 ) {
-    let mut keys: Vec<(isize, String, bool)> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Table(sub) if !sub.is_dotted() => {
-                Some((effective_table_position(sub), k.to_owned(), false))
-            }
-            Item::ArrayOfTables(aot) => {
-                let first_pos = aot
-                    .iter()
-                    .next()
-                    .map(effective_table_position)
-                    .unwrap_or(isize::MAX);
-                Some((first_pos, k.to_owned(), true))
-            }
-            _ => None,
-        })
-        .collect();
-    keys.sort_by_key(|(pos, _, _)| *pos);
+    let keys = collect_child_table_order(table, false);
 
     for (_, key_str, is_aot) in keys {
         path.push(key_str.clone());
@@ -484,9 +468,7 @@ fn collapse_children(
                 }
             }
 
-            let decision =
-                rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
-            let collapsed_prefix = collapsed_key_prefix(
+            let (decision, collapsed_prefix) = pop_eval_collapse(
                 parent_path,
                 display_path,
                 scope_path,
@@ -494,9 +476,6 @@ fn collapse_children(
                 config,
                 directives,
             );
-            parent_path.pop();
-            display_path.pop();
-            scope_path.pop();
 
             if parent_is_repeated || !config.collapse_arrays_of_tables || decision != Some(true) {
                 continue;
@@ -522,9 +501,7 @@ fn collapse_children(
         }
 
         let child_path = parent_path.clone();
-        let decision =
-            rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
-        let collapsed_prefix = collapsed_key_prefix(
+        let (decision, collapsed_prefix) = pop_eval_collapse(
             parent_path,
             display_path,
             scope_path,
@@ -532,9 +509,6 @@ fn collapse_children(
             config,
             directives,
         );
-        parent_path.pop();
-        display_path.pop();
-        scope_path.pop();
 
         if parent_is_repeated || decision != Some(true) {
             continue;
@@ -779,28 +753,45 @@ fn split_header_prefix_for_collapse(table: &Table) -> (Option<String>, Option<St
     (Some(stationary), attached)
 }
 
+fn pop_eval_collapse(
+    parent_path: &mut Vec<String>,
+    display_path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+) -> (Option<bool>, String) {
+    let decision =
+        rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
+    let collapsed_prefix = collapsed_key_prefix(
+        parent_path,
+        display_path,
+        scope_path,
+        rules,
+        config,
+        directives,
+    );
+    parent_path.pop();
+    display_path.pop();
+    scope_path.pop();
+    (decision, collapsed_prefix)
+}
+
 fn prepend_prefix_to_table(table: &mut Table, prefix: &str) {
-    let existing = table
-        .decor()
-        .prefix()
-        .and_then(|r| r.as_str())
-        .unwrap_or("")
-        .to_owned();
-    let mut combined = prefix.to_owned();
-    if !combined.ends_with('\n') {
-        combined.push('\n');
-    }
-    combined.push_str(&existing);
-    table.decor_mut().set_prefix(combined);
+    prepend_decor_prefix(table.decor_mut(), prefix);
+}
+
+fn first_direct_entry_key(table: &Table) -> Option<String> {
+    table.iter().find_map(|(k, item)| match item {
+        Item::Value(_) => Some(k.to_owned()),
+        Item::Table(sub) if sub.is_dotted() => Some(k.to_owned()),
+        _ => None,
+    })
 }
 
 /// Prepend `comment` (ending with `\n`) onto the first key-value entry of `table`.
 fn prepend_comment_to_first_entry(table: &mut Table, comment: &str) {
-    let Some(first_key) = table.iter().find_map(|(k, item)| match item {
-        Item::Value(_) => Some(k.to_owned()),
-        Item::Table(sub) if sub.is_dotted() => Some(k.to_owned()),
-        _ => None,
-    }) else {
+    let Some(first_key) = first_direct_entry_key(table) else {
         return;
     };
 
@@ -1005,12 +996,21 @@ fn renumber_positions(
 
     existing_here.sort_by_key(|(pos, _, _)| pos.unwrap_or(isize::MAX));
 
+    fn assign_table_pos(
+        sub: &mut Table,
+        table_path: &mut Vec<String>,
+        expanded_paths: &[Vec<String>],
+        next_pos: &mut isize,
+    ) {
+        sub.set_position(Some(*next_pos));
+        *next_pos += 1;
+        renumber_positions(sub, table_path, expanded_paths, next_pos);
+    }
+
     for key_str in expanded_here {
         table_path.push(key_str.clone());
         if let Some(Item::Table(sub)) = table.get_mut(&key_str) {
-            sub.set_position(Some(*next_pos));
-            *next_pos += 1;
-            renumber_positions(sub, table_path, expanded_paths, next_pos);
+            assign_table_pos(sub, table_path, expanded_paths, next_pos);
         }
         table_path.pop();
     }
@@ -1020,15 +1020,11 @@ fn renumber_positions(
         if is_aot {
             if let Some(Item::ArrayOfTables(aot)) = table.get_mut(&key_str) {
                 for elem in aot.iter_mut() {
-                    elem.set_position(Some(*next_pos));
-                    *next_pos += 1;
-                    renumber_positions(elem, table_path, expanded_paths, next_pos);
+                    assign_table_pos(elem, table_path, expanded_paths, next_pos);
                 }
             }
         } else if let Some(Item::Table(sub)) = table.get_mut(&key_str) {
-            sub.set_position(Some(*next_pos));
-            *next_pos += 1;
-            renumber_positions(sub, table_path, expanded_paths, next_pos);
+            assign_table_pos(sub, table_path, expanded_paths, next_pos);
         }
         table_path.pop();
     }
@@ -1043,11 +1039,7 @@ fn has_direct_entries(table: &Table) -> bool {
 }
 
 fn take_first_entry_comment(table: &mut Table) -> Option<String> {
-    let first_key = table.iter().find_map(|(k, item)| match item {
-        Item::Value(_) => Some(k.to_owned()),
-        Item::Table(sub) if sub.is_dotted() => Some(k.to_owned()),
-        _ => None,
-    })?;
+    let first_key = first_direct_entry_key(table)?;
 
     match table.get_mut(&first_key) {
         Some(Item::Table(sub)) if sub.is_dotted() => take_first_entry_comment(sub),

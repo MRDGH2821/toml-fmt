@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 use crate::config::{
-    Config, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle, SortMethod, SortOrder, parse_key_path,
+    Config, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle, SortMethod, SortOrder, merge_opt,
+    parse_key_path,
 };
-use crate::format::FileContext;
+use crate::format::{FileContext, advance_repeated_delim, step_literal_byte};
 
 /// A path segment uniquely addressing a table, entry, or array-of-tables group.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -30,33 +31,23 @@ pub(crate) struct Directive {
 
 impl Directive {
     pub(crate) fn merge_from(&mut self, other: &Directive) {
-        if other.array_tables_order.is_some() {
-            self.array_tables_order = other.array_tables_order;
+        for (dst, src) in [
+            (&mut self.array_tables_order, &other.array_tables_order),
+            (&mut self.table_keys_order, &other.table_keys_order),
+        ] {
+            merge_opt(dst, src);
         }
-        if other.table_keys_order.is_some() {
-            self.table_keys_order = other.table_keys_order;
+        merge_opt(&mut self.sort_method, &other.sort_method);
+        merge_opt(&mut self.quote_keys, &other.quote_keys);
+        merge_opt(&mut self.quote_style, &other.quote_style);
+        merge_opt(&mut self.table_depth, &other.table_depth);
+        for (dst, src) in [
+            (&mut self.expand_tables, &other.expand_tables),
+            (&mut self.collapse_tables, &other.collapse_tables),
+        ] {
+            merge_opt(dst, src);
         }
-        if other.sort_method.is_some() {
-            self.sort_method = other.sort_method;
-        }
-        if other.table_depth.is_some() {
-            self.table_depth = other.table_depth;
-        }
-        if other.expand_tables.is_some() {
-            self.expand_tables = other.expand_tables.clone();
-        }
-        if other.collapse_tables.is_some() {
-            self.collapse_tables = other.collapse_tables.clone();
-        }
-        if other.quote_keys.is_some() {
-            self.quote_keys = other.quote_keys;
-        }
-        if other.quote_style.is_some() {
-            self.quote_style = other.quote_style;
-        }
-        if other.disabled.is_some() {
-            self.disabled = other.disabled;
-        }
+        merge_opt(&mut self.disabled, &other.disabled);
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -155,31 +146,31 @@ impl DocumentDirectives {
         out
     }
 
-    /// Merge document, ancestor/self table, and direct entry directives along `path`.
-    pub(crate) fn effective_entry_directive(&self, path: &[ScopeStep]) -> Directive {
+    fn effective_scoped_directive(
+        &self,
+        path: &[ScopeStep],
+        scoped: &HashMap<Vec<ScopeStep>, Directive>,
+    ) -> Directive {
         let mut out = if path.len() > 1 {
             self.effective_table_directive(&path[..path.len() - 1])
         } else {
             self.doc.clone()
         };
-        if let Some(d) = self.entries.get(path) {
+        if let Some(d) = scoped.get(path) {
             out.merge_from(d);
         }
         out
     }
 
+    /// Merge document, ancestor/self table, and direct entry directives along `path`.
+    pub(crate) fn effective_entry_directive(&self, path: &[ScopeStep]) -> Directive {
+        self.effective_scoped_directive(path, &self.entries)
+    }
+
     /// Return the directive scoped to an array-of-tables group at `path` (merging
     /// doc directive, ancestor table directives, and the group's own directive).
     pub(crate) fn effective_aot_directive(&self, path: &[ScopeStep]) -> Directive {
-        let mut out = if path.len() > 1 {
-            self.effective_table_directive(&path[..path.len() - 1])
-        } else {
-            self.doc.clone()
-        };
-        if let Some(d) = self.aot_groups.get(path) {
-            out.merge_from(d);
-        }
-        out
+        self.effective_scoped_directive(path, &self.aot_groups)
     }
 }
 
@@ -285,20 +276,8 @@ fn collect_ast_directives(table: &Table, path: &mut Vec<ScopeStep>, out: &mut Do
                         out.tables.entry(path.clone()).or_default().merge_from(&dir);
                     }
                 }
-                if sub.is_dotted()
-                    && let Some(k) = table.key(key_str)
-                {
-                    let mut dir = Directive::default();
-                    if let Some(raw) = k.leaf_decor().prefix().and_then(|r| r.as_str()) {
-                        dir.merge_from(&parse_attached_directives(raw));
-                    }
-                    if let Some(raw) = k.dotted_decor().prefix().and_then(|r| r.as_str()) {
-                        dir.merge_from(&parse_attached_directives(raw));
-                    }
-                    if !dir.is_empty() {
-                        register_reshape_path_hints(&dir, out);
-                        out.tables.entry(path.clone()).or_default().merge_from(&dir);
-                    }
+                if sub.is_dotted() {
+                    record_key_directives(table, key_str, path, out, false);
                 }
                 collect_ast_directives(sub, path, out);
             }
@@ -325,22 +304,7 @@ fn collect_ast_directives(table: &Table, path: &mut Vec<ScopeStep>, out: &mut Do
                 }
             }
             Item::Value(_) => {
-                if let Some(k) = table.key(key_str) {
-                    let mut dir = Directive::default();
-                    if let Some(raw) = k.leaf_decor().prefix().and_then(|r| r.as_str()) {
-                        dir.merge_from(&parse_attached_directives(raw));
-                    }
-                    if let Some(raw) = k.dotted_decor().prefix().and_then(|r| r.as_str()) {
-                        dir.merge_from(&parse_attached_directives(raw));
-                    }
-                    if !dir.is_empty() {
-                        register_reshape_path_hints(&dir, out);
-                        out.entries
-                            .entry(path.clone())
-                            .or_default()
-                            .merge_from(&dir);
-                    }
-                }
+                record_key_directives(table, key_str, path, out, true);
             }
             Item::None => {}
         }
@@ -348,34 +312,58 @@ fn collect_ast_directives(table: &Table, path: &mut Vec<ScopeStep>, out: &mut Do
     }
 }
 
+fn record_key_directives(
+    table: &Table,
+    key_str: &str,
+    path: &[ScopeStep],
+    out: &mut DocumentDirectives,
+    is_entry: bool,
+) {
+    let Some(k) = table.key(key_str) else {
+        return;
+    };
+    let mut dir = Directive::default();
+    if let Some(raw) = k.leaf_decor().prefix().and_then(|r| r.as_str()) {
+        dir.merge_from(&parse_attached_directives(raw));
+    }
+    if let Some(raw) = k.dotted_decor().prefix().and_then(|r| r.as_str()) {
+        dir.merge_from(&parse_attached_directives(raw));
+    }
+    if !dir.is_empty() {
+        register_reshape_path_hints(&dir, out);
+        let map = if is_entry {
+            &mut out.entries
+        } else {
+            &mut out.tables
+        };
+        map.entry(path.to_vec()).or_default().merge_from(&dir);
+    }
+}
+
 /// Register explicit `expand_tables` / `collapse_tables` paths from an inline directive
 /// onto the named target table paths so directives attached to a dotted entry or parent
 /// table reliably reach `reshape_document`.
 fn register_reshape_path_hints(dir: &Directive, out: &mut DocumentDirectives) {
-    if let Some(ref list) = dir.expand_tables {
-        for raw in list {
-            if let Ok(segments) = parse_key_path(raw) {
-                let target: Vec<ScopeStep> = segments.into_iter().map(ScopeStep::Key).collect();
-                let entry = out.tables.entry(target).or_default();
-                entry
-                    .expand_tables
-                    .get_or_insert_with(Vec::new)
-                    .push(raw.clone());
+    fn register_list(
+        list: Option<&Vec<String>>,
+        out: &mut DocumentDirectives,
+        pick: fn(&mut Directive) -> &mut Option<Vec<String>>,
+    ) {
+        if let Some(paths) = list {
+            for raw in paths {
+                if let Ok(segments) = parse_key_path(raw) {
+                    let target: Vec<ScopeStep> = segments.into_iter().map(ScopeStep::Key).collect();
+                    let entry = out.tables.entry(target).or_default();
+                    pick(entry).get_or_insert_with(Vec::new).push(raw.clone());
+                }
             }
         }
     }
-    if let Some(ref list) = dir.collapse_tables {
-        for raw in list {
-            if let Ok(segments) = parse_key_path(raw) {
-                let target: Vec<ScopeStep> = segments.into_iter().map(ScopeStep::Key).collect();
-                let entry = out.tables.entry(target).or_default();
-                entry
-                    .collapse_tables
-                    .get_or_insert_with(Vec::new)
-                    .push(raw.clone());
-            }
-        }
-    }
+
+    register_list(dir.expand_tables.as_ref(), out, |d| &mut d.expand_tables);
+    register_list(dir.collapse_tables.as_ref(), out, |d| {
+        &mut d.collapse_tables
+    });
 }
 
 /// Extract `# toml-fmt:` directives from the contiguous comment block immediately
@@ -566,6 +554,13 @@ struct ScannedComment<'a> {
 
 /// Scan all `# ...` comments outside TOML string literals, tracking whether any
 /// non-comment, non-whitespace TOML token has appeared earlier in the input.
+fn step_escaped_byte(bytes: &[u8], i: usize, line_no: &mut usize) -> usize {
+    if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+        *line_no += 1;
+    }
+    i + 2.min(bytes.len() - i)
+}
+
 fn scan_comments(input: &str) -> Vec<ScannedComment<'_>> {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum State {
@@ -629,12 +624,7 @@ fn scan_comments(input: &str) -> Vec<ScannedComment<'_>> {
                 }
             },
             State::Basic => match bytes[i] {
-                b'\\' => {
-                    if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
-                        line_no += 1;
-                    }
-                    i += 2.min(bytes.len() - i);
-                }
+                b'\\' => i = step_escaped_byte(bytes, i, &mut line_no),
                 b'"' => {
                     state = State::Normal;
                     i += 1;
@@ -646,16 +636,9 @@ fn scan_comments(input: &str) -> Vec<ScannedComment<'_>> {
                 _ => i += 1,
             },
             State::MultilineBasic => match bytes[i] {
-                b'\\' => {
-                    if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
-                        line_no += 1;
-                    }
-                    i += 2.min(bytes.len() - i);
-                }
+                b'\\' => i = step_escaped_byte(bytes, i, &mut line_no),
                 b'"' if bytes[i..].starts_with(b"\"\"\"") => {
-                    while i < bytes.len() && bytes[i] == b'"' {
-                        i += 1;
-                    }
+                    i = advance_repeated_delim(bytes, i, b'"');
                     state = State::Normal;
                 }
                 b'\n' => {
@@ -664,25 +647,15 @@ fn scan_comments(input: &str) -> Vec<ScannedComment<'_>> {
                 }
                 _ => i += 1,
             },
-            State::Literal => {
-                if bytes[i] == b'\'' {
-                    state = State::Normal;
-                } else if bytes[i] == b'\n' {
+            State::Literal | State::MultilineLiteral => {
+                let multiline = state == State::MultilineLiteral;
+                let (next_i, closed) = step_literal_byte(bytes, i, multiline);
+                if !closed && bytes[i] == b'\n' {
                     line_no += 1;
                 }
-                i += 1;
-            }
-            State::MultilineLiteral => {
-                if bytes[i..].starts_with(b"'''") {
-                    while i < bytes.len() && bytes[i] == b'\'' {
-                        i += 1;
-                    }
+                i = next_i;
+                if closed {
                     state = State::Normal;
-                } else {
-                    if bytes[i] == b'\n' {
-                        line_no += 1;
-                    }
-                    i += 1;
                 }
             }
         }

@@ -4,7 +4,7 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 
 use crate::config::{Config, SortMethod, SortOrder};
 use crate::directives::{DocumentDirectives, ScopeStep, is_doc_directive_line};
-use crate::format::split_decor_comments;
+use crate::format::{extract_array_comments, extract_item_comments, prepend_decor_prefix};
 
 /// Compare two strings using the selected [`SortMethod`].
 pub(crate) fn compare_str(a: &str, b: &str, method: SortMethod) -> Ordering {
@@ -316,25 +316,7 @@ fn sort_table_recursive(
         }
 
         for key in child_keys {
-            path.push(ScopeStep::Key(key.clone()));
-            match table.get_mut(&key) {
-                Some(Item::Table(sub)) => {
-                    sub.set_position(Some(*next_pos));
-                    *next_pos += 1;
-                    sort_table_recursive(sub, config, directives, path, next_pos);
-                }
-                Some(Item::ArrayOfTables(aot)) => {
-                    for (idx, sub) in aot.iter_mut().enumerate() {
-                        path.push(ScopeStep::Index(idx));
-                        sub.set_position(Some(*next_pos));
-                        *next_pos += 1;
-                        sort_table_recursive(sub, config, directives, path, next_pos);
-                        path.pop();
-                    }
-                }
-                _ => {}
-            }
-            path.pop();
+            recurse_child_scope(table, &key, config, directives, path, next_pos, true);
         }
         return;
     }
@@ -347,21 +329,7 @@ fn sort_table_recursive(
         })
         .collect();
     for key in child_keys {
-        path.push(ScopeStep::Key(key.clone()));
-        match table.get_mut(&key) {
-            Some(Item::Table(sub)) => {
-                sort_table_recursive(sub, config, directives, path, next_pos);
-            }
-            Some(Item::ArrayOfTables(aot)) => {
-                for (idx, sub) in aot.iter_mut().enumerate() {
-                    path.push(ScopeStep::Index(idx));
-                    sort_table_recursive(sub, config, directives, path, next_pos);
-                    path.pop();
-                }
-            }
-            _ => {}
-        }
-        path.pop();
+        recurse_child_scope(table, &key, config, directives, path, next_pos, false);
     }
 }
 
@@ -405,6 +373,74 @@ fn sort_value_recursive(
     }
 }
 
+fn format_sorted_prefix_suffix(leading: &[String], inline: Option<String>) -> (String, String) {
+    let mut prefix = String::new();
+    for line in leading {
+        prefix.push('\n');
+        prefix.push_str(line);
+    }
+    prefix.push('\n');
+    let suffix = match inline {
+        Some(c) => format!(" {c}"),
+        None => String::new(),
+    };
+    (prefix, suffix)
+}
+
+fn sorted_container_trailing(
+    footer: &[String],
+    has_comments: bool,
+    had_trailing_comma: bool,
+) -> String {
+    if !footer.is_empty() {
+        let mut trailing = String::new();
+        for line in footer {
+            trailing.push('\n');
+            trailing.push_str(line);
+        }
+        trailing.push('\n');
+        trailing
+    } else if has_comments || had_trailing_comma {
+        "\n".to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn recurse_child_scope(
+    table: &mut Table,
+    key: &str,
+    config: &Config,
+    directives: &DocumentDirectives,
+    path: &mut Vec<ScopeStep>,
+    next_pos: &mut isize,
+    assign_positions: bool,
+) {
+    path.push(ScopeStep::Key(key.to_owned()));
+    match table.get_mut(key) {
+        Some(Item::Table(sub)) => {
+            if assign_positions {
+                sub.set_position(Some(*next_pos));
+                *next_pos += 1;
+            }
+            sort_table_recursive(sub, config, directives, path, next_pos);
+        }
+        Some(Item::ArrayOfTables(aot)) => {
+            for (idx, sub) in aot.iter_mut().enumerate() {
+                path.push(ScopeStep::Index(idx));
+                if assign_positions {
+                    sub.set_position(Some(*next_pos));
+                    *next_pos += 1;
+                }
+                sort_table_recursive(sub, config, directives, path, next_pos);
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+    path.pop();
+}
+
 fn sort_array(arr: &mut Array, method: SortMethod) {
     if arr.len() <= 1 {
         return;
@@ -412,31 +448,7 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
 
     let had_trailing_comma = arr.trailing_comma();
     let raw_trailing = arr.trailing().as_str().unwrap_or("").to_owned();
-    let len = arr.len();
-
-    let mut elem_inline_comments: Vec<Option<String>> = vec![None; len];
-    let mut elem_leading_comments: Vec<Vec<String>> = vec![Vec::new(); len];
-
-    for (i, elem) in arr.iter().enumerate() {
-        let prefix = elem.decor().prefix().and_then(|r| r.as_str()).unwrap_or("");
-        let (inline, leading) = split_decor_comments(prefix);
-        if i > 0 && inline.is_some() {
-            elem_inline_comments[i - 1] = inline;
-        } else if let Some(c) = inline {
-            elem_leading_comments[i].push(c);
-        }
-        elem_leading_comments[i].extend(leading);
-
-        let suffix = elem.decor().suffix().and_then(|r| r.as_str()).unwrap_or("");
-        if let Some(idx) = suffix.find('#') {
-            elem_inline_comments[i] = Some(suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
-        }
-    }
-
-    let (last_inline, footer_comments) = split_decor_comments(&raw_trailing);
-    if elem_inline_comments[len - 1].is_none() {
-        elem_inline_comments[len - 1] = last_inline;
-    }
+    let mut comments = extract_array_comments(arr, &raw_trailing);
 
     let mut items: Vec<(Value, Vec<String>, Option<String>)> = arr
         .iter()
@@ -445,32 +457,19 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
         .map(|(i, elem)| {
             (
                 elem,
-                std::mem::take(&mut elem_leading_comments[i]),
-                elem_inline_comments[i].take(),
+                std::mem::take(&mut comments.leading[i]),
+                comments.inline[i].take(),
             )
         })
         .collect();
 
     items.sort_by(|a, b| compare_value(&a.0, &b.0, method));
 
-    let has_comments = items
-        .iter()
-        .any(|(_, leading, inline)| !leading.is_empty() || inline.is_some())
-        || !footer_comments.is_empty();
-
+    let has_comments = comments.has_any;
     let mut sorted = Array::new();
     for (i, (mut elem, leading, inline)) in items.into_iter().enumerate() {
         if has_comments {
-            let mut prefix = String::new();
-            for line in &leading {
-                prefix.push('\n');
-                prefix.push_str(line);
-            }
-            prefix.push('\n');
-            let suffix = match inline {
-                Some(c) => format!(" {c}"),
-                None => String::new(),
-            };
+            let (prefix, suffix) = format_sorted_prefix_suffix(&leading, inline);
             elem.decor_mut().set_prefix(prefix);
             elem.decor_mut().set_suffix(suffix);
         } else {
@@ -481,19 +480,11 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
     }
 
     sorted.set_trailing_comma(had_trailing_comma);
-    if !footer_comments.is_empty() {
-        let mut trailing = String::new();
-        for line in &footer_comments {
-            trailing.push('\n');
-            trailing.push_str(line);
-        }
-        trailing.push('\n');
-        sorted.set_trailing(trailing);
-    } else if has_comments || had_trailing_comma {
-        sorted.set_trailing("\n");
-    } else {
-        sorted.set_trailing("");
-    }
+    sorted.set_trailing(sorted_container_trailing(
+        &comments.footer,
+        has_comments,
+        had_trailing_comma,
+    ));
 
     *arr = sorted;
 }
@@ -505,10 +496,6 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
 
     let had_trailing_comma = tbl.trailing_comma();
     let raw_trailing = tbl.trailing().as_str().unwrap_or("").to_owned();
-    let len = tbl.len();
-
-    let mut entry_inline_comments: Vec<Option<String>> = vec![None; len];
-    let mut entry_leading_comments: Vec<Vec<String>> = vec![Vec::new(); len];
 
     let raw_entries: Vec<(toml_edit::Key, Value)> = tbl
         .iter()
@@ -521,31 +508,23 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
         })
         .collect();
 
-    for (i, (key, val)) in raw_entries.iter().enumerate() {
-        let key_prefix = key
-            .leaf_decor()
-            .prefix()
-            .and_then(|r| r.as_str())
-            .unwrap_or("");
-        let (inline, leading) = split_decor_comments(key_prefix);
-        if i > 0 && inline.is_some() {
-            entry_inline_comments[i - 1] = inline;
-        } else if let Some(c) = inline {
-            entry_leading_comments[i].push(c);
-        }
-        entry_leading_comments[i].extend(leading);
-
-        let val_suffix = val.decor().suffix().and_then(|r| r.as_str()).unwrap_or("");
-        if let Some(idx) = val_suffix.find('#') {
-            entry_inline_comments[i] =
-                Some(val_suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
-        }
-    }
-
-    let (last_inline, footer_comments) = split_decor_comments(&raw_trailing);
-    if entry_inline_comments[len - 1].is_none() {
-        entry_inline_comments[len - 1] = last_inline;
-    }
+    let mut comments = extract_item_comments(
+        raw_entries.iter().map(|(key, val)| {
+            (
+                key.leaf_decor()
+                    .prefix()
+                    .and_then(|r| r.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+                val.decor()
+                    .suffix()
+                    .and_then(|r| r.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+            )
+        }),
+        &raw_trailing,
+    );
 
     let mut items: Vec<(toml_edit::Key, Value, Vec<String>, Option<String>)> = raw_entries
         .into_iter()
@@ -554,8 +533,8 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
             (
                 key,
                 val,
-                std::mem::take(&mut entry_leading_comments[i]),
-                entry_inline_comments[i].take(),
+                std::mem::take(&mut comments.leading[i]),
+                comments.inline[i].take(),
             )
         })
         .collect();
@@ -568,24 +547,11 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
         }
     });
 
-    let has_comments = items
-        .iter()
-        .any(|(_, _, leading, inline)| !leading.is_empty() || inline.is_some())
-        || !footer_comments.is_empty();
-
+    let has_comments = comments.has_any;
     let mut sorted = InlineTable::new();
     for (mut key, mut val, leading, inline) in items {
         if has_comments {
-            let mut prefix = String::new();
-            for line in &leading {
-                prefix.push('\n');
-                prefix.push_str(line);
-            }
-            prefix.push('\n');
-            let suffix = match inline {
-                Some(c) => format!(" {c}"),
-                None => String::new(),
-            };
+            let (prefix, suffix) = format_sorted_prefix_suffix(&leading, inline);
             key.leaf_decor_mut().set_prefix(prefix);
             key.leaf_decor_mut().set_suffix(" ");
             val.decor_mut().set_prefix(" ");
@@ -600,19 +566,11 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
     }
 
     sorted.set_trailing_comma(had_trailing_comma);
-    if !footer_comments.is_empty() {
-        let mut trailing = String::new();
-        for line in &footer_comments {
-            trailing.push('\n');
-            trailing.push_str(line);
-        }
-        trailing.push('\n');
-        sorted.set_trailing(trailing);
-    } else if has_comments || had_trailing_comma {
-        sorted.set_trailing("\n");
-    } else {
-        sorted.set_trailing("");
-    }
+    sorted.set_trailing(sorted_container_trailing(
+        &comments.footer,
+        has_comments,
+        had_trailing_comma,
+    ));
 
     *tbl = sorted;
 }
@@ -857,18 +815,7 @@ fn reattach_root_doc_directive_prefix(table: &mut Table, prefix: &str) {
         return;
     };
     if let Some(mut key_mut) = get_leaf_key_mut(table, &first_path) {
-        let existing = key_mut
-            .leaf_decor()
-            .prefix()
-            .and_then(|r| r.as_str())
-            .unwrap_or("")
-            .to_owned();
-        let mut combined = prefix.to_owned();
-        if !combined.ends_with('\n') {
-            combined.push('\n');
-        }
-        combined.push_str(&existing);
-        key_mut.leaf_decor_mut().set_prefix(combined);
+        prepend_decor_prefix(key_mut.leaf_decor_mut(), prefix);
     }
 }
 
