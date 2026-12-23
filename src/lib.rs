@@ -2,6 +2,7 @@ pub mod config;
 pub mod editorconfig;
 mod format;
 mod quote;
+mod reshape;
 mod sort;
 
 pub use config::{
