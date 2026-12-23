@@ -617,17 +617,22 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
     *tbl = sorted;
 }
 
-/// Compare two TOML values using typed order when types match and falling back
-/// to [`compare_str`] on formatted text for cross-type pairs.
+/// Compare two TOML values with a deterministic, strictly transitive total order:
+/// `Boolean < Number (Integer/Float numerically, NaN last) < Datetime < String < Array < InlineTable`.
 pub(crate) fn compare_value(a: &Value, b: &Value, method: SortMethod) -> Ordering {
+    let rank_ord = value_kind_rank(a).cmp(&value_kind_rank(b));
+    if rank_ord != Ordering::Equal {
+        return rank_ord;
+    }
+
     match (a, b) {
-        (Value::String(sa), Value::String(sb)) => compare_str(sa.value(), sb.value(), method),
-        (Value::Integer(ia), Value::Integer(ib)) => ia.value().cmp(ib.value()),
-        (Value::Float(fa), Value::Float(fb)) => fa.value().total_cmp(fb.value()),
         (Value::Boolean(bool_a), Value::Boolean(bool_b)) => bool_a.value().cmp(bool_b.value()),
-        (Value::Datetime(da), Value::Datetime(db)) => {
-            da.value().to_string().cmp(&db.value().to_string())
-        }
+        (Value::Integer(ia), Value::Integer(ib)) => ia.value().cmp(ib.value()),
+        (Value::Float(fa), Value::Float(fb)) => cmp_floats(*fa.value(), *fb.value()),
+        (Value::Integer(ia), Value::Float(fb)) => cmp_int_float(*ia.value(), *fb.value()),
+        (Value::Float(fa), Value::Integer(ib)) => cmp_int_float(*ib.value(), *fa.value()).reverse(),
+        (Value::Datetime(da), Value::Datetime(db)) => compare_datetime(da.value(), db.value()),
+        (Value::String(sa), Value::String(sb)) => compare_str(sa.value(), sb.value(), method),
         (Value::Array(aa), Value::Array(ab)) => {
             for (ea, eb) in aa.iter().zip(ab.iter()) {
                 let ord = compare_value(ea, eb, method);
@@ -637,14 +642,180 @@ pub(crate) fn compare_value(a: &Value, b: &Value, method: SortMethod) -> Orderin
             }
             aa.len().cmp(&ab.len())
         }
-        _ => compare_str(&plain_value_text(a), &plain_value_text(b), method),
+        (Value::InlineTable(ta), Value::InlineTable(tb)) => {
+            for ((ka, va), (kb, vb)) in ta.iter().zip(tb.iter()) {
+                let k_ord = compare_str(ka, kb, method);
+                if k_ord != Ordering::Equal {
+                    return k_ord;
+                }
+                let v_ord = compare_value(va, vb, method);
+                if v_ord != Ordering::Equal {
+                    return v_ord;
+                }
+            }
+            ta.len().cmp(&tb.len())
+        }
+        _ => unreachable!("matching value_kind_rank covers all pairs"),
     }
 }
 
-fn plain_value_text(val: &Value) -> String {
-    let mut cloned = val.clone();
-    cloned.decor_mut().clear();
-    cloned.to_string()
+fn value_kind_rank(val: &Value) -> u8 {
+    match val {
+        Value::Boolean(_) => 0,
+        Value::Integer(_) | Value::Float(_) => 1,
+        Value::Datetime(_) => 2,
+        Value::String(_) => 3,
+        Value::Array(_) => 4,
+        Value::InlineTable(_) => 5,
+    }
+}
+
+fn cmp_floats(a: f64, b: f64) -> Ordering {
+    match (a.is_nan(), b.is_nan()) {
+        (true, true) => a.total_cmp(&b),
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        (false, false) => a.total_cmp(&b),
+    }
+}
+
+/// Exact comparison between `i64` and `f64`, sorting `NaN` last and breaking exact
+/// numeric ties with `Integer < Float`.
+fn cmp_int_float(i: i64, f: f64) -> Ordering {
+    if f.is_nan() {
+        return Ordering::Less;
+    }
+    if f.is_infinite() {
+        return if f.is_sign_positive() {
+            Ordering::Less
+        } else {
+            Ordering::Greater
+        };
+    }
+    if i < 0 && f >= 0.0 {
+        return Ordering::Less;
+    }
+    if i >= 0 && f < 0.0 {
+        return Ordering::Greater;
+    }
+    // 2^63 and -2^63 are represented exactly in IEEE 754 f64.
+    const I64_MAX_PLUS_ONE: f64 = 9_223_372_036_854_775_808.0;
+    const I64_MIN_F64: f64 = -9_223_372_036_854_775_808.0;
+    if f >= I64_MAX_PLUS_ONE {
+        return Ordering::Less;
+    }
+    if f < I64_MIN_F64 {
+        return Ordering::Greater;
+    }
+    let integer_part = f.trunc() as i64;
+    let ord = i.cmp(&integer_part);
+    if ord != Ordering::Equal {
+        return ord;
+    }
+    let fraction = f.fract();
+    if fraction > 0.0 {
+        Ordering::Less
+    } else if fraction < 0.0 {
+        Ordering::Greater
+    } else {
+        // Exact numeric tie: Integer sorts before Float.
+        Ordering::Less
+    }
+}
+
+fn compare_datetime(a: &toml_edit::Datetime, b: &toml_edit::Datetime) -> Ordering {
+    let rank = |dt: &toml_edit::Datetime| -> u8 {
+        match (dt.date.is_some(), dt.time.is_some(), dt.offset.is_some()) {
+            (true, false, _) => 0,    // Local Date
+            (true, true, false) => 1, // Local Date-Time
+            (true, true, true) => 2,  // Offset Date-Time
+            (false, true, _) => 3,    // Local Time
+            (false, false, _) => 4,
+        }
+    };
+    let ra = rank(a);
+    let rb = rank(b);
+    if ra != rb {
+        return ra.cmp(&rb);
+    }
+
+    match ra {
+        0 => {
+            let da = a.date.unwrap();
+            let db = b.date.unwrap();
+            (da.year, da.month, da.day).cmp(&(db.year, db.month, db.day))
+        }
+        1 => {
+            let da = a.date.unwrap();
+            let db = b.date.unwrap();
+            let ta = a.time.unwrap();
+            let tb = b.time.unwrap();
+            (
+                da.year,
+                da.month,
+                da.day,
+                ta.hour,
+                ta.minute,
+                ta.second.unwrap_or(0),
+                ta.nanosecond.unwrap_or(0),
+            )
+                .cmp(&(
+                    db.year,
+                    db.month,
+                    db.day,
+                    tb.hour,
+                    tb.minute,
+                    tb.second.unwrap_or(0),
+                    tb.nanosecond.unwrap_or(0),
+                ))
+        }
+        2 => {
+            let utc_key = |dt: &toml_edit::Datetime| -> (i64, u32) {
+                let d = dt.date.unwrap();
+                let t = dt.time.unwrap();
+                let offset_secs = match dt.offset.unwrap() {
+                    toml_edit::Offset::Z => 0i64,
+                    toml_edit::Offset::Custom { minutes } => i64::from(minutes) * 60,
+                };
+                let secs = days_from_civil(d.year, d.month, d.day) * 86_400
+                    + i64::from(t.hour) * 3_600
+                    + i64::from(t.minute) * 60
+                    + i64::from(t.second.unwrap_or(0))
+                    - offset_secs;
+                (secs, t.nanosecond.unwrap_or(0))
+            };
+            utc_key(a).cmp(&utc_key(b))
+        }
+        3 => {
+            let ta = a.time.unwrap();
+            let tb = b.time.unwrap();
+            (
+                ta.hour,
+                ta.minute,
+                ta.second.unwrap_or(0),
+                ta.nanosecond.unwrap_or(0),
+            )
+                .cmp(&(
+                    tb.hour,
+                    tb.minute,
+                    tb.second.unwrap_or(0),
+                    tb.nanosecond.unwrap_or(0),
+                ))
+        }
+        _ => Ordering::Equal,
+    }
+}
+
+/// Convert a proleptic Gregorian calendar date to days since 1970-01-01.
+fn days_from_civil(year: u16, month: u8, day: u8) -> i64 {
+    let y = i64::from(year) - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let d = i64::from(day);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 fn first_leaf_key_path(table: &Table) -> Option<Vec<String>> {

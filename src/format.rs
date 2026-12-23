@@ -32,7 +32,6 @@ pub fn format(
     config: &Config,
     file_context: &FileContext,
 ) -> Result<String, FormatError> {
-    let eol = resolve_line_ending(input, config.end_of_line);
     let normalized = if input.contains("\r\n") {
         input.replace("\r\n", "\n")
     } else {
@@ -52,9 +51,14 @@ pub fn format(
     if directives.is_doc_fully_disabled(config) {
         return Ok(input.to_owned());
     }
+    let doc_disabled = directives.doc.disabled == Some(true);
+    let eol = if doc_disabled && config.cli_overrides.end_of_line.is_none() {
+        resolve_line_ending(input, EndOfLine::Auto)
+    } else {
+        resolve_line_ending(input, config.end_of_line)
+    };
     let effective_config = directives.effective_doc_config(config);
 
-    crate::reshape::reshape_document(&mut doc, &effective_config, &directives);
     crate::quote::normalize_quotes(&mut doc, &effective_config, &directives);
     let aot_snapshots = crate::array_table_sort::capture_sort_keys(
         &doc,
@@ -62,8 +66,9 @@ pub fn format(
         file_context,
         &directives,
     );
-    crate::sort::sort_document(&mut doc, &effective_config, &directives);
     crate::array_table_sort::apply_sorted_arrays(&mut doc, aot_snapshots);
+    crate::reshape::reshape_document(&mut doc, &effective_config, &directives);
+    crate::sort::sort_document(&mut doc, &effective_config, &directives);
 
     format_document(&mut doc, &effective_config, &directives);
 
@@ -71,7 +76,11 @@ pub fn format(
     if effective_config.trim_trailing_whitespace {
         output = trim_trailing_ws_outside_multiline_strings(&output);
     }
-    output = apply_final_newline(output, effective_config.insert_final_newline);
+    if !doc_disabled || config.cli_overrides.insert_final_newline.is_some() {
+        output = apply_final_newline(output, effective_config.insert_final_newline);
+    } else if !normalized.is_empty() && !normalized.ends_with('\n') && output.ends_with('\n') {
+        output.pop();
+    }
     if eol == "\r\n" {
         output = output.replace('\n', "\r\n");
     }
@@ -131,17 +140,45 @@ pub(crate) fn visual_width(s: &str, tab_width: usize) -> usize {
     width
 }
 
+#[derive(Clone, Copy)]
+struct FormatGates {
+    format_values: bool,
+    table_blank_lines: bool,
+    allowed_blank_lines: bool,
+    align_entries: bool,
+    align_comments: bool,
+}
+
+impl FormatGates {
+    fn for_scope(disabled: bool, config: &Config) -> Self {
+        let cli = &config.cli_overrides;
+        let cli_values = cli.line_width.is_some()
+            || cli.indent_style.is_some()
+            || cli.indent_width.is_some()
+            || cli.array_trailing_comma.is_some();
+        Self {
+            format_values: !disabled || cli_values,
+            table_blank_lines: !disabled || cli.table_blank_lines.is_some(),
+            allowed_blank_lines: !disabled || cli.allowed_blank_lines.is_some(),
+            align_entries: config.align_entries && (!disabled || cli.align_entries == Some(true)),
+            align_comments: config.align_comments
+                && (!disabled || cli.align_comments == Some(true)),
+        }
+    }
+}
+
 fn format_document(
     doc: &mut DocumentMut,
     config: &Config,
     directives: &crate::directives::DocumentDirectives,
 ) {
     let unit = indent_unit(config);
+    let doc_gates = FormatGates::for_scope(directives.doc.disabled == Some(true), config);
 
     // Format root table entries.
     let root_has_entries = !doc.as_table().get_values().is_empty();
     let root_trailing = doc.trailing().as_str().unwrap_or("").to_owned();
-    if root_trailing.contains('\n') {
+    if doc_gates.allowed_blank_lines && root_trailing.contains('\n') {
         doc.set_trailing(cap_blank_lines_in_text(
             &root_trailing,
             config.allowed_blank_lines,
@@ -213,7 +250,11 @@ fn normalize_nested_tables(
             if let Some(Item::ArrayOfTables(aot)) = table.get_mut(&key) {
                 for (idx, sub) in aot.iter_mut().enumerate() {
                     scope_path.push(crate::directives::ScopeStep::Index(idx));
-                    normalize_table_header_prefix(sub, config, *saw_content);
+                    let tbl_gates = FormatGates::for_scope(
+                        directives.effective_table_directive(scope_path).disabled == Some(true),
+                        config,
+                    );
+                    normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
                     format_table_entries(sub, config, unit, directives, scope_path);
                     *saw_content = true;
                     normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
@@ -223,7 +264,11 @@ fn normalize_nested_tables(
         } else if let Some(Item::Table(sub)) = table.get_mut(&key) {
             let is_visible = !(sub.is_implicit() && sub.get_values().is_empty());
             if is_visible {
-                normalize_table_header_prefix(sub, config, *saw_content);
+                let tbl_gates = FormatGates::for_scope(
+                    directives.effective_table_directive(scope_path).disabled == Some(true),
+                    config,
+                );
+                normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
                 format_table_entries(sub, config, unit, directives, scope_path);
                 *saw_content = true;
             }
@@ -233,7 +278,16 @@ fn normalize_nested_tables(
     }
 }
 
-fn normalize_table_header_prefix(table: &mut Table, config: &Config, saw_content: bool) {
+fn normalize_table_header_prefix(
+    table: &mut Table,
+    config: &Config,
+    saw_content: bool,
+    gates: FormatGates,
+) {
+    if !gates.table_blank_lines && !gates.allowed_blank_lines {
+        return;
+    }
+
     let raw_prefix = table
         .decor()
         .prefix()
@@ -256,7 +310,9 @@ fn normalize_table_header_prefix(table: &mut Table, config: &Config, saw_content
         rest = after;
     }
 
-    let desired_leading = if !saw_content {
+    let desired_leading = if !gates.table_blank_lines {
+        leading_newlines
+    } else if !saw_content {
         if rest.is_empty() {
             0
         } else {
@@ -268,8 +324,12 @@ fn normalize_table_header_prefix(table: &mut Table, config: &Config, saw_content
 
     let mut new_prefix = "\n".repeat(desired_leading);
     if !rest.is_empty() {
-        let capped_rest = cap_blank_lines_in_text(rest, config.allowed_blank_lines);
-        new_prefix.push_str(&capped_rest);
+        if gates.allowed_blank_lines {
+            let capped_rest = cap_blank_lines_in_text(rest, config.allowed_blank_lines);
+            new_prefix.push_str(&capped_rest);
+        } else {
+            new_prefix.push_str(rest);
+        }
     }
 
     table.decor_mut().set_prefix(new_prefix);
@@ -282,49 +342,55 @@ fn format_table_entries(
     directives: &crate::directives::DocumentDirectives,
     scope_path: &[crate::directives::ScopeStep],
 ) {
-    if !scope_path.is_empty()
-        && directives.effective_table_directive(scope_path).disabled == Some(true)
-    {
-        return;
-    }
+    let table_disabled = if scope_path.is_empty() {
+        directives.doc.disabled == Some(true)
+    } else {
+        directives.effective_table_directive(scope_path).disabled == Some(true)
+    };
+    let table_gates = FormatGates::for_scope(table_disabled, config);
 
     let mut collected: Vec<EntryInfo> = Vec::new();
     collect_entry_infos(table, &mut Vec::new(), &mut collected);
 
-    // Exclude entries marked `disabled = true` from value formatting and alignment.
-    let active: Vec<EntryInfo> = collected
-        .into_iter()
-        .filter(|info| {
-            let mut full = scope_path.to_vec();
-            for seg in &info.path {
-                full.push(crate::directives::ScopeStep::Key(seg.clone()));
-            }
-            directives.effective_entry_directive(&full).disabled != Some(true)
-        })
-        .collect();
+    // Apply per-entry blank-line normalization and value formatting, honoring `disabled = true`.
+    let mut align_active: Vec<EntryInfo> = Vec::new();
+    for info in collected {
+        let mut full = scope_path.to_vec();
+        for seg in &info.path {
+            full.push(crate::directives::ScopeStep::Key(seg.clone()));
+        }
+        let entry_disabled = directives.effective_entry_directive(&full).disabled == Some(true);
+        let gates = FormatGates::for_scope(entry_disabled, config);
 
-    // Format values (arrays & inline tables) and normalize blank lines in entry prefixes.
-    let mut key_paths: Vec<(Vec<String>, usize)> = Vec::new();
-    for info in &active {
         let key_width = visual_width(&info.display_key, config.indent_width);
         let value_prefix_width = key_width + 3; // `key = `
-        key_paths.push((info.path.clone(), value_prefix_width));
-    }
 
-    // Apply value formatting and blank-line capping via path lookups.
-    for (path, prefix_width) in &key_paths {
-        if let Some((mut key, val)) = get_entry_mut(table, path) {
-            if let Some(p) = key.leaf_decor().prefix().and_then(|r| r.as_str()) {
+        if let Some((mut key, val)) = get_entry_mut(table, &info.path) {
+            if gates.allowed_blank_lines
+                && let Some(p) = key.leaf_decor().prefix().and_then(|r| r.as_str())
+            {
                 let capped = cap_entry_prefix_blank_lines(p, config.allowed_blank_lines);
                 key.leaf_decor_mut().set_prefix(capped);
             }
-            format_value(val, *prefix_width, 0, config, unit);
+            if gates.format_values {
+                format_value(val, value_prefix_width, 0, config, unit);
+            }
+        }
+
+        if gates.align_entries || gates.align_comments {
+            align_active.push(info);
         }
     }
 
     // Align `=` and/or trailing `#` comments within consecutive groups.
-    if config.align_entries || config.align_comments {
-        align_entry_groups(table, &active, config);
+    if (table_gates.align_entries || table_gates.align_comments) && !align_active.is_empty() {
+        align_entry_groups(
+            table,
+            &align_active,
+            config,
+            table_gates.align_entries,
+            table_gates.align_comments,
+        );
     }
 }
 
@@ -382,7 +448,13 @@ fn get_entry_mut<'a>(table: &'a mut Table, path: &[String]) -> Option<(KeyMut<'a
     Some((key, val))
 }
 
-fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config) {
+fn align_entry_groups(
+    table: &mut Table,
+    entries: &[EntryInfo],
+    config: &Config,
+    align_entries: bool,
+    align_comments: bool,
+) {
     // Re-read post-format single-line widths and group boundaries (formatting may
     // have expanded or collapsed arrays/inline tables).
     struct LiveEntry {
@@ -406,8 +478,6 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
             .unwrap_or("");
         // Any newline in the prefix means either a blank line or a standalone comment line.
         let breaks_group = prefix.contains('\n');
-        let rendered_val = val.to_string();
-        let trimmed_val = rendered_val.trim();
         let suffix = val.decor().suffix().and_then(|r| r.as_str()).unwrap_or("");
         let code_val = strip_decor_from_rendered_value(val);
         let is_multiline = code_val.contains('\n');
@@ -415,7 +485,6 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
             .find('#')
             .map(|idx| suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
 
-        let _ = trimmed_val;
         live.push(LiveEntry {
             path: info.path.clone(),
             key_width: visual_width(&info.display_key, config.indent_width),
@@ -437,7 +506,7 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
 
         let max_key_width = group.iter().map(|e| e.key_width).max().unwrap_or(0);
 
-        if config.align_entries {
+        if align_entries {
             for e in group {
                 if let Some((mut key, val)) = get_entry_mut(table, &e.path) {
                     let pad = max_key_width.saturating_sub(e.key_width);
@@ -450,12 +519,12 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
             }
         }
 
-        if config.align_comments {
+        if align_comments {
             let max_code_width = group
                 .iter()
                 .filter(|e| !e.is_multiline && e.comment_text.is_some())
                 .map(|e| {
-                    let kw = if config.align_entries {
+                    let kw = if align_entries {
                         max_key_width
                     } else {
                         e.key_width
@@ -472,7 +541,7 @@ fn align_entry_groups(table: &mut Table, entries: &[EntryInfo], config: &Config)
                     let Some(comment) = &e.comment_text else {
                         continue;
                     };
-                    let kw = if config.align_entries {
+                    let kw = if align_entries {
                         max_key_width
                     } else {
                         e.key_width

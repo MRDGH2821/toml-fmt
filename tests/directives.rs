@@ -781,3 +781,152 @@ sorted = [1, 2, 3]
 "
     );
 }
+
+#[test]
+fn directive_nearest_ancestor_collapse_and_expand() {
+    let input = "\
+#:toml-fmt collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.c]
+y = 2
+";
+    let output = assert_idempotent(input, &Config::default());
+    assert_eq!(
+        output,
+        "\
+#:toml-fmt collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+
+[a]
+k = 1
+c.y = 2
+
+[a.b]
+x = 1
+"
+    );
+}
+
+#[test]
+fn doc_disabled_does_not_run_unrelated_formatting_passes_on_cli_flag() {
+    let input =
+        "#:toml-fmt disabled = true\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
+    let cfg = Config {
+        line_width: 40,
+        table_blank_lines: 1,
+        allowed_blank_lines: 2,
+        align_entries: true,
+        trim_trailing_whitespace: true,
+        insert_final_newline: true,
+        cli_overrides: PartialConfig {
+            line_width: Some(40),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let output = assert_idempotent(input, &cfg);
+    assert_eq!(output, input);
+
+    // Table-level disabled = true skips unrelated passes when CLI passes --line-width,
+    // while still honoring matching CLI flags like --align-entries.
+    let tbl_input = "\
+# toml-fmt: disabled = true
+[keep]
+a  =  1
+longer = 2
+
+
+b = 3
+";
+    let tbl_align_cfg = Config {
+        align_entries: true,
+        cli_overrides: PartialConfig {
+            align_entries: Some(true),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let tbl_out = assert_idempotent(tbl_input, &tbl_align_cfg);
+    assert!(
+        tbl_out.contains("a      =  1") || tbl_out.contains("a      = 1"),
+        "expected --align-entries to align [keep]:\n{tbl_out}"
+    );
+    assert!(
+        tbl_out.contains("2\n\n\nb = 3"),
+        "expected unrelated blank lines untouched inside disabled [keep]:\n{tbl_out}"
+    );
+
+    // Missing final newline preserved when doc is disabled and CLI did not pass --insert-final-newline.
+    let no_nl_input = "#:toml-fmt disabled = true\na = 1";
+    let no_nl_out = assert_idempotent(no_nl_input, &cfg);
+    assert_eq!(no_nl_out, no_nl_input);
+
+    // CRLF preserved when doc is disabled and CLI did not pass --end-of-line.
+    let crlf_input = "#:toml-fmt disabled = true\r\na = 1\r\n";
+    let crlf_cfg = Config {
+        end_of_line: toml_fmt::EndOfLine::Lf,
+        cli_overrides: PartialConfig {
+            line_width: Some(40),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let crlf_out = assert_idempotent(crlf_input, &crlf_cfg);
+    assert_eq!(crlf_out, crlf_input);
+}
+
+#[test]
+fn directive_on_second_aot_element_does_not_bleed_onto_first_or_group() {
+    let input = "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: quote.style = \"single\"
+[[items]]
+name = \"a\"
+";
+    let cfg = Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                order: SortOrder::Ascending,
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    };
+    // Without reordering, check element 0 stays double-quoted and element 1 becomes single-quoted.
+    let no_sort_out = assert_idempotent(input, &Config::default());
+    assert_eq!(
+        no_sort_out,
+        "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: quote.style = \"single\"
+[[items]]
+name = 'a'
+"
+    );
+
+    // A `disabled = true` directive on element 1 must NOT disable sorting the whole [[items]] group.
+    let disable_second = "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: disabled = true
+[[items]]
+name = \"a\"
+";
+    let sorted_out = format(disable_second, &cfg, &FileContext::default()).unwrap();
+    assert!(
+        sorted_out.find("name = \"a\"").unwrap() < sorted_out.find("name = \"z\"").unwrap(),
+        "directive on element 1 must not disable group sorting:\n{sorted_out}"
+    );
+}

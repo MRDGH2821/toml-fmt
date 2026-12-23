@@ -442,3 +442,71 @@ t = {
         "t = { z = 1, a = 2 }\n"
     );
 }
+
+#[test]
+fn sort_arrays_compares_datetimes_by_value_across_delimiters_and_offsets() {
+    let cfg = Config {
+        sort_arrays: true,
+        ..Config::default()
+    };
+
+    // Space vs T delimiter: 10:00:00Z is earlier than 12:00:00Z even though ' ' < 'T'.
+    assert_eq!(
+        fmt_with("d = [2026-01-01 12:00:00Z, 2026-01-01T10:00:00Z]\n", &cfg),
+        "d = [2026-01-01T10:00:00Z, 2026-01-01 12:00:00Z]\n"
+    );
+
+    // Timezone offsets: 10:00:00+02:00 (08:00Z) < 09:00:00Z < 05:00:00-05:00 (10:00Z).
+    assert_eq!(
+        fmt_with(
+            "d = [2026-01-01T05:00:00-05:00, 2026-01-01T09:00:00Z, 2026-01-01T10:00:00+02:00]\n",
+            &cfg
+        ),
+        "d = [2026-01-01T10:00:00+02:00, 2026-01-01T09:00:00Z, 2026-01-01T05:00:00-05:00]\n"
+    );
+
+    // Local datetimes across space vs T delimiter.
+    assert_eq!(
+        fmt_with("d = [2026-01-01 12:00:00, 2026-01-01T08:00:00]\n", &cfg),
+        "d = [2026-01-01T08:00:00, 2026-01-01 12:00:00]\n"
+    );
+
+    // Local times including v1.1.0 optional seconds and fractional seconds.
+    assert_eq!(
+        fmt_with("t = [10:30:00, 08:30:00.5, 08:30]\n", &cfg),
+        "t = [08:30, 08:30:00.5, 10:30:00]\n"
+    );
+}
+
+#[test]
+fn sort_arrays_cross_type_values_use_strict_transitive_order() {
+    let cfg = Config {
+        sort_arrays: true,
+        ..Config::default()
+    };
+
+    // Previously Integer(10) < Float(2.0) < Integer(3) < Integer(10) formed a cycle.
+    let numbers = "a = [10, 2.0, 3, 2, -1.5, nan]\n";
+    assert_eq!(fmt_with(numbers, &cfg), "a = [-1.5, 2, 2.0, 3, 10, nan]\n");
+
+    // Verify all 6 permutations produce the exact same sorted result.
+    let perms = [
+        "[10, 2.0, 3]",
+        "[10, 3, 2.0]",
+        "[2.0, 10, 3]",
+        "[2.0, 3, 10]",
+        "[3, 10, 2.0]",
+        "[3, 2.0, 10]",
+    ];
+    for p in perms {
+        assert_eq!(fmt_with(&format!("a = {p}\n"), &cfg), "a = [2.0, 3, 10]\n");
+    }
+
+    // Distinct scalar kinds follow deterministic transitive order:
+    // Boolean < Number (Integer/Float) < Datetime < String.
+    let mixed = "a = [\"alpha\", 2026-01-01, 10, true, 2.5, false, \"beta\"]\n";
+    assert_eq!(
+        fmt_with(mixed, &cfg),
+        "a = [false, true, 2.5, 10, 2026-01-01, \"alpha\", \"beta\"]\n"
+    );
+}

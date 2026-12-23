@@ -65,40 +65,33 @@ impl ReshapeRules {
         cli: &PartialConfig,
     ) -> Option<bool> {
         let dir = directives.effective_table_directive(scope_path);
-        let cli_has_reshape = cli.table_depth.is_some()
-            || cli.expand_tables.is_some()
-            || cli.collapse_tables.is_some();
-        if dir.disabled == Some(true) && !cli_has_reshape {
+
+        // 1. CLI layer: explicit expand/collapse lists (nearest ancestor, collapse wins ties),
+        // then explicit --table-depth (overrides directive lists and table_depth).
+        let cli_collapse = cli.collapse_tables.as_deref().unwrap_or(&[]);
+        let cli_expand = cli.expand_tables.as_deref().unwrap_or(&[]);
+        if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
+            return Some(decision);
+        }
+        if let Some(target) = cli.table_depth {
+            return Some(path.len() > target);
+        }
+
+        if dir.disabled == Some(true) {
             return None;
         }
 
-        // Check CLI explicit expand/collapse lists first.
-        if let Some(ref cli_collapse) = cli.collapse_tables
-            && let Some(true) = match_list_only(path, cli_collapse, &[])
-        {
-            return Some(true);
+        // 2. Directive layer: nearest ancestor wins, collapse wins same-depth ties.
+        let dir_collapse = dir.collapse_tables.as_deref().unwrap_or(&[]);
+        let dir_expand = dir.expand_tables.as_deref().unwrap_or(&[]);
+        if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
+            return Some(decision);
         }
-        if let Some(ref cli_expand) = cli.expand_tables
-            && let Some(false) = match_list_only(path, &[], cli_expand)
-        {
-            return Some(false);
+        if let Some(target) = dir.table_depth {
+            return Some(path.len() > target);
         }
 
-        // Check directive-level expand/collapse lists on this scope (when not overridden by CLI lists).
-        if cli.collapse_tables.is_none()
-            && let Some(ref d_collapse) = dir.collapse_tables
-            && matches_path_list(path, d_collapse)
-        {
-            return Some(true);
-        }
-        if cli.expand_tables.is_none()
-            && let Some(ref d_expand) = dir.expand_tables
-            && matches_path_list(path, d_expand)
-        {
-            return Some(false);
-        }
-
-        // Check config-level expand/collapse lists (nearest ancestor wins, collapse wins ties).
+        // 3. Config layer: nearest ancestor wins, collapse wins same-depth ties.
         for depth in (1..=path.len()).rev() {
             let prefix = &path[..depth];
             if self.collapse_tables.iter().any(|p| p.as_slice() == prefix) {
@@ -109,8 +102,7 @@ impl ReshapeRules {
             }
         }
 
-        let effective_depth = cli.table_depth.or(dir.table_depth).or(self.table_depth);
-        effective_depth.map(|target| path.len() > target)
+        self.table_depth.map(|target| path.len() > target)
     }
 
     /// Return true if any active `expand_tables` entry is a strict descendant of `path`.
@@ -127,7 +119,7 @@ impl ReshapeRules {
         {
             return true;
         }
-        if cli.expand_tables.is_none() {
+        if cli.table_depth.is_none() && cli.expand_tables.is_none() {
             for dir in directives
                 .tables
                 .values()
@@ -147,25 +139,14 @@ impl ReshapeRules {
     }
 }
 
-fn matches_path_list(path: &[String], raw_list: &[String]) -> bool {
-    let parsed: Vec<Vec<String>> = raw_list
-        .iter()
-        .filter_map(|r| parse_key_path(r).ok())
-        .collect();
-    for depth in (1..=path.len()).rev() {
-        let prefix = &path[..depth];
-        if parsed.iter().any(|p| p.as_slice() == prefix) {
-            return true;
-        }
-    }
-    false
-}
-
 fn match_list_only(
     path: &[String],
     collapse_raw: &[String],
     expand_raw: &[String],
 ) -> Option<bool> {
+    if collapse_raw.is_empty() && expand_raw.is_empty() {
+        return None;
+    }
     let collapse: Vec<Vec<String>> = collapse_raw
         .iter()
         .filter_map(|r| parse_key_path(r).ok())
@@ -202,10 +183,12 @@ pub(crate) fn reshape_document(
     let mut body_comments = detach_empty_table_body_comments(doc);
 
     let mut path = Vec::new();
+    let mut display_path = Vec::new();
     let mut scope_path = Vec::new();
     collapse_children(
         doc.as_table_mut(),
         &mut path,
+        &mut display_path,
         &mut scope_path,
         &rules,
         config,
@@ -414,10 +397,44 @@ fn reattach_body_comments(doc: &mut DocumentMut, body_comments: &HashMap<Vec<Str
     }
 }
 
+/// Compute the full dotted key prefix relative to the target ancestor table header
+/// that will own `display_path` after collapsing ancestor tables.
+fn collapsed_key_prefix(
+    path: &[String],
+    display_path: &[String],
+    scope_path: &[ScopeStep],
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+) -> String {
+    let mut cur_path_len = path.len().saturating_sub(1);
+    let mut cur_scope_len = scope_path.len().saturating_sub(1);
+
+    while cur_path_len > 0 && cur_scope_len > 0 {
+        if matches!(scope_path[cur_scope_len - 1], ScopeStep::Index(_)) {
+            break;
+        }
+        if rules.should_collapse(
+            &path[..cur_path_len],
+            &scope_path[..cur_scope_len],
+            directives,
+            &config.cli_overrides,
+        ) != Some(true)
+        {
+            break;
+        }
+        cur_path_len -= 1;
+        cur_scope_len -= 1;
+    }
+
+    display_path[cur_path_len..].join(".")
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collapse_children(
     parent: &mut Table,
     parent_path: &mut Vec<String>,
+    display_path: &mut Vec<String>,
     scope_path: &mut Vec<ScopeStep>,
     rules: &ReshapeRules,
     config: &Config,
@@ -439,7 +456,12 @@ fn collapse_children(
     keys.sort_by_key(|(pos, _, _)| pos.unwrap_or(isize::MAX));
 
     for (_, key_str, is_aot) in keys {
+        let display_key = parent
+            .key(&key_str)
+            .map(|k| k.display_repr().into_owned())
+            .unwrap_or_else(|| key_str.clone());
         parent_path.push(key_str.clone());
+        display_path.push(display_key);
         scope_path.push(ScopeStep::Key(key_str.clone()));
 
         if is_aot {
@@ -450,6 +472,7 @@ fn collapse_children(
                     collapse_children(
                         elem,
                         parent_path,
+                        display_path,
                         scope_path,
                         rules,
                         config,
@@ -463,15 +486,23 @@ fn collapse_children(
 
             let decision =
                 rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
-            let child_path = parent_path.clone();
+            let collapsed_prefix = collapsed_key_prefix(
+                parent_path,
+                display_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+            );
             parent_path.pop();
+            display_path.pop();
             scope_path.pop();
 
             if parent_is_repeated || !config.collapse_arrays_of_tables || decision != Some(true) {
                 continue;
             }
 
-            collapse_array_of_tables(parent, &key_str, config, &child_path);
+            collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix);
             continue;
         }
 
@@ -480,6 +511,7 @@ fn collapse_children(
             collapse_children(
                 sub,
                 parent_path,
+                display_path,
                 scope_path,
                 rules,
                 config,
@@ -492,17 +524,21 @@ fn collapse_children(
         let child_path = parent_path.clone();
         let decision =
             rules.should_collapse(parent_path, scope_path, directives, &config.cli_overrides);
+        let collapsed_prefix = collapsed_key_prefix(
+            parent_path,
+            display_path,
+            scope_path,
+            rules,
+            config,
+            directives,
+        );
         parent_path.pop();
+        display_path.pop();
         scope_path.pop();
 
         if parent_is_repeated || decision != Some(true) {
             continue;
         }
-
-        let display_key = parent
-            .key(&key_str)
-            .map(|k| k.display_repr().into_owned())
-            .unwrap_or_else(|| key_str.clone());
 
         let Some(Item::Table(sub)) = parent.get_mut(&key_str) else {
             continue;
@@ -531,7 +567,7 @@ fn collapse_children(
             }
 
             if config.skip_collapse_on_line_width
-                && visual_width(&format!("{display_key} = {{}}"), config.indent_width)
+                && visual_width(&format!("{collapsed_prefix} = {{}}"), config.indent_width)
                     > config.line_width
             {
                 continue;
@@ -565,7 +601,7 @@ fn collapse_children(
         }
 
         if config.skip_collapse_on_line_width
-            && entries_exceed_line_width(sub, &display_key, config)
+            && entries_exceed_line_width(sub, &collapsed_prefix, config)
         {
             continue;
         }
@@ -584,7 +620,12 @@ fn collapse_children(
     }
 }
 
-fn collapse_array_of_tables(parent: &mut Table, key_str: &str, config: &Config, _path: &[String]) {
+fn collapse_array_of_tables(
+    parent: &mut Table,
+    key_str: &str,
+    config: &Config,
+    collapsed_prefix: &str,
+) {
     let Some(Item::ArrayOfTables(aot)) = parent.get(key_str) else {
         return;
     };
@@ -605,13 +646,9 @@ fn collapse_array_of_tables(parent: &mut Table, key_str: &str, config: &Config, 
     }
 
     if config.skip_collapse_on_line_width {
-        let display_key = parent
-            .key(key_str)
-            .map(|k| k.display_repr().into_owned())
-            .unwrap_or_else(|| key_str.to_owned());
         let width = value_single_line_repr(&Value::Array(arr.clone()))
             .map(|s| {
-                visual_width(&display_key, config.indent_width)
+                visual_width(collapsed_prefix, config.indent_width)
                     + 3
                     + visual_width(&s, config.indent_width)
             })

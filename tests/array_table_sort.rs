@@ -476,7 +476,8 @@ v = 2.0
         "[[d]]\nv = 2025-12-31\n\n[[d]]\nv = 2026-01-01\n\n[[d]]\nv = 2026-01-02\n"
     );
 
-    // Cross-type scalar values compare formatted scalar text using the active sort_method
+    // Cross-type scalar values follow a deterministic, strictly transitive kind order:
+    // Boolean < Number (Integer/Float numerically) < Datetime < String.
     let mixed_lex = Config {
         sort: SortConfig {
             array_of_tables: vec![ArrayOfTablesRule {
@@ -510,12 +511,46 @@ v = \"item2\"
 ";
     assert_eq!(
         fmt_with(mixed_input, &mixed_lex),
-        "[[m]]\nv = \"item10\"\n\n[[m]]\nv = \"item2\"\n\n[[m]]\nv = 2\n\n[[m]]\nv = true\n"
+        "[[m]]\nv = true\n\n[[m]]\nv = 2\n\n[[m]]\nv = \"item10\"\n\n[[m]]\nv = \"item2\"\n"
     );
-    // Under version_sort, numeric chunk `2` ranks ahead of text chunks (`"item2"`, `"item10"`, `true`).
+    // Within strings, version_sort still orders "item2" before "item10".
     assert_eq!(
         fmt_with(mixed_input, &mixed_vs),
-        "[[m]]\nv = 2\n\n[[m]]\nv = \"item2\"\n\n[[m]]\nv = \"item10\"\n\n[[m]]\nv = true\n"
+        "[[m]]\nv = true\n\n[[m]]\nv = 2\n\n[[m]]\nv = \"item2\"\n\n[[m]]\nv = \"item10\"\n"
+    );
+}
+
+#[test]
+fn sorts_array_of_tables_before_collapse_arrays_of_tables() {
+    let cfg = Config {
+        table_depth: Some(1),
+        collapse_arrays_of_tables: true,
+        line_width: 100,
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                by: ArraySortBy::Key("name".to_owned()),
+                ..rule("$.a.items")
+            }],
+        },
+        ..Config::default()
+    };
+    let input = "\
+[a]
+x = 1
+
+[[a.items]]
+name = \"zeta\"
+
+[[a.items]]
+name = \"alpha\"
+";
+    assert_eq!(
+        fmt_with(input, &cfg),
+        "\
+[a]
+x = 1
+items = [{ name = \"alpha\" }, { name = \"zeta\" }]
+"
     );
 }
 

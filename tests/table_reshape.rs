@@ -896,3 +896,174 @@ name = \"two\"
         "expected both elements preserved:\n{out}"
     );
 }
+
+#[test]
+fn cli_nearest_ancestor_tie_breaking_and_table_depth_precedence() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let bin = env!("CARGO_BIN_EXE_toml-fmt");
+    let run = |args: &[&str], input: &str| {
+        let mut child = Command::new(bin)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    // --collapse-tables a --expand-tables a.b must keep [a.b] expanded (deeper match wins).
+    let input = "\
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.c]
+y = 2
+";
+    let out = run(&["--collapse-tables", "a", "--expand-tables", "a.b"], input);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "\
+[a]
+k = 1
+c.y = 2
+
+[a.b]
+x = 1
+"
+    );
+
+    // Same-depth tie on CLI still favors --collapse-tables.
+    let tie_out = run(
+        &["--collapse-tables", "a.b", "--expand-tables", "a.b"],
+        "[a]\nk = 1\n\n[a.b]\nx = 1\n",
+    );
+    assert_eq!(tie_out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&tie_out.stdout),
+        "[a]\nk = 1\nb.x = 1\n"
+    );
+
+    // Explicit CLI --table-depth overrides directive collapse_tables / expand_tables.
+    let dir_override_input = "\
+#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.c]
+y = 2
+";
+    let d2_out = run(&["--table-depth", "2"], dir_override_input);
+    assert_eq!(d2_out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&d2_out.stdout), dir_override_input);
+
+    let d1_out = run(&["--table-depth", "1"], dir_override_input);
+    assert_eq!(d1_out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&d1_out.stdout),
+        "\
+#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+
+[a]
+k = 1
+b.x = 1
+c.y = 2
+"
+    );
+
+    // Explicit CLI --collapse-tables / --expand-tables override directive table_depth.
+    let list_beats_depth = "\
+#:toml-fmt table_depth = 1
+
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.c]
+y = 2
+";
+    let list_out = run(&["--expand-tables", "a.b"], list_beats_depth);
+    assert_eq!(list_out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&list_out.stdout),
+        "\
+#:toml-fmt table_depth = 1
+
+[a]
+k = 1
+c.y = 2
+
+[a.b]
+x = 1
+"
+    );
+}
+
+#[test]
+fn skip_collapse_on_line_width_measures_full_collapsed_prefix_and_quote_removal() {
+    // Full dotted key relative to target ancestor `[root]` is `alpha.beta.gamma.k = "v"` (22 chars).
+    // Measuring only `gamma.k = "v"` (13 chars) would wrongly collapse `[root.alpha.beta.gamma]`.
+    let input = "\
+[root]
+top = 1
+
+[root.alpha.beta.gamma]
+k = \"v\"
+";
+    let cfg = Config {
+        table_depth: Some(1),
+        line_width: 20,
+        skip_collapse_on_line_width: true,
+        ..Config::default()
+    };
+    let out = fmt_with(input, &cfg);
+    assert_eq!(out, input);
+
+    // Combined with quote.keys = "remove": unquoting `"longkey"` to `longkey` happens BEFORE
+    // reshape measures width, so run 1 already collapses and equals run 2.
+    let quote_input = "\
+[a]
+x = 1
+
+[a.\"sub\"]
+\"longkey\" = \"123456\"
+";
+    // `sub.longkey = "123456"` is 22 chars; quoted `"sub"."longkey" = "123456"` is 26 chars.
+    let quote_cfg = Config {
+        table_depth: Some(1),
+        line_width: 23,
+        skip_collapse_on_line_width: true,
+        quote: toml_fmt::QuoteConfig {
+            keys: toml_fmt::KeyQuote::Remove,
+            style: toml_fmt::QuoteStyle::Preserve,
+        },
+        ..Config::default()
+    };
+    let quote_out = fmt_with(quote_input, &quote_cfg);
+    assert_eq!(
+        quote_out,
+        "\
+[a]
+x = 1
+sub.longkey = \"123456\"
+"
+    );
+}

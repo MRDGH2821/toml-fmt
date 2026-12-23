@@ -90,6 +90,9 @@ impl DocumentDirectives {
                 keys: cli.quote_keys.unwrap_or(KeyQuote::Preserve),
                 style: cli.quote_style.unwrap_or(QuoteStyle::Preserve),
             };
+            effective.align_entries = cli.align_entries.unwrap_or(false);
+            effective.align_comments = cli.align_comments.unwrap_or(false);
+            effective.trim_trailing_whitespace = cli.trim_trailing_whitespace.unwrap_or(false);
             effective.sort_keys = cli.sort_keys.unwrap_or(false);
             effective.sort_tables = cli.sort_tables.unwrap_or(false);
             effective.sort_arrays = cli.sort_arrays.unwrap_or(false);
@@ -136,7 +139,6 @@ impl DocumentDirectives {
     }
 
     /// Merge document directive and all ancestor/self table directives along `path`.
-    #[allow(dead_code)]
     pub(crate) fn effective_table_directive(&self, path: &[ScopeStep]) -> Directive {
         let mut out = self.doc.clone();
         for len in 1..=path.len() {
@@ -154,7 +156,6 @@ impl DocumentDirectives {
     }
 
     /// Merge document, ancestor/self table, and direct entry directives along `path`.
-    #[allow(dead_code)]
     pub(crate) fn effective_entry_directive(&self, path: &[ScopeStep]) -> Directive {
         let mut out = if path.len() > 1 {
             self.effective_table_directive(&path[..path.len() - 1])
@@ -169,7 +170,6 @@ impl DocumentDirectives {
 
     /// Return the directive scoped to an array-of-tables group at `path` (merging
     /// doc directive, ancestor table directives, and the group's own directive).
-    #[allow(dead_code)]
     pub(crate) fn effective_aot_directive(&self, path: &[ScopeStep]) -> Directive {
         let mut out = if path.len() > 1 {
             self.effective_table_directive(&path[..path.len() - 1])
@@ -303,19 +303,22 @@ fn collect_ast_directives(table: &Table, path: &mut Vec<ScopeStep>, out: &mut Do
                 collect_ast_directives(sub, path, out);
             }
             Item::ArrayOfTables(aot) => {
-                let mut group_dir = Directive::default();
-                for sub in aot.iter() {
-                    if let Some(raw) = sub.decor().prefix().and_then(|r| r.as_str()) {
-                        group_dir.merge_from(&parse_attached_directives(raw));
-                    }
-                }
-                if !group_dir.is_empty() {
-                    out.aot_groups
-                        .entry(path.clone())
-                        .or_default()
-                        .merge_from(&group_dir);
-                }
                 for (idx, sub) in aot.iter().enumerate() {
+                    if let Some(raw) = sub.decor().prefix().and_then(|r| r.as_str()) {
+                        let dir = parse_attached_directives(raw);
+                        if !dir.is_empty() {
+                            if idx == 0 {
+                                out.aot_groups
+                                    .entry(path.clone())
+                                    .or_default()
+                                    .merge_from(&dir);
+                            } else {
+                                let mut elem_path = path.clone();
+                                elem_path.push(ScopeStep::Index(idx));
+                                out.tables.entry(elem_path).or_default().merge_from(&dir);
+                            }
+                        }
+                    }
                     path.push(ScopeStep::Index(idx));
                     collect_ast_directives(sub, path, out);
                     path.pop();
