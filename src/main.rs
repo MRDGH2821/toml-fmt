@@ -9,7 +9,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use toml_fmt::{
-    EndOfLine, FileContext, IndentStyle, PartialConfig, TomlVersion, format, resolve_config,
+    EndOfLine, FileContext, IndentStyle, KeyQuote, PartialConfig, QuoteStyle, TomlVersion, format,
+    resolve_config,
 };
 
 const EXIT_SUCCESS: u8 = 0;
@@ -71,6 +72,43 @@ impl From<CliEndOfLine> for EndOfLine {
             CliEndOfLine::Auto => EndOfLine::Auto,
             CliEndOfLine::Lf => EndOfLine::Lf,
             CliEndOfLine::Crlf => EndOfLine::Crlf,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliKeyQuote {
+    #[value(name = "preserve")]
+    Preserve,
+    #[value(name = "remove")]
+    Remove,
+}
+
+impl From<CliKeyQuote> for KeyQuote {
+    fn from(value: CliKeyQuote) -> Self {
+        match value {
+            CliKeyQuote::Preserve => KeyQuote::Preserve,
+            CliKeyQuote::Remove => KeyQuote::Remove,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliQuoteStyle {
+    #[value(name = "preserve")]
+    Preserve,
+    #[value(name = "double")]
+    Double,
+    #[value(name = "single")]
+    Single,
+}
+
+impl From<CliQuoteStyle> for QuoteStyle {
+    fn from(value: CliQuoteStyle) -> Self {
+        match value {
+            CliQuoteStyle::Preserve => QuoteStyle::Preserve,
+            CliQuoteStyle::Double => QuoteStyle::Double,
+            CliQuoteStyle::Single => QuoteStyle::Single,
         }
     }
 }
@@ -177,6 +215,14 @@ struct Cli {
     )]
     align_comments: Option<bool>,
 
+    /// Key unquoting policy (default: preserve).
+    #[arg(long, value_enum)]
+    quote_keys: Option<CliKeyQuote>,
+
+    /// Quote style for string values and non-bare keys (default: preserve).
+    #[arg(long, value_enum)]
+    quote_style: Option<CliQuoteStyle>,
+
     /// TOML file or directory paths to format (use `-` or omit to read from stdin).
     #[arg(value_name = "PATH")]
     files: Vec<PathBuf>,
@@ -197,6 +243,8 @@ impl Cli {
             align_entries: self.align_entries,
             align_comments: self.align_comments,
             trim_trailing_whitespace: None,
+            quote_keys: self.quote_keys.map(Into::into),
+            quote_style: self.quote_style.map(Into::into),
         }
     }
 }

@@ -98,6 +98,8 @@ fn raw_to_partial(raw: RawEditorConfig) -> PartialConfig {
         align_entries: None,
         align_comments: None,
         trim_trailing_whitespace: raw.trim_trailing_whitespace,
+        quote_keys: None,
+        quote_style: None,
     }
 }
 
