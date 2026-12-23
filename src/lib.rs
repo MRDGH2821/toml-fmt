@@ -1,0 +1,15 @@
+mod array_table_sort;
+pub mod config;
+mod directives;
+pub mod editorconfig;
+mod format;
+mod quote;
+mod reshape;
+mod sort;
+
+pub use config::{
+    ArrayOfTablesRule, ArraySortBy, Config, ConfigError, EndOfLine, IndentStyle, KeyQuote,
+    PartialConfig, QuoteConfig, QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion,
+    resolve_config,
+};
+pub use format::{FileContext, FormatError, format};

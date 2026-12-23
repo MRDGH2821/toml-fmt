@@ -2,6 +2,173 @@
 
 [![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/refs/heads/master/img/badge/black-badge.json)](https://github.com/copier-org/copier)
 
+A general-purpose Rust TOML formatter CLI targeting **TOML v1.1.0** by default,
+built on `toml_edit` for comment-preserving structural edits.
+
+## CLI Usage
+
+`toml-fmt` writes formatted TOML to **stdout** by default for both stdin and
+file arguments. Pass `-i` / `--in-place` to rewrite files atomically via a
+same-directory temporary file and rename.
+
+```sh
+toml-fmt config.toml                # print formatted TOML to stdout
+cat config.toml | toml-fmt          # read from stdin
+toml-fmt -                          # explicit stdin
+toml-fmt -i config.toml             # rewrite atomically in place
+toml-fmt --check .                  # exit 1 if any .toml file needs formatting
+toml-fmt --diff config.toml         # print unified diff and exit 1 if changed
+toml-fmt --config custom.toml .     # use an explicit config file
+toml-fmt --toml-version v1.0.0 .    # validate and emit strict TOML v1.0.0
+toml-fmt -- -dash-prefixed.toml     # option terminator for leading-dash paths
+```
+
+Other standard flags: `-h` / `--help` and `-V` / `--version`. Boolean CLI
+flags accept `=true` / `=false` (e.g., `--collapse-empty-tables=false`); passing
+a boolean flag without `=<BOOL>` sets it to `true`.
+
+Diagnostics are written to stderr prefixed with `toml-fmt:` (respecting
+`NO_COLOR` and TTY detection).
+
+### Exit Codes
+
+| Code | Meaning                                                             |
+| ---- | ------------------------------------------------------------------- |
+| `0`  | Success, or all inputs already formatted                            |
+| `1`  | One or more inputs need formatting under `--check` or `--diff`      |
+| `2`  | CLI usage error (invalid flag or argument, `--in-place` with stdin) |
+| `3`  | Parse, config, directive, or IO error                               |
+
+## Configuration
+
+### Discovery and Precedence
+
+Without `--config`, settings resolve from lowest to highest precedence:
+
+1. Built-in defaults
+2. XDG user config (`$XDG_CONFIG_HOME/toml-fmt/config.toml`, falling back to
+   `$HOME/.config/toml-fmt/config.toml`)
+3. `.editorconfig` (walking upward; supports `indent_style`, `indent_size`,
+   `tab_width`, `end_of_line`, `insert_final_newline`,
+   `trim_trailing_whitespace`, `max_line_length`, `root`, and `unset`)
+4. Project config (walking upward: `.config/toml-fmt.toml` preferred, or
+   `toml-fmt.toml`)
+5. **Comment Directives** in the TOML file
+6. Explicit CLI flags
+
+When `--config <PATH>` is passed, XDG and project config discovery are skipped.
+Unknown keys and invalid values in config files fail with exit code `3`.
+
+### Core Options and Defaults
+
+All TOML config keys use `snake_case`; matching CLI flags use `kebab-case`.
+
+| Config key             | CLI flag                 | Default    | Notes                                        |
+| ---------------------- | ------------------------ | ---------- | -------------------------------------------- |
+| `toml_version`         | `--toml-version`         | `"v1.1.0"` | `"v1.0.0"` or `"v1.1.0"`                     |
+| `indent_style`         | `--indent-style`         | `"space"`  | `"space"` or `"tab"`                         |
+| `indent_width`         | `--indent-width`         | `2`        | Positive integer                             |
+| `line_width`           | `--line-width`           | `80`       | Positive integer                             |
+| `end_of_line`          | `--end-of-line`          | `"auto"`   | `"auto"`, `"lf"`, or `"crlf"`                |
+| `insert_final_newline` | `--insert-final-newline` | `true`     | Single trailing newline for non-empty output |
+| `array_trailing_comma` | `--array-trailing-comma` | `true`     | Trailing comma on multiline arrays           |
+| `table_blank_lines`    | `--table-blank-lines`    | `1`        | Blank lines between table blocks             |
+| `allowed_blank_lines`  | `--allowed-blank-lines`  | `2`        | Max consecutive blank lines elsewhere        |
+| `align_entries`        | `--align-entries`        | `false`    | Align `=` across consecutive entries         |
+| `align_comments`       | `--align-comments`       | `false`    | Align trailing `#` comments                  |
+
+Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`
+and is enabled when `.editorconfig` sets `trim_trailing_whitespace = true`. It
+preserves whitespace inside multiline strings.
+
+## Table Depth, Collapse, and Expansion
+
+`table_depth` counts key segments from the document root (`0` is root, `[a]` is
+`1`, `[a.b]` is `2`, `[a.b.c]` is `3`). When unset, existing table/dotted-key
+shapes are preserved.
+
+| Config key                       | CLI flag                           | Default | Notes                                                         |
+| -------------------------------- | ---------------------------------- | ------- | ------------------------------------------------------------- |
+| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                           |
+| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                     |
+| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                       |
+| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays          |
+| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables into `name = {}`                       |
+| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if full collapsed dotted key exceeds `line_width` |
+| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments            |
+
+Within each layer (CLI, directive, config), the deepest matching ancestor path
+wins; `collapse_tables` wins only same-depth ties. On the CLI,
+`--expand-tables` and `--collapse-tables` accept repeatable flags or
+comma-separated TOML key paths.
+
+## Sorting
+
+| Config key           | CLI flag               | Default           | Notes                                 |
+| -------------------- | ---------------------- | ----------------- | ------------------------------------- |
+| `sort_keys`          | `--sort-keys`          | `false`           | Sort keys inside tables               |
+| `sort_tables`        | `--sort-tables`        | `false`           | Sort `[table]` and `[[...]]` sections |
+| `sort_arrays`        | `--sort-arrays`        | `false`           | Sort array elements                   |
+| `sort_inline_tables` | `--sort-inline-tables` | `false`           | Sort keys inside inline tables        |
+| `sort_method`        | `--sort-method`        | `"lexicographic"` | `"lexicographic"` or `"version_sort"` |
+
+`version_sort` uses the `tombi` / Rust Style Guide chunk order: version
+operators, separators (`_` and `-` equal, ahead of alphanumerics),
+arbitrary-precision numeric chunks (more leading zeros breaks ties last), and
+case-sensitive text chunks.
+
+Cross-type values sort with a deterministic, strictly transitive order:
+`Boolean < Number (Integer/Float numerically, NaN last) < Datetime < String <
+Array < InlineTable`. Datetimes compare chronologically by value across space
+and `T` delimiters and timezone offsets.
+
+### Array-of-Tables Sort Rules
+
+Target specific `[[...]]` blocks with `[[sort.array_of_tables]]`:
+
+```toml
+[[sort.array_of_tables]]
+files = ["Cargo.toml", "!target/**"]
+path = "$.dependencies"
+by = "first_key" # default; or an explicit key name
+order = "ascending" # default; or "descending"
+method = "version_sort" # optional; inherits global sort_method
+```
+
+- `files`: optional glob patterns relative to the config directory (or basename
+  when a pattern has no `/`), supporting `!` negation.
+- `path`: JSONPath subset supporting `$`, `.name`, `['name']`, `[*]`, and `.*`.
+- `by`: defaults to `"first_key"`, capturing each element's first key as
+  written in source before `sort_keys` runs. Missing explicit keys fall back to
+  the block's alphabetically first key; non-scalars and empty tables trail in
+  source order.
+- The first matching rule wins.
+
+## Quoting
+
+| Config key    | CLI flag        | Default      | Notes                                                                       |
+| ------------- | --------------- | ------------ | --------------------------------------------------------------------------- |
+| `quote.keys`  | `--quote-keys`  | `"preserve"` | `"preserve"` or `"remove"` bare-safe ASCII keys (`[A-Za-z0-9_-]+`)          |
+| `quote.style` | `--quote-style` | `"preserve"` | `"preserve"`, `"double"`, or `"single"` for string values and non-bare keys |
+
+String values are never unquoted.
+
+## Comment Directives
+
+Override config files per document or scope using **Comment Directives**:
+
+- **Document level:** `#:toml-fmt <key = value, ...>` in the leading comment
+  block before any TOML content.
+- **Value/header level:** `# toml-fmt: <key = value, ...>` directly above a key,
+  table, array, or `[[...]]` header. A directive directly above the first
+  `[[...]]` element applies to the group; a directive above element index `> 0`
+  applies only to that element.
+
+Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
+`method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,
+`quote.style`, and `disabled`. Explicit CLI flags override directives;
+`disabled = true` leaves unrelated formatting passes skipped.
+
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, checks, and the contribution workflow.
