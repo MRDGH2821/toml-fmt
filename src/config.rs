@@ -38,6 +38,16 @@ pub enum EndOfLine {
     Crlf,
 }
 
+/// Comparison method used for string sorting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SortMethod {
+    /// Unicode case-sensitive lexicographic order (default).
+    #[default]
+    Lexicographic,
+    /// `tombi` / Rust Style Guide version-sort order.
+    VersionSort,
+}
+
 /// Resolved formatting configuration passed to [`crate::format`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -63,6 +73,16 @@ pub struct Config {
     pub align_entries: bool,
     /// Align trailing `#` comments across consecutive lines in the same group.
     pub align_comments: bool,
+    /// Sort keys inside tables (including dotted keys and nested tables).
+    pub sort_keys: bool,
+    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
+    pub sort_tables: bool,
+    /// Sort elements inside arrays.
+    pub sort_arrays: bool,
+    /// Sort keys inside inline tables.
+    pub sort_inline_tables: bool,
+    /// String comparison method used for sorting.
+    pub sort_method: SortMethod,
     /// Strip trailing spaces/tabs outside multiline strings (controlled via `.editorconfig`).
     pub trim_trailing_whitespace: bool,
     /// Target **Table Depth** for collapse/expansion (`None` preserves source shape).
@@ -95,6 +115,11 @@ impl Default for Config {
             allowed_blank_lines: 2,
             align_entries: false,
             align_comments: false,
+            sort_keys: false,
+            sort_tables: false,
+            sort_arrays: false,
+            sort_inline_tables: false,
+            sort_method: SortMethod::Lexicographic,
             trim_trailing_whitespace: true,
             table_depth: None,
             expand_tables: Vec::new(),
@@ -121,6 +146,11 @@ pub struct PartialConfig {
     pub allowed_blank_lines: Option<usize>,
     pub align_entries: Option<bool>,
     pub align_comments: Option<bool>,
+    pub sort_keys: Option<bool>,
+    pub sort_tables: Option<bool>,
+    pub sort_arrays: Option<bool>,
+    pub sort_inline_tables: Option<bool>,
+    pub sort_method: Option<SortMethod>,
     pub trim_trailing_whitespace: Option<bool>,
     pub table_depth: Option<usize>,
     pub expand_tables: Option<Vec<String>>,
@@ -166,6 +196,21 @@ impl PartialConfig {
         }
         if other.align_comments.is_some() {
             self.align_comments = other.align_comments;
+        }
+        if other.sort_keys.is_some() {
+            self.sort_keys = other.sort_keys;
+        }
+        if other.sort_tables.is_some() {
+            self.sort_tables = other.sort_tables;
+        }
+        if other.sort_arrays.is_some() {
+            self.sort_arrays = other.sort_arrays;
+        }
+        if other.sort_inline_tables.is_some() {
+            self.sort_inline_tables = other.sort_inline_tables;
+        }
+        if other.sort_method.is_some() {
+            self.sort_method = other.sort_method;
         }
         if other.trim_trailing_whitespace.is_some() {
             self.trim_trailing_whitespace = other.trim_trailing_whitespace;
@@ -227,6 +272,21 @@ impl PartialConfig {
         }
         if let Some(v) = self.align_comments {
             config.align_comments = v;
+        }
+        if let Some(v) = self.sort_keys {
+            config.sort_keys = v;
+        }
+        if let Some(v) = self.sort_tables {
+            config.sort_tables = v;
+        }
+        if let Some(v) = self.sort_arrays {
+            config.sort_arrays = v;
+        }
+        if let Some(v) = self.sort_inline_tables {
+            config.sort_inline_tables = v;
+        }
+        if let Some(v) = self.sort_method {
+            config.sort_method = v;
         }
         if let Some(v) = self.trim_trailing_whitespace {
             config.trim_trailing_whitespace = v;
@@ -468,6 +528,33 @@ pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialCon
             }
             "collapse_commented_only_tables" => {
                 cfg.collapse_commented_only_tables = Some(expect_bool(source, key, item)?);
+            }
+            "sort_keys" => {
+                cfg.sort_keys = Some(expect_bool(source, key, item)?);
+            }
+            "sort_tables" => {
+                cfg.sort_tables = Some(expect_bool(source, key, item)?);
+            }
+            "sort_arrays" => {
+                cfg.sort_arrays = Some(expect_bool(source, key, item)?);
+            }
+            "sort_inline_tables" => {
+                cfg.sort_inline_tables = Some(expect_bool(source, key, item)?);
+            }
+            "sort_method" => {
+                let s = expect_str(source, key, item)?;
+                cfg.sort_method = Some(match s {
+                    "lexicographic" => SortMethod::Lexicographic,
+                    "version_sort" => SortMethod::VersionSort,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{key}': expected \"lexicographic\" or \"version_sort\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
             }
             other => {
                 return Err(config_error(

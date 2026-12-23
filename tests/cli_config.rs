@@ -110,6 +110,11 @@ fn rejects_invalid_config_value_with_exit_3() {
         ("table_blank_lines = -1\n", "table_blank_lines"),
         ("allowed_blank_lines = \"two\"\n", "allowed_blank_lines"),
         ("align_entries = \"yes\"\n", "align_entries"),
+        ("sort_keys = \"yes\"\n", "sort_keys"),
+        ("sort_tables = 1\n", "sort_tables"),
+        ("sort_arrays = \"true\"\n", "sort_arrays"),
+        ("sort_inline_tables = 0\n", "sort_inline_tables"),
+        ("sort_method = \"natural\"\n", "sort_method"),
     ];
 
     for (content, key) in cases {
@@ -394,5 +399,60 @@ fn cli_toml_version_from_config_is_not_masked_by_default() {
     assert!(
         stderr.starts_with("toml-fmt:") && stderr.contains("v1.0.0"),
         "expected v1.0.0 error, got: {stderr:?}"
+    );
+}
+
+#[test]
+fn cli_sorting_flags_override_config_file() {
+    let dir = TempDir::new("sorting-cli");
+    let xdg = TempDir::new("sorting-cli-xdg");
+    dir.write(
+        "toml-fmt.toml",
+        "sort_keys = false\nsort_tables = false\nsort_arrays = false\nsort_inline_tables = false\nsort_method = \"lexicographic\"\n",
+    );
+
+    let input = "\
+u256 = [\"v1\", \"v00\", \"v0\"]
+u8 = { x10 = 1, x2 = 2 }
+
+[t10]
+b = 1
+a = 2
+
+[t2]
+z = 1
+";
+    let out = run_stdin_isolated(
+        xdg.path(),
+        dir.path(),
+        &[
+            "--sort-keys",
+            "--sort-tables",
+            "--sort-arrays",
+            "--sort-inline-tables",
+            "--sort-method",
+            "version_sort",
+        ],
+        input,
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "\
+u8 = { x2 = 2, x10 = 1 }
+u256 = [\"v00\", \"v0\", \"v1\"]
+
+[t2]
+z = 1
+
+[t10]
+a = 2
+b = 1
+"
     );
 }

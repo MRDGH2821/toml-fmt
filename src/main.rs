@@ -9,7 +9,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use toml_fmt::{
-    EndOfLine, FileContext, IndentStyle, PartialConfig, TomlVersion, format, resolve_config,
+    EndOfLine, FileContext, IndentStyle, PartialConfig, SortMethod, TomlVersion, format,
+    resolve_config,
 };
 
 const EXIT_SUCCESS: u8 = 0;
@@ -71,6 +72,23 @@ impl From<CliEndOfLine> for EndOfLine {
             CliEndOfLine::Auto => EndOfLine::Auto,
             CliEndOfLine::Lf => EndOfLine::Lf,
             CliEndOfLine::Crlf => EndOfLine::Crlf,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliSortMethod {
+    #[value(name = "lexicographic")]
+    Lexicographic,
+    #[value(name = "version_sort")]
+    VersionSort,
+}
+
+impl From<CliSortMethod> for SortMethod {
+    fn from(value: CliSortMethod) -> Self {
+        match value {
+            CliSortMethod::Lexicographic => SortMethod::Lexicographic,
+            CliSortMethod::VersionSort => SortMethod::VersionSort,
         }
     }
 }
@@ -229,6 +247,50 @@ struct Cli {
     )]
     collapse_commented_only_tables: Option<bool>,
 
+    /// Sort keys inside tables (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    sort_keys: Option<bool>,
+
+    /// Sort `[table]` and `[[array_of_tables]]` sections by header name (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    sort_tables: Option<bool>,
+
+    /// Sort elements inside arrays (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    sort_arrays: Option<bool>,
+
+    /// Sort keys inside inline tables (default: false).
+    #[arg(
+        long,
+        value_name = "BOOL",
+        require_equals = true,
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    sort_inline_tables: Option<bool>,
+
+    /// String comparison method used for sorting (default: lexicographic).
+    #[arg(long, value_enum)]
+    sort_method: Option<CliSortMethod>,
+
     /// TOML file or directory paths to format (use `-` or omit to read from stdin).
     #[arg(value_name = "PATH")]
     files: Vec<PathBuf>,
@@ -257,6 +319,11 @@ impl Cli {
             allowed_blank_lines: self.allowed_blank_lines,
             align_entries: self.align_entries,
             align_comments: self.align_comments,
+            sort_keys: self.sort_keys,
+            sort_tables: self.sort_tables,
+            sort_arrays: self.sort_arrays,
+            sort_inline_tables: self.sort_inline_tables,
+            sort_method: self.sort_method.map(Into::into),
             trim_trailing_whitespace: None,
             table_depth: self.table_depth,
             expand_tables,
