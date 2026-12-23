@@ -110,8 +110,7 @@ exclude =
     "**/mise/locks/**",
     "**/npm-shrinkwrap.json",
     "**/package-lock.json",
-    "**/pnpm-lock.yaml",
-    "LICENSE"
+    "**/pnpm-lock.yaml"
     // "AGENTS.md",
     // "CLAUDE.md"
     // keep-sorted end
