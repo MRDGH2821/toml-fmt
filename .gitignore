@@ -27,6 +27,7 @@ opencode.json
 # others
 *.local
 .DS_Store
+.astro/
 .devenv
 .direnv
 .git
