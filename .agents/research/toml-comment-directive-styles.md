@@ -9,7 +9,7 @@ This note verifies whether both comment directive syntaxes currently implemented
 External sources were checked via web search against official documentation sites, specifications,
 and GitHub repositories on 2026-12-23. Repository-local facts were read directly from `src/` and
 `docs/` and from the pinned-commit notes in
-[toml-formatter-options.md](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/.agents/research/toml-formatter-options.md).
+[toml-formatter-options.md](./toml-formatter-options.md).
 Where search indexing did not expose exact Rust source line numbers in an upstream repo (notably
 Tombi's and Taplo's directive parser internals), that limitation is noted rather than guessed.
 
@@ -21,7 +21,7 @@ Tombi's and Taplo's directive parser internals), that limitation is noted rather
 | toml-sort                     | Pinned repo ([pappasam/toml-sort](https://github.com/pappasam/toml-sort/blob/bb0722c5b9b3f8ca3a7398bb3dcb9b7c26163c16/README.md#L174-L243))                                                                                                                            | None; no `#:schema` handling                                                                             |
 | dprint-plugin-toml            | Repo & issues ([dprint/dprint-plugin-toml](https://github.com/dprint/dprint-plugin-toml))                                                                                                                                                                              | None documented; `comment.forceLeadingSpace` interacted with `#:schema` (issue #14) and `#!` (issue #23) |
 | toml-fmt (tox-dev)            | Pinned repo ([group.rs](https://github.com/tox-dev/toml-fmt/blob/dd04e39864fdadde98519e55c78323ed7cde5a77/common/src/group.rs#L4-L34), [disabled.rs](https://github.com/tox-dev/toml-fmt/blob/dd04e39864fdadde98519e55c78323ed7cde5a77/common/src/disabled.rs#L1-L18)) | No tool-config directive; `# Group:` barrier and `# key = value` disabled keys                           |
-| prettier-plugin-toml / tombit | npm package / Tombi bridge ([toml-formatter-options.md](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/.agents/research/toml-formatter-options.md))                                                                                                               | Uses Tombi via `tombit`; disables external schema lookup for offline determinism                         |
+| prettier-plugin-toml / tombit | npm package / Tombi bridge ([toml-formatter-options.md](./toml-formatter-options.md))                                                                                                                                                                                  | Uses Tombi via `tombit`; disables external schema lookup for offline determinism                         |
 
 ## Direct answer
 
@@ -125,22 +125,22 @@ Key interactions and details:
 
 ### 4.4 prettier-plugin-toml / `tombit`
 
-- `prettier-plugin-toml` 4.1.0 delegates formatting to Tombi via `tombit` and disables external schema lookup during formatting for offline determinism (per [toml-formatter-options.md](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/.agents/research/toml-formatter-options.md)).
+- `prettier-plugin-toml` 4.1.0 delegates formatting to Tombi via `tombit` and disables external schema lookup during formatting for offline determinism (per [toml-formatter-options.md](./toml-formatter-options.md)).
 - Prettier's cross-language opt-out directive convention is `prettier-ignore` (`# prettier-ignore` in hash-comment languages), not `#:`.
 
 ## 5. Cross-ecosystem precedents
 
 Outside TOML, tools overwhelmingly use a **single** directive syntax across file-level and local scopes, almost always with a space after the comment character:
 
-| Ecosystem / Tool               | Example syntax                                                 | Scope style                      | Source                                                                                                                                                                                                 |
-| ------------------------------ | -------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| YAML Language Server           | `# yaml-language-server: $schema=<URL>`                        | Single (`# <tool>:`)             | [redhat-developer/yaml-language-server](https://github.com/redhat-developer/yaml-language-server)                                                                                                      |
-| Ruff (Python)                  | `# ruff: noqa` (file), `# noqa: F841` (line)                   | Single (`# <tool>:` / `# noqa:`) | [Ruff docs](https://docs.astral.sh/ruff/linter/#error-suppression)                                                                                                                                     |
-| Black / Ruff formatter         | `# fmt: off` / `# fmt: on`                                     | Single (`# <key>:`)              | [Ruff formatter](https://docs.astral.sh/ruff/formatter/#format-suppression), [Black docs](https://black.readthedocs.io/en/stable/guides/controlling_code_formatting.html#ignoring-a-section-or-a-file) |
-| Python typing (PEP 484 / mypy) | `# type: ignore[operator]`                                     | Single (`# <key>:`)              | [Python typing docs](https://docs.python.org/3/library/typing.html#type-ignore-comments), [mypy docs](https://mypy.readthedocs.io/en/stable/common_issues.html#using-type-ignore-to-silence-errors)    |
-| ShellCheck                     | `# shellcheck disable=SC2086` / `disable=all`                  | Single (`# <tool> key=val`)      | ShellCheck docs                                                                                                                                                                                        |
-| Biome                          | `// biome-ignore lint/suspicious/noDebugger: reason`           | Single (`// <tool>-ignore`)      | Biome docs                                                                                                                                                                                             |
-| ESLint                         | `// eslint-disable-next-line ...` / `/* eslint-disable ... */` | Single (`<tool>-disable`)        | ESLint docs                                                                                                                                                                                            |
+| Ecosystem / Tool               | Example syntax                                                 | Scope style                      | Source                                                                                                                                                                                              |
+| ------------------------------ | -------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| YAML Language Server           | `# yaml-language-server: $schema=<URL>`                        | Single (`# <tool>:`)             | [redhat-developer/yaml-language-server](https://github.com/redhat-developer/yaml-language-server)                                                                                                   |
+| Ruff (Python)                  | `# ruff: noqa` (file), `# noqa: F841` (line)                   | Single (`# <tool>:` / `# noqa:`) | [Ruff docs](https://docs.astral.sh/ruff/linter/#error-suppression)                                                                                                                                  |
+| Black / Ruff formatter         | `# fmt: off` / `# fmt: on`                                     | Single (`# <key>:`)              | [Ruff formatter](https://docs.astral.sh/ruff/formatter/#format-suppression), [Black docs](https://black.readthedocs.io/en/stable/usage_and_configuration/the_basics.html#ignoring-sections)         |
+| Python typing (PEP 484 / mypy) | `# type: ignore[operator]`                                     | Single (`# <key>:`)              | [Python typing docs](https://docs.python.org/3/library/typing.html#type-ignore-comments), [mypy docs](https://mypy.readthedocs.io/en/stable/common_issues.html#using-type-ignore-to-silence-errors) |
+| ShellCheck                     | `# shellcheck disable=SC2086` / `disable=all`                  | Single (`# <tool> key=val`)      | ShellCheck docs                                                                                                                                                                                     |
+| Biome                          | `// biome-ignore lint/suspicious/noDebugger: reason`           | Single (`// <tool>-ignore`)      | Biome docs                                                                                                                                                                                          |
+| ESLint                         | `// eslint-disable-next-line ...` / `/* eslint-disable ... */` | Single (`<tool>-disable`)        | ESLint docs                                                                                                                                                                                         |
 
 Notably, in Python, `#:` already means something unrelated: **Sphinx `autodoc` documentation comments** placed above or inline with module variables and class attributes (`#: doc comment`). Outside Taplo and Tombi, `#:` is not a general convention for tool directives.
 
@@ -148,19 +148,19 @@ Notably, in Python, `#:` already means something unrelated: **Sphinx `autodoc` d
 
 ### Current implementation in `toml-fmt`
 
-In [src/directives.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/directives.rs#L181-L246):
+In [src/directives.rs](../../src/directives.rs#L181-L246):
 
-- `is_doc_directive_line` matches `#:toml-fmt` followed by end-of-line, space, or tab, and errors if it appears after any TOML content ([src/directives.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/directives.rs#L182-L228)).
-- `is_value_directive_line` matches `#` + optional spaces/tabs + `toml-fmt:` (so both `#toml-fmt:` and `# toml-fmt:` are accepted; [src/directives.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/directives.rs#L189-L195)).
+- `is_doc_directive_line` matches `#:toml-fmt` followed by end-of-line, space, or tab, and errors if it appears after any TOML content ([src/directives.rs](../../src/directives.rs#L182-L228)).
+- `is_value_directive_line` matches `#` + optional spaces/tabs + `toml-fmt:` (so both `#toml-fmt:` and `# toml-fmt:` are accepted; [src/directives.rs](../../src/directives.rs#L189-L195)).
 - **Existing foreign-directive gap:**
-  [src/sort.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/sort.rs#L795-L812)
+  [src/sort.rs](../../src/sort.rs#L795-L812)
   (`detach_root_doc_directive_prefix`) and
-  [src/reshape.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/reshape.rs#L724-L756)
+  [src/reshape.rs](../../src/reshape.rs#L724-L756)
   (`split_header_prefix_for_collapse`) only anchor lines matching `is_doc_directive_line`
   (`#:toml-fmt`). They do **not** anchor foreign `#:schema`, `#:tombi`, or `#:taplo` header lines,
   so sorting root keys or collapsing the first table can drag a leading `#:schema` line away from
   the top of the file when no `#:toml-fmt` line follows it.
-- [src/array_table_sort.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/array_table_sort.rs#L523-L548) (`split_header_prefix`) anchors lines matching `is_value_directive_line` at the `[[...]]` slot so they stay at index `0` while non-directive comments travel with the block.
+- [src/array_table_sort.rs](../../src/array_table_sort.rs#L523-L548) (`split_header_prefix`) anchors lines matching `is_value_directive_line` at the `[[...]]` slot so they stay at index `0` while non-directive comments travel with the block.
 
 ### Comparison of options
 
@@ -191,9 +191,9 @@ In [src/directives.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/d
    `#:toml-fmt`, consolidates to `#:toml-fmt`, or consolidates to `# toml-fmt:`, `toml-fmt` should
    treat any leading-block `#:<name>` comment (such as `#:schema`, `#:tombi`, `#:taplo`) as
    stationary in `detach_root_doc_directive_prefix`
-   ([src/sort.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/sort.rs#L795-L812)) and
+   ([src/sort.rs](../../src/sort.rs#L795-L812)) and
    `split_header_prefix_for_collapse`
-   ([src/reshape.rs](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/src/reshape.rs#L724-L756))
+   ([src/reshape.rs](../../src/reshape.rs#L724-L756))
    so it never moves off the top of the file during sorting or table collapsing.
    - If `toml-fmt` adopts `# toml-fmt:` everywhere, `is_foreign_header_directive` is simply "starts with `#:` (with no whitespace before `:`)"—no tool allowlist needed.
    - If `toml-fmt` keeps or adopts `#:toml-fmt`, `is_leading_header_directive` can still match any `#:` line in the leading block (covering both `#:toml-fmt` and foreign `#:schema` / `#:tombi` / `#:taplo`), while directive **parsing** checks `strip_prefix("#:toml-fmt")`.

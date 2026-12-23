@@ -249,7 +249,7 @@ Taplo does not reorder tables or arrays of tables. `reorder_keys` sorts entries 
 
 ## 5. Prettier
 
-Prettier core has no TOML support. The [languages page](https://prettier.io/docs/languages) does not list TOML, and the [plugins page](https://prettier.io/docs/plugins) lists `prettier-plugin-toml` by `@JounQin` and `@so1ve` as a community plugin.
+Prettier core has no TOML support. The [languages page](https://prettier.io/docs/) does not list TOML, and the [plugins page](https://prettier.io/docs/plugins) lists `prettier-plugin-toml` by `@JounQin` and `@so1ve` as a community plugin.
 
 The npm registry has two relevant packages.
 
@@ -497,7 +497,7 @@ Sorting by the first key as written needs a rule for elements whose first keys d
   - [site/site/configuration/file.md](https://github.com/tamasfe/taplo/blob/08f343be02ce1b20296470396a42f0fa47820449/site/site/configuration/file.md)
   - [published options page](https://taplo.tamasfe.dev/configuration/formatter-options.html)
 - Prettier 3.10.3 docs
-  - [languages](https://prettier.io/docs/languages)
+  - [languages](https://prettier.io/docs/)
   - [plugins](https://prettier.io/docs/plugins)
   - [options](https://prettier.io/docs/options)
   - [configuration](https://prettier.io/docs/configuration)
