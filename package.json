@@ -13,6 +13,11 @@
     "astro": "^7.3.6",
     "sharp": "^0.35.3"
   },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
+  },
   "engines": {
     "bun": "^1.4.5"
   },

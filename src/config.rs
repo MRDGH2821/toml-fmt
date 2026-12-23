@@ -263,90 +263,57 @@ pub struct PartialConfig {
     pub collapse_commented_only_tables: Option<bool>,
 }
 
+pub(crate) fn merge_opt<T: Clone>(dst: &mut Option<T>, src: &Option<T>) {
+    if src.is_some() {
+        *dst = src.clone();
+    }
+}
+
 impl PartialConfig {
     /// Merge `other` on top of `self`; any `Some` field in `other` overrides `self`.
     pub fn merge_from(&mut self, other: &PartialConfig) {
-        if other.toml_version.is_some() {
-            self.toml_version = other.toml_version;
-        }
-        if other.indent_style.is_some() {
-            self.indent_style = other.indent_style;
-        }
-        if other.indent_width.is_some() {
-            self.indent_width = other.indent_width;
-        }
-        if other.line_width.is_some() {
-            self.line_width = other.line_width;
-        }
-        if other.end_of_line.is_some() {
-            self.end_of_line = other.end_of_line;
-        }
-        if other.insert_final_newline.is_some() {
-            self.insert_final_newline = other.insert_final_newline;
-        }
-        if other.array_trailing_comma.is_some() {
-            self.array_trailing_comma = other.array_trailing_comma;
-        }
-        if other.table_blank_lines.is_some() {
-            self.table_blank_lines = other.table_blank_lines;
-        }
-        if other.allowed_blank_lines.is_some() {
-            self.allowed_blank_lines = other.allowed_blank_lines;
-        }
-        if other.align_entries.is_some() {
-            self.align_entries = other.align_entries;
-        }
-        if other.align_comments.is_some() {
-            self.align_comments = other.align_comments;
-        }
-        if other.sort_keys.is_some() {
-            self.sort_keys = other.sort_keys;
-        }
-        if other.sort_tables.is_some() {
-            self.sort_tables = other.sort_tables;
-        }
-        if other.sort_arrays.is_some() {
-            self.sort_arrays = other.sort_arrays;
-        }
-        if other.sort_inline_tables.is_some() {
-            self.sort_inline_tables = other.sort_inline_tables;
-        }
-        if other.sort_method.is_some() {
-            self.sort_method = other.sort_method;
-        }
-        if other.trim_trailing_whitespace.is_some() {
-            self.trim_trailing_whitespace = other.trim_trailing_whitespace;
-        }
-        if other.quote_keys.is_some() {
-            self.quote_keys = other.quote_keys;
-        }
-        if other.quote_style.is_some() {
-            self.quote_style = other.quote_style;
-        }
-        if other.sort_array_of_tables.is_some() {
-            self.sort_array_of_tables = other.sort_array_of_tables.clone();
-        }
-        if other.table_depth.is_some() {
-            self.table_depth = other.table_depth;
-        }
-        if other.expand_tables.is_some() {
-            self.expand_tables = other.expand_tables.clone();
-        }
-        if other.collapse_tables.is_some() {
-            self.collapse_tables = other.collapse_tables.clone();
-        }
-        if other.collapse_arrays_of_tables.is_some() {
-            self.collapse_arrays_of_tables = other.collapse_arrays_of_tables;
-        }
-        if other.collapse_empty_tables.is_some() {
-            self.collapse_empty_tables = other.collapse_empty_tables;
-        }
-        if other.skip_collapse_on_line_width.is_some() {
-            self.skip_collapse_on_line_width = other.skip_collapse_on_line_width;
-        }
-        if other.collapse_commented_only_tables.is_some() {
-            self.collapse_commented_only_tables = other.collapse_commented_only_tables;
-        }
+        merge_opt(&mut self.toml_version, &other.toml_version);
+        merge_opt(&mut self.indent_style, &other.indent_style);
+        merge_opt(&mut self.indent_width, &other.indent_width);
+        merge_opt(&mut self.line_width, &other.line_width);
+        merge_opt(&mut self.end_of_line, &other.end_of_line);
+        merge_opt(&mut self.insert_final_newline, &other.insert_final_newline);
+        merge_opt(&mut self.array_trailing_comma, &other.array_trailing_comma);
+        merge_opt(&mut self.table_blank_lines, &other.table_blank_lines);
+        merge_opt(&mut self.allowed_blank_lines, &other.allowed_blank_lines);
+        merge_opt(&mut self.align_entries, &other.align_entries);
+        merge_opt(&mut self.align_comments, &other.align_comments);
+        merge_opt(&mut self.sort_keys, &other.sort_keys);
+        merge_opt(&mut self.sort_tables, &other.sort_tables);
+        merge_opt(&mut self.sort_arrays, &other.sort_arrays);
+        merge_opt(&mut self.sort_inline_tables, &other.sort_inline_tables);
+        merge_opt(&mut self.sort_method, &other.sort_method);
+        merge_opt(
+            &mut self.trim_trailing_whitespace,
+            &other.trim_trailing_whitespace,
+        );
+        merge_opt(&mut self.quote_keys, &other.quote_keys);
+        merge_opt(&mut self.quote_style, &other.quote_style);
+        merge_opt(&mut self.sort_array_of_tables, &other.sort_array_of_tables);
+        merge_opt(&mut self.table_depth, &other.table_depth);
+        merge_opt(&mut self.expand_tables, &other.expand_tables);
+        merge_opt(&mut self.collapse_tables, &other.collapse_tables);
+        merge_opt(
+            &mut self.collapse_arrays_of_tables,
+            &other.collapse_arrays_of_tables,
+        );
+        merge_opt(
+            &mut self.collapse_empty_tables,
+            &other.collapse_empty_tables,
+        );
+        merge_opt(
+            &mut self.skip_collapse_on_line_width,
+            &other.skip_collapse_on_line_width,
+        );
+        merge_opt(
+            &mut self.collapse_commented_only_tables,
+            &other.collapse_commented_only_tables,
+        );
     }
 
     /// Apply all set fields onto `config`.

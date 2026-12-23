@@ -1,12 +1,8 @@
-use toml_fmt::config::parse_config_str;
-use toml_fmt::{Config, FileContext, PartialConfig, TomlVersion, format};
+mod common;
 
-fn fmt_with(input: &str, config: &Config) -> String {
-    let out = format(input, config, &FileContext::default()).unwrap();
-    let again = format(&out, config, &FileContext::default()).unwrap();
-    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
-    out
-}
+use common::{assert_ok_stdout, fmt_with, run_with_stdin};
+use toml_fmt::config::parse_config_str;
+use toml_fmt::{Config, PartialConfig, TomlVersion};
 
 #[test]
 fn reshape_config_defaults_match_spec() {
@@ -764,28 +760,6 @@ y = 2
 
 #[test]
 fn cli_table_reshape_flags_and_overrides_work_end_to_end() {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-
-    let bin = env!("CARGO_BIN_EXE_toml-fmt");
-
-    let run = |args: &[&str], input: &str| {
-        let mut child = Command::new(bin)
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap()
-    };
-
     // --table-depth and --expand-tables / --collapse-tables (including quoted comma key)
     let input = "\
 [a]
@@ -800,18 +774,12 @@ y = 2
 [a.e]
 z = 3
 ";
-    let out = run(
+    let out = run_with_stdin(
         &["--table-depth", "1", "--expand-tables", "a.b,a.\"c,d\""],
         input,
     );
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
+    assert_ok_stdout(
+        &out,
         "\
 [a]
 k = 1
@@ -822,7 +790,7 @@ x = 1
 
 [a.\"c,d\"]
 y = 2
-"
+",
     );
 
     // Edge-case CLI flags
@@ -835,7 +803,7 @@ x = 1
 [[a.items]]
 name = \"one\"
 ";
-    let edge_out = run(
+    let edge_out = run_with_stdin(
         &[
             "--table-depth",
             "1",
@@ -862,7 +830,7 @@ items = [{ name = \"one\" }]
     );
 
     // Invalid key path exits 2 with toml-fmt: prefix
-    let bad = run(&["--expand-tables", "a..b"], "a = 1\n");
+    let bad = run_with_stdin(&["--expand-tables", "a..b"], "a = 1\n");
     assert_eq!(bad.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&bad.stderr).starts_with("toml-fmt:"));
 }
@@ -899,27 +867,6 @@ name = \"two\"
 
 #[test]
 fn cli_nearest_ancestor_tie_breaking_and_table_depth_precedence() {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-
-    let bin = env!("CARGO_BIN_EXE_toml-fmt");
-    let run = |args: &[&str], input: &str| {
-        let mut child = Command::new(bin)
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap()
-    };
-
     // --collapse-tables a --expand-tables a.b must keep [a.b] expanded (deeper match wins).
     let input = "\
 [a]
@@ -931,7 +878,7 @@ x = 1
 [a.c]
 y = 2
 ";
-    let out = run(&["--collapse-tables", "a", "--expand-tables", "a.b"], input);
+    let out = run_with_stdin(&["--collapse-tables", "a", "--expand-tables", "a.b"], input);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
@@ -946,7 +893,7 @@ x = 1
     );
 
     // Same-depth tie on CLI still favors --collapse-tables.
-    let tie_out = run(
+    let tie_out = run_with_stdin(
         &["--collapse-tables", "a.b", "--expand-tables", "a.b"],
         "[a]\nk = 1\n\n[a.b]\nx = 1\n",
     );
@@ -958,7 +905,7 @@ x = 1
 
     // Explicit CLI --table-depth overrides directive collapse_tables / expand_tables.
     let dir_override_input = "\
-#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+# toml-fmt: collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
 
 [a]
 k = 1
@@ -969,16 +916,16 @@ x = 1
 [a.c]
 y = 2
 ";
-    let d2_out = run(&["--table-depth", "2"], dir_override_input);
+    let d2_out = run_with_stdin(&["--table-depth", "2"], dir_override_input);
     assert_eq!(d2_out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&d2_out.stdout), dir_override_input);
 
-    let d1_out = run(&["--table-depth", "1"], dir_override_input);
+    let d1_out = run_with_stdin(&["--table-depth", "1"], dir_override_input);
     assert_eq!(d1_out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&d1_out.stdout),
         "\
-#:toml-fmt collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
+# toml-fmt: collapse_tables = [\"a.b\"], expand_tables = [\"a.c\"]
 
 [a]
 k = 1
@@ -989,7 +936,7 @@ c.y = 2
 
     // Explicit CLI --collapse-tables / --expand-tables override directive table_depth.
     let list_beats_depth = "\
-#:toml-fmt table_depth = 1
+# toml-fmt: table_depth = 1
 
 [a]
 k = 1
@@ -1000,12 +947,12 @@ x = 1
 [a.c]
 y = 2
 ";
-    let list_out = run(&["--expand-tables", "a.b"], list_beats_depth);
+    let list_out = run_with_stdin(&["--expand-tables", "a.b"], list_beats_depth);
     assert_eq!(list_out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&list_out.stdout),
         "\
-#:toml-fmt table_depth = 1
+# toml-fmt: table_depth = 1
 
 [a]
 k = 1

@@ -5,7 +5,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder, abs_path};
 use crate::directives::{DocumentDirectives, ScopeStep, is_value_directive_line};
 use crate::editorconfig::match_glob;
-use crate::format::{FileContext, effective_table_position};
+use crate::format::{FileContext, collect_child_table_order};
 use crate::sort::compare_value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -489,24 +489,7 @@ fn reassign_positions(table: &mut Table, pool: &mut impl Iterator<Item = isize>)
         table.set_position(Some(next_pos));
     }
 
-    let mut children: Vec<(isize, String, bool)> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Table(sub) if !sub.is_dotted() => {
-                Some((effective_table_position(sub), k.to_owned(), false))
-            }
-            Item::ArrayOfTables(aot) => {
-                let first_pos = aot
-                    .iter()
-                    .map(effective_table_position)
-                    .min()
-                    .unwrap_or(isize::MAX);
-                Some((first_pos, k.to_owned(), true))
-            }
-            _ => None,
-        })
-        .collect();
-    children.sort_by_key(|(pos, _, _)| *pos);
+    let children = collect_child_table_order(table, true);
 
     for (_, key, is_aot) in children {
         if is_aot {

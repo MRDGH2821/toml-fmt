@@ -1,54 +1,13 @@
+mod common;
+
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
+use common::{BIN, TempDir as SharedTempDir, assert_err_exit, run_with_stdin};
 
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "toml-fmt-cli-test-{}-{}-{name}",
-            std::process::id(),
-            id
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn write(&self, name: &str, content: &str) -> PathBuf {
-        let path = self.0.join(name);
-        fs::write(&path, content).unwrap();
-        path
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn run_with_stdin(args: &[&str], stdin_data: &str) -> std::process::Output {
-    let mut child = Command::new(BIN)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(stdin_data.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
+fn temp_dir(name: &str) -> SharedTempDir {
+    SharedTempDir::new("toml-fmt-cli-test", name)
 }
 
 #[test]
@@ -63,23 +22,26 @@ fn formats_stdin_with_no_args_and_with_dash() {
     }
 }
 
+fn assert_stdout_unchanged_file(out: &std::process::Output, path: &std::path::Path, content: &str) {
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), content);
+    assert!(out.stderr.is_empty());
+    assert_eq!(fs::read_to_string(path).unwrap(), content);
+}
+
 #[test]
 fn formats_file_to_stdout_without_modifying_disk() {
-    let dir = TempDir::new("file-stdout");
+    let dir = temp_dir("file-stdout");
     let content = "# keep me\n[pkg]\nname = \"toml-fmt\"\n";
     let path = dir.write("sample.toml", content);
 
     let out = Command::new(BIN).arg(&path).output().unwrap();
-
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), content);
-    assert!(out.stderr.is_empty());
-    assert_eq!(fs::read_to_string(&path).unwrap(), content);
+    assert_stdout_unchanged_file(&out, &path, content);
 }
 
 #[test]
 fn formats_multiple_files_in_order() {
-    let dir = TempDir::new("multi-file");
+    let dir = temp_dir("multi-file");
     let first = "a = 1\n";
     let second = "b = 2\n";
     let p1 = dir.write("first.toml", first);
@@ -124,23 +86,19 @@ fn cli_usage_errors_exit_2_with_prefixed_stderr() {
 
 #[test]
 fn parse_and_io_errors_exit_3_with_prefixed_stderr() {
-    let dir = TempDir::new("errors");
+    let dir = temp_dir("errors");
     let missing = dir.0.join("does-not-exist.toml");
 
     let io_out = Command::new(BIN).arg(&missing).output().unwrap();
-    assert_eq!(io_out.status.code(), Some(3));
-    assert!(io_out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&io_out.stderr).starts_with("toml-fmt:"));
+    assert_err_exit(&io_out, 3, None);
 
     let parse_out = run_with_stdin(&[], "bad = [1, 2\n");
-    assert_eq!(parse_out.status.code(), Some(3));
-    assert!(parse_out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&parse_out.stderr).starts_with("toml-fmt:"));
+    assert_err_exit(&parse_out, 3, None);
 }
 
 #[test]
 fn double_dash_terminates_options() {
-    let dir = TempDir::new("double-dash");
+    let dir = temp_dir("double-dash");
     let content = "flag_like = true\n";
     let path = dir.write("-weird.toml", content);
 
@@ -150,32 +108,27 @@ fn double_dash_terminates_options() {
         .output()
         .unwrap();
 
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), content);
-    assert!(out.stderr.is_empty());
-    assert_eq!(fs::read_to_string(&path).unwrap(), content);
+    assert_stdout_unchanged_file(&out, &path, content);
 }
 
 #[test]
 fn help_and_version_flags_work_in_short_and_long_forms() {
-    for flag in ["-h", "--help"] {
+    for (flag, needles) in [
+        ("-h", &["default: v1.1.0", "Examples:"][..]),
+        ("--help", &["default: v1.1.0", "Examples:"][..]),
+        ("-V", &[env!("CARGO_PKG_VERSION")][..]),
+        ("--version", &[env!("CARGO_PKG_VERSION")][..]),
+    ] {
         let out = Command::new(BIN).arg(flag).output().unwrap();
         assert_eq!(out.status.code(), Some(0), "flag: {flag}");
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(stdout.contains("default: v1.1.0"), "{stdout}");
-        assert!(stdout.contains("Examples:"), "{stdout}");
         assert!(out.stderr.is_empty());
-    }
-
-    for flag in ["-V", "--version"] {
-        let out = Command::new(BIN).arg(flag).output().unwrap();
-        assert_eq!(out.status.code(), Some(0), "flag: {flag}");
         let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            stdout.contains(env!("CARGO_PKG_VERSION")),
-            "expected version in {stdout:?}"
-        );
-        assert!(out.stderr.is_empty());
+        for needle in needles {
+            assert!(
+                stdout.contains(needle),
+                "missing {needle:?} for {flag}:\n{stdout}"
+            );
+        }
     }
 }
 

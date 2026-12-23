@@ -1,75 +1,15 @@
-use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+mod common;
 
+use std::fs;
+
+use common::{TempDir as SharedTempDir, cmd_isolated, run_stdin_isolated};
 use toml_fmt::{
     ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, PartialConfig, QuoteConfig,
     QuoteStyle, SortConfig, SortMethod, SortOrder, format,
 };
 
-const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
-
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "toml-fmt-directives-test-{}-{}-{name}",
-            std::process::id(),
-            id
-        ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn write(&self, rel: &str, content: &str) -> PathBuf {
-        let path = self.0.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(&path, content).unwrap();
-        path
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn cmd_isolated(xdg: &Path) -> Command {
-    let mut cmd = Command::new(BIN);
-    cmd.env("XDG_CONFIG_HOME", xdg);
-    cmd.env("HOME", xdg);
-    cmd
-}
-
-fn run_stdin_isolated(xdg: &Path, cwd: &Path, args: &[&str], input: &str) -> std::process::Output {
-    let mut child = cmd_isolated(xdg)
-        .current_dir(cwd)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
+fn temp_dir(name: &str) -> SharedTempDir {
+    SharedTempDir::new("toml-fmt-directives-test", name)
 }
 
 fn assert_idempotent(input: &str, config: &Config) -> String {
@@ -81,44 +21,48 @@ fn assert_idempotent(input: &str, config: &Config) -> String {
 
 #[test]
 fn rejects_invalid_directives_with_exit_3() {
-    let dir = TempDir::new("invalid");
-    let xdg = TempDir::new("invalid-xdg");
+    let dir = temp_dir("invalid");
+    let xdg = temp_dir("invalid-xdg");
 
     let cases = [
-        ("#:toml-fmt\na = 1\n", "empty"),
-        ("#:toml-fmt unknown_key = true\na = 1\n", "unknown_key"),
-        ("#:toml-fmt table_depth = -1\na = 1\n", "table_depth"),
-        ("#:toml-fmt table_depth = \"two\"\na = 1\n", "table_depth"),
+        ("# toml-fmt:\na = 1\n", "empty"),
+        ("# toml-fmt: unknown_key = true\n\na = 1\n", "unknown_key"),
+        ("# toml-fmt: table_depth = -1\n\na = 1\n", "table_depth"),
         (
-            "#:toml-fmt sort_method = \"natural\"\na = 1\n",
+            "# toml-fmt: table_depth = \"two\"\n\na = 1\n",
+            "table_depth",
+        ),
+        (
+            "# toml-fmt: sort_method = \"natural\"\n\na = 1\n",
             "sort_method",
         ),
-        ("#:toml-fmt method = \"natural\"\na = 1\n", "method"),
+        ("# toml-fmt: method = \"natural\"\n\na = 1\n", "method"),
         (
-            "#:toml-fmt array_tables_order = \"up\"\na = 1\n",
+            "# toml-fmt: array_tables_order = \"up\"\n\na = 1\n",
             "array_tables_order",
         ),
         (
-            "#:toml-fmt table_keys_order = \"down\"\na = 1\n",
+            "# toml-fmt: table_keys_order = \"down\"\n\na = 1\n",
             "table_keys_order",
         ),
-        ("#:toml-fmt quote.keys = \"always\"\na = 1\n", "quote.keys"),
         (
-            "#:toml-fmt quote.style = \"backtick\"\na = 1\n",
+            "# toml-fmt: quote.keys = \"always\"\n\na = 1\n",
+            "quote.keys",
+        ),
+        (
+            "# toml-fmt: quote.style = \"backtick\"\n\na = 1\n",
             "quote.style",
         ),
-        ("#:toml-fmt quote.other = \"x\"\na = 1\n", "quote.other"),
-        ("#:toml-fmt disabled = \"yes\"\na = 1\n", "disabled"),
+        ("# toml-fmt: quote.other = \"x\"\n\na = 1\n", "quote.other"),
+        ("# toml-fmt: disabled = \"yes\"\n\na = 1\n", "disabled"),
         (
-            "#:toml-fmt expand_tables = \"a.b\"\na = 1\n",
+            "# toml-fmt: expand_tables = \"a.b\"\n\na = 1\n",
             "expand_tables",
         ),
         (
-            "#:toml-fmt collapse_tables = [\"a..b\"]\na = 1\n",
+            "# toml-fmt: collapse_tables = [\"a..b\"]\n\na = 1\n",
             "collapse_tables",
         ),
-        ("a = 1\n#:toml-fmt table_depth = 1\n", "leading"),
-        ("# toml-fmt:\na = 1\n", "empty"),
         ("# toml-fmt: bogus = 1\na = 1\n", "bogus"),
         ("# toml-fmt: table_depth = \na = 1\n", "invalid"),
     ];
@@ -146,7 +90,7 @@ fn rejects_invalid_directives_with_exit_3() {
 fn ignores_directive_like_text_inside_strings() {
     let input = "\
 doc = '''
-#:toml-fmt unknown_key = true
+# toml-fmt: unknown_key = true
 # toml-fmt: bogus = 1
 '''
 inline = \"# toml-fmt: not_a_directive = 1\"
@@ -158,9 +102,9 @@ inline = \"# toml-fmt: not_a_directive = 1\"
 #[test]
 fn doc_directive_controls_reshape_and_quote_and_sort() {
     let input = "\
-#:toml-fmt table_depth = 1, expand_tables = [\"a.keep\"]
-#:toml-fmt quote.keys = \"remove\", quote.style = \"single\"
-#:toml-fmt table_keys_order = \"descending\", method = \"version_sort\"
+# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
+# toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
 \"u2\" = \"hello\"
 \"u10\" = \"world\"
@@ -185,9 +129,9 @@ k = \"val\"
     assert_eq!(
         output,
         "\
-#:toml-fmt table_depth = 1, expand_tables = [\"a.keep\"]
-#:toml-fmt quote.keys = \"remove\", quote.style = \"single\"
-#:toml-fmt table_keys_order = \"descending\", method = \"version_sort\"
+# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
+# toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
 u10 = 'world'
 u2 = 'hello'
@@ -205,7 +149,7 @@ k = 'val'
 #[test]
 fn doc_directive_collapse_tables_overrides_config_expand() {
     let input = "\
-#:toml-fmt collapse_tables = [\"a.b\"]
+# toml-fmt: collapse_tables = [\"a.b\"]
 
 [a.b]
 x = 1
@@ -219,7 +163,7 @@ x = 1
     assert_eq!(
         output,
         "\
-#:toml-fmt collapse_tables = [\"a.b\"]
+# toml-fmt: collapse_tables = [\"a.b\"]
 
 [a]
 b.x = 1
@@ -231,7 +175,7 @@ b.x = 1
 fn doc_directive_array_tables_order_sorts_with_and_without_rule() {
     // Without any [[sort.array_of_tables]] rule, defaults to first_key.
     let no_rule = "\
-#:toml-fmt array_tables_order = \"descending\", sort_method = \"version_sort\"
+# toml-fmt: array_tables_order = \"descending\", sort_method = \"version_sort\"
 
 [[items]]
 name = \"v2\"
@@ -246,7 +190,7 @@ name = \"v1\"
     assert_eq!(
         out_no_rule,
         "\
-#:toml-fmt array_tables_order = \"descending\", sort_method = \"version_sort\"
+# toml-fmt: array_tables_order = \"descending\", sort_method = \"version_sort\"
 
 [[items]]
 name = \"v10\"
@@ -262,7 +206,7 @@ name = \"v1\"
     // With an existing rule specifying `by = "id"` and `order = "ascending"`,
     // doc directive overrides order to descending while keeping `by = "id"`.
     let with_rule = "\
-#:toml-fmt array_tables_order = \"descending\"
+# toml-fmt: array_tables_order = \"descending\"
 
 [[items]]
 name = \"z\"
@@ -287,7 +231,7 @@ id = 2
     assert_eq!(
         out_with_rule,
         "\
-#:toml-fmt array_tables_order = \"descending\"
+# toml-fmt: array_tables_order = \"descending\"
 
 [[items]]
 name = \"a\"
@@ -302,7 +246,8 @@ id = 1
 
 #[test]
 fn doc_directive_disabled_preserves_file_verbatim() {
-    let input = "#:toml-fmt disabled = true\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
+    let input =
+        "# toml-fmt: disabled = true\n\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
     let cfg = Config {
         table_depth: Some(1),
         sort_keys: true,
@@ -558,8 +503,8 @@ other = \"world\"
 
 #[test]
 fn full_six_layer_precedence_defaults_xdg_editorconfig_project_directive_cli() {
-    let root = TempDir::new("six-layers");
-    let xdg = TempDir::new("six-layers-xdg");
+    let root = temp_dir("six-layers");
+    let xdg = temp_dir("six-layers-xdg");
 
     // Layer 2 (XDG): table_blank_lines=2, indent_width=6, end_of_line=crlf, table_depth=3
     fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
@@ -606,7 +551,7 @@ style = \"double\"
     let file = root.write(
         "proj/sub/data.toml",
         "\
-#:toml-fmt quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1
+# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1
 
 \"k10\" = \"ten\"
 \"k2\" = \"two\"
@@ -634,7 +579,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_dir.stdout),
-        "#:toml-fmt quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
     );
 
     // Layer 6 (CLI flags): explicit flags — including ones matching defaults
@@ -662,7 +607,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_cli.stdout),
-        "#:toml-fmt quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
     );
 
     // Explicit CLI flag matching default (`--quote-style preserve`) beats directive `single`.
@@ -682,7 +627,7 @@ x = \"deep\"
 
 #[test]
 fn cli_flag_overrides_doc_disabled_directive() {
-    let input = "#:toml-fmt disabled = true\n\"z\" = \"hello\"\n\"a\" = 1\n";
+    let input = "# toml-fmt: disabled = true\n\n\"z\" = \"hello\"\n\"a\" = 1\n";
     let cfg = Config {
         cli_overrides: PartialConfig {
             sort_keys: Some(true),
@@ -697,7 +642,10 @@ fn cli_flag_overrides_doc_disabled_directive() {
         ..Config::default()
     };
     let output = assert_idempotent(input, &cfg);
-    assert_eq!(output, "#:toml-fmt disabled = true\na = 1\nz = \"hello\"\n");
+    assert_eq!(
+        output,
+        "# toml-fmt: disabled = true\n\na = 1\nz = \"hello\"\n"
+    );
 }
 
 #[test]
@@ -785,7 +733,7 @@ sorted = [1, 2, 3]
 #[test]
 fn directive_nearest_ancestor_collapse_and_expand() {
     let input = "\
-#:toml-fmt collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -800,7 +748,7 @@ y = 2
     assert_eq!(
         output,
         "\
-#:toml-fmt collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -815,7 +763,7 @@ x = 1
 #[test]
 fn doc_disabled_does_not_run_unrelated_formatting_passes_on_cli_flag() {
     let input =
-        "#:toml-fmt disabled = true\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
+        "# toml-fmt: disabled = true\n\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
     let cfg = Config {
         line_width: 40,
         table_blank_lines: 1,
@@ -862,12 +810,12 @@ b = 3
     );
 
     // Missing final newline preserved when doc is disabled and CLI did not pass --insert-final-newline.
-    let no_nl_input = "#:toml-fmt disabled = true\na = 1";
+    let no_nl_input = "# toml-fmt: disabled = true\n\na = 1";
     let no_nl_out = assert_idempotent(no_nl_input, &cfg);
     assert_eq!(no_nl_out, no_nl_input);
 
     // CRLF preserved when doc is disabled and CLI did not pass --end-of-line.
-    let crlf_input = "#:toml-fmt disabled = true\r\na = 1\r\n";
+    let crlf_input = "# toml-fmt: disabled = true\r\n\r\na = 1\r\n";
     let crlf_cfg = Config {
         end_of_line: toml_fmt::EndOfLine::Lf,
         cli_overrides: PartialConfig {
@@ -929,4 +877,96 @@ name = \"a\"
         sorted_out.find("name = \"a\"").unwrap() < sorted_out.find("name = \"z\"").unwrap(),
         "directive on element 1 must not disable group sorting:\n{sorted_out}"
     );
+}
+
+#[test]
+fn leading_directive_without_blank_line_scopes_only_to_first_node() {
+    let input = "\
+# toml-fmt: quote.style = \"single\"
+a = \"first\"
+b = \"second\"
+";
+    let output = assert_idempotent(input, &Config::default());
+    assert_eq!(
+        output,
+        "\
+# toml-fmt: quote.style = \"single\"
+a = 'first'
+b = \"second\"
+"
+    );
+}
+
+#[test]
+fn schema_header_stays_anchored_across_sort_keys_sort_tables_and_reshape() {
+    let sort_keys_input = "\
+#:schema https://json.schemastore.org/cargo.json
+
+z = 2
+a = 1
+";
+    let sort_keys_cfg = Config {
+        sort_keys: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(sort_keys_input, &sort_keys_cfg),
+        "\
+#:schema https://json.schemastore.org/cargo.json
+
+a = 1
+z = 2
+"
+    );
+
+    let sort_tables_input = "\
+#:schema https://json.schemastore.org/pyproject.json
+
+[zeta]
+x = 1
+
+[alpha]
+y = 2
+";
+    let sort_tables_cfg = Config {
+        sort_tables: true,
+        ..Config::default()
+    };
+    let sort_tables_out = assert_idempotent(sort_tables_input, &sort_tables_cfg);
+    assert!(
+        sort_tables_out.starts_with("#:schema https://json.schemastore.org/pyproject.json\n"),
+        "expected #:schema anchored above sorted tables:\n{sort_tables_out}"
+    );
+    assert!(
+        sort_tables_out.find("[alpha]").unwrap() < sort_tables_out.find("[zeta]").unwrap(),
+        "expected [alpha] before [zeta]:\n{sort_tables_out}"
+    );
+
+    let reshape_input = "\
+#:schema https://example.com/schema.json
+
+[a.b]
+x = 1
+";
+    let reshape_cfg = Config {
+        table_depth: Some(1),
+        ..Config::default()
+    };
+    let reshape_out = assert_idempotent(reshape_input, &reshape_cfg);
+    assert!(
+        reshape_out.starts_with("#:schema https://example.com/schema.json\n"),
+        "expected #:schema anchored during collapse:\n{reshape_out}"
+    );
+}
+
+#[test]
+fn colon_toml_fmt_header_is_preserved_not_parsed_as_directive() {
+    let input = "\
+#:toml-fmt table_depth = 1
+
+[a.b]
+x = 1
+";
+    let output = assert_idempotent(input, &Config::default());
+    assert_eq!(output, input);
 }

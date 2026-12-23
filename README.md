@@ -155,14 +155,18 @@ String values are never unquoted.
 
 ## Comment Directives
 
-Override config files per document or scope using **Comment Directives**:
+Override config files per document or scope using **Comment Directives**
+(`# toml-fmt: <key = value, ...>`):
 
-- **Document level:** `#:toml-fmt <key = value, ...>` in the leading comment
-  block before any TOML content.
-- **Value/header level:** `# toml-fmt: <key = value, ...>` directly above a key,
-  table, array, or `[[...]]` header. A directive directly above the first
+- **Document level:** in the leading comment block separated from the first
+  TOML content by at least one blank line.
+- **Value/header level:** directly above a key, table, array, or `[[...]]`
+  header with no separating blank line. A directive directly above the first
   `[[...]]` element applies to the group; a directive above element index `> 0`
   applies only to that element.
+
+Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
+the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,

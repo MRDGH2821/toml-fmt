@@ -215,6 +215,154 @@ pub(crate) fn effective_table_position(table: &Table) -> isize {
         .unwrap_or(isize::MAX)
 }
 
+pub(crate) fn collect_child_table_order(
+    table: &Table,
+    min_aot_pos: bool,
+) -> Vec<(isize, String, bool)> {
+    let mut keys: Vec<(isize, String, bool)> = table
+        .iter()
+        .filter_map(|(k, item)| match item {
+            Item::Table(sub) if !sub.is_dotted() => {
+                Some((effective_table_position(sub), k.to_owned(), false))
+            }
+            Item::ArrayOfTables(aot) => {
+                let first_pos = if min_aot_pos {
+                    aot.iter().map(effective_table_position).min()
+                } else {
+                    aot.iter().next().map(effective_table_position)
+                }
+                .unwrap_or(isize::MAX);
+                Some((first_pos, k.to_owned(), true))
+            }
+            _ => None,
+        })
+        .collect();
+    keys.sort_by_key(|(pos, _, _)| *pos);
+    keys
+}
+
+pub(crate) fn prepend_decor_prefix(decor: &mut Decor, prefix: &str) {
+    let existing = decor
+        .prefix()
+        .and_then(|r| r.as_str())
+        .unwrap_or("")
+        .to_owned();
+    let mut combined = prefix.to_owned();
+    if !combined.ends_with('\n') {
+        combined.push('\n');
+    }
+    combined.push_str(&existing);
+    decor.set_prefix(combined);
+}
+
+pub(crate) struct ItemComments {
+    pub inline: Vec<Option<String>>,
+    pub leading: Vec<Vec<String>>,
+    pub footer: Vec<String>,
+    pub has_any: bool,
+}
+
+pub(crate) fn extract_array_comments(arr: &Array, raw_trailing: &str) -> ItemComments {
+    extract_item_comments(
+        arr.iter().map(|elem| {
+            (
+                elem.decor()
+                    .prefix()
+                    .and_then(|r| r.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+                elem.decor()
+                    .suffix()
+                    .and_then(|r| r.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+            )
+        }),
+        raw_trailing,
+    )
+}
+
+pub(crate) fn extract_item_comments(
+    pairs: impl IntoIterator<Item = (String, String)>,
+    raw_trailing: &str,
+) -> ItemComments {
+    let pairs: Vec<(String, String)> = pairs.into_iter().collect();
+    let len = pairs.len();
+    let mut inline: Vec<Option<String>> = vec![None; len];
+    let mut leading: Vec<Vec<String>> = vec![Vec::new(); len];
+
+    for (i, (prefix, suffix)) in pairs.iter().enumerate() {
+        let (inl, lead) = split_decor_comments(prefix);
+        if i > 0 && inl.is_some() {
+            inline[i - 1] = inl;
+        } else if let Some(c) = inl {
+            leading[i].push(c);
+        }
+        leading[i].extend(lead);
+
+        if let Some(idx) = suffix.find('#') {
+            inline[i] = Some(suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
+        }
+    }
+
+    let (last_inline, footer) = split_decor_comments(raw_trailing);
+    if len > 0 && inline[len - 1].is_none() {
+        inline[len - 1] = last_inline;
+    }
+
+    let has_any = inline.iter().any(Option::is_some)
+        || leading.iter().any(|v| !v.is_empty())
+        || !footer.is_empty();
+
+    ItemComments {
+        inline,
+        leading,
+        footer,
+        has_any,
+    }
+}
+
+pub(crate) fn build_container_trailing(
+    last_inline: Option<&str>,
+    footer: &[String],
+    child_indent: &str,
+    parent_indent: &str,
+) -> String {
+    let mut trailing = String::new();
+    if let Some(last_c) = last_inline {
+        trailing.push(' ');
+        trailing.push_str(last_c);
+    }
+    for comment_line in footer {
+        trailing.push('\n');
+        trailing.push_str(child_indent);
+        trailing.push_str(comment_line);
+    }
+    trailing.push('\n');
+    trailing.push_str(parent_indent);
+    trailing
+}
+
+pub(crate) fn step_literal_byte(bytes: &[u8], i: usize, multiline: bool) -> (usize, bool) {
+    if multiline {
+        if bytes[i..].starts_with(b"'''") {
+            (advance_repeated_delim(bytes, i, b'\''), true)
+        } else {
+            (i + 1, false)
+        }
+    } else {
+        (i + 1, bytes[i] == b'\'')
+    }
+}
+
+pub(crate) fn advance_repeated_delim(bytes: &[u8], start: usize, delim: u8) -> usize {
+    let mut i = start;
+    while i < bytes.len() && bytes[i] == delim {
+        i += 1;
+    }
+    i
+}
+
 fn normalize_nested_tables(
     table: &mut Table,
     config: &Config,
@@ -225,24 +373,7 @@ fn normalize_nested_tables(
 ) {
     // We need tables sorted by their effective `position()` just like `DocumentMut::fmt`
     // to normalize `table_blank_lines` accurately (implicit parents have position = None).
-    let mut keys: Vec<(isize, String, bool)> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Table(sub) if !sub.is_dotted() => {
-                Some((effective_table_position(sub), k.to_owned(), false))
-            }
-            Item::ArrayOfTables(aot) => {
-                let first_pos = aot
-                    .iter()
-                    .next()
-                    .map(effective_table_position)
-                    .unwrap_or(isize::MAX);
-                Some((first_pos, k.to_owned(), true))
-            }
-            _ => None,
-        })
-        .collect();
-    keys.sort_by_key(|(pos, _, _)| *pos);
+    let keys = collect_child_table_order(table, false);
 
     for (_, key, is_aot) in keys {
         scope_path.push(crate::directives::ScopeStep::Key(key.clone()));
@@ -250,32 +381,44 @@ fn normalize_nested_tables(
             if let Some(Item::ArrayOfTables(aot)) = table.get_mut(&key) {
                 for (idx, sub) in aot.iter_mut().enumerate() {
                     scope_path.push(crate::directives::ScopeStep::Index(idx));
-                    let tbl_gates = FormatGates::for_scope(
-                        directives.effective_table_directive(scope_path).disabled == Some(true),
+                    format_visible_table_body(
+                        sub,
                         config,
+                        unit,
+                        directives,
+                        scope_path,
+                        saw_content,
                     );
-                    normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
-                    format_table_entries(sub, config, unit, directives, scope_path);
-                    *saw_content = true;
-                    normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
                     scope_path.pop();
                 }
             }
         } else if let Some(Item::Table(sub)) = table.get_mut(&key) {
-            let is_visible = !(sub.is_implicit() && sub.get_values().is_empty());
-            if is_visible {
-                let tbl_gates = FormatGates::for_scope(
-                    directives.effective_table_directive(scope_path).disabled == Some(true),
-                    config,
-                );
-                normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
-                format_table_entries(sub, config, unit, directives, scope_path);
-                *saw_content = true;
+            if !(sub.is_implicit() && sub.get_values().is_empty()) {
+                format_visible_table_body(sub, config, unit, directives, scope_path, saw_content);
+            } else {
+                normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
             }
-            normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
         }
         scope_path.pop();
     }
+}
+
+fn format_visible_table_body(
+    sub: &mut Table,
+    config: &Config,
+    unit: &str,
+    directives: &crate::directives::DocumentDirectives,
+    scope_path: &mut Vec<crate::directives::ScopeStep>,
+    saw_content: &mut bool,
+) {
+    let tbl_gates = FormatGates::for_scope(
+        directives.effective_table_directive(scope_path).disabled == Some(true),
+        config,
+    );
+    normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
+    format_table_entries(sub, config, unit, directives, scope_path);
+    *saw_content = true;
+    normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
 }
 
 fn normalize_table_header_prefix(
@@ -602,33 +745,11 @@ fn format_array(
 
     // Extract comments attached to elements and trailing footer.
     let len = arr.len();
-    let mut elem_inline_comments: Vec<Option<String>> = vec![None; len];
-    let mut elem_leading_comments: Vec<Vec<String>> = vec![Vec::new(); len];
-
-    for (i, elem) in arr.iter().enumerate() {
-        let prefix = elem.decor().prefix().and_then(|r| r.as_str()).unwrap_or("");
-        let (inline, leading) = split_decor_comments(prefix);
-        if i > 0 && inline.is_some() {
-            elem_inline_comments[i - 1] = inline;
-        } else if let Some(c) = inline {
-            elem_leading_comments[i].push(c);
-        }
-        elem_leading_comments[i].extend(leading);
-
-        let suffix = elem.decor().suffix().and_then(|r| r.as_str()).unwrap_or("");
-        if let Some(idx) = suffix.find('#') {
-            elem_inline_comments[i] = Some(suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
-        }
-    }
-
-    let (last_inline, footer_comments) = split_decor_comments(&raw_trailing);
-    if elem_inline_comments[len - 1].is_none() {
-        elem_inline_comments[len - 1] = last_inline;
-    }
-
-    let has_comments = elem_inline_comments.iter().any(Option::is_some)
-        || elem_leading_comments.iter().any(|v| !v.is_empty())
-        || !footer_comments.is_empty();
+    let comments = extract_array_comments(arr, &raw_trailing);
+    let elem_inline_comments = comments.inline;
+    let elem_leading_comments = comments.leading;
+    let footer_comments = comments.footer;
+    let has_comments = comments.has_any;
 
     let mut has_multiline_child = false;
     for elem in arr.iter() {
@@ -696,21 +817,36 @@ fn format_array(
 
     arr.set_trailing_comma(config.array_trailing_comma);
 
-    let mut trailing = String::new();
-    if config.array_trailing_comma
-        && let Some(ref last_c) = elem_inline_comments[len - 1]
-    {
-        trailing.push(' ');
-        trailing.push_str(last_c);
+    let last_inline = if config.array_trailing_comma {
+        elem_inline_comments[len - 1].as_deref()
+    } else {
+        None
+    };
+    arr.set_trailing(build_container_trailing(
+        last_inline,
+        &footer_comments,
+        &child_indent,
+        &parent_indent,
+    ));
+}
+
+fn format_inline_table_single_line(
+    tbl: &mut InlineTable,
+    depth: usize,
+    config: &Config,
+    unit: &str,
+) {
+    let len = tbl.len();
+    for (i, (mut key, val)) in tbl.iter_mut().enumerate() {
+        format_value(val, 0, depth, config, unit);
+        key.leaf_decor_mut().set_prefix(" ");
+        key.leaf_decor_mut().set_suffix(" ");
+        let val_suffix = if i + 1 == len { " " } else { "" };
+        val.decor_mut().set_prefix(" ");
+        val.decor_mut().set_suffix(val_suffix);
     }
-    for comment_line in &footer_comments {
-        trailing.push('\n');
-        trailing.push_str(&child_indent);
-        trailing.push_str(comment_line);
-    }
-    trailing.push('\n');
-    trailing.push_str(&parent_indent);
-    arr.set_trailing(trailing);
+    tbl.set_trailing_comma(false);
+    tbl.set_trailing("");
 }
 
 fn format_inline_table(
@@ -728,17 +864,7 @@ fn format_inline_table(
 
     // Strict TOML v1.0.0: never emit multiline inline tables or trailing commas.
     if config.toml_version == TomlVersion::V1_0_0 {
-        let len = tbl.len();
-        for (i, (mut key, val)) in tbl.iter_mut().enumerate() {
-            format_value(val, 0, depth, config, unit);
-            key.leaf_decor_mut().set_prefix(" ");
-            key.leaf_decor_mut().set_suffix(" ");
-            let val_suffix = if i + 1 == len { " " } else { "" };
-            val.decor_mut().set_prefix(" ");
-            val.decor_mut().set_suffix(val_suffix);
-        }
-        tbl.set_trailing_comma(false);
-        tbl.set_trailing("");
+        format_inline_table_single_line(tbl, depth, config, unit);
         return;
     }
 
@@ -749,54 +875,34 @@ fn format_inline_table(
     let had_trailing_comma = tbl.trailing_comma();
     let raw_trailing = tbl.trailing().as_str().unwrap_or("").to_owned();
 
-    let entries: Vec<(String, Decor, Decor)> = tbl
+    let entries: Vec<(String, String)> = tbl
         .iter()
         .map(|(k, v)| {
-            let kd = tbl
+            let key_prefix = tbl
                 .key(k)
-                .map(|kk| kk.leaf_decor().clone())
-                .unwrap_or_default();
-            (k.to_owned(), kd, v.decor().clone())
+                .and_then(|kk| kk.leaf_decor().prefix())
+                .and_then(|r| r.as_str())
+                .unwrap_or("")
+                .to_owned();
+            let val_suffix = v
+                .decor()
+                .suffix()
+                .and_then(|r| r.as_str())
+                .unwrap_or("")
+                .to_owned();
+            (key_prefix, val_suffix)
         })
         .collect();
     let len = entries.len();
+    let comments = extract_item_comments(entries, &raw_trailing);
+    let entry_inline_comments = comments.inline;
+    let entry_leading_comments = comments.leading;
+    let footer_comments = comments.footer;
+    let has_comments = comments.has_any;
 
-    let mut entry_inline_comments: Vec<Option<String>> = vec![None; len];
-    let mut entry_leading_comments: Vec<Vec<String>> = vec![Vec::new(); len];
-
-    for (i, (_, kd, vd)) in entries.iter().enumerate() {
-        let key_prefix = kd.prefix().and_then(|r| r.as_str()).unwrap_or("");
-        let (inline, leading) = split_decor_comments(key_prefix);
-        if i > 0 && inline.is_some() {
-            entry_inline_comments[i - 1] = inline;
-        } else if let Some(c) = inline {
-            entry_leading_comments[i].push(c);
-        }
-        entry_leading_comments[i].extend(leading);
-
-        let val_suffix = vd.suffix().and_then(|r| r.as_str()).unwrap_or("");
-        if let Some(idx) = val_suffix.find('#') {
-            entry_inline_comments[i] =
-                Some(val_suffix[idx..].trim_end_matches([' ', '\t']).to_owned());
-        }
-    }
-
-    let (last_inline, footer_comments) = split_decor_comments(&raw_trailing);
-    if entry_inline_comments[len - 1].is_none() {
-        entry_inline_comments[len - 1] = last_inline;
-    }
-
-    let has_comments = entry_inline_comments.iter().any(Option::is_some)
-        || entry_leading_comments.iter().any(|v| !v.is_empty())
-        || !footer_comments.is_empty();
-
-    let mut has_multiline_child = false;
-    for (_, val) in tbl.iter() {
-        if value_requires_multiline(val, config) {
-            has_multiline_child = true;
-            break;
-        }
-    }
+    let has_multiline_child = tbl
+        .iter()
+        .any(|(_, val)| value_requires_multiline(val, config));
 
     let single_line_width = if has_comments || has_multiline_child {
         usize::MAX
@@ -810,16 +916,7 @@ fn format_inline_table(
         || single_line_width > config.line_width;
 
     if !multiline {
-        for (i, (mut key, val)) in tbl.iter_mut().enumerate() {
-            format_value(val, 0, depth, config, unit);
-            key.leaf_decor_mut().set_prefix(" ");
-            key.leaf_decor_mut().set_suffix(" ");
-            let val_suffix = if i + 1 == len { " " } else { "" };
-            val.decor_mut().set_prefix(" ");
-            val.decor_mut().set_suffix(val_suffix);
-        }
-        tbl.set_trailing_comma(false);
-        tbl.set_trailing("");
+        format_inline_table_single_line(tbl, depth, config, unit);
         return;
     }
 
@@ -855,20 +952,12 @@ fn format_inline_table(
     }
 
     tbl.set_trailing_comma(true);
-
-    let mut trailing = String::new();
-    if let Some(ref last_c) = entry_inline_comments[len - 1] {
-        trailing.push(' ');
-        trailing.push_str(last_c);
-    }
-    for comment_line in &footer_comments {
-        trailing.push('\n');
-        trailing.push_str(&child_indent);
-        trailing.push_str(comment_line);
-    }
-    trailing.push('\n');
-    trailing.push_str(&parent_indent);
-    tbl.set_trailing(trailing);
+    tbl.set_trailing(build_container_trailing(
+        entry_inline_comments[len - 1].as_deref(),
+        &footer_comments,
+        &child_indent,
+        &parent_indent,
+    ));
 }
 
 fn value_requires_multiline(val: &Value, config: &Config) -> bool {
@@ -1230,22 +1319,7 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
                 _ => i += 1,
             },
             State::Basic => match bytes[i] {
-                b'\\' => {
-                    if let Some(&esc) = bytes.get(i + 1) {
-                        match esc {
-                            b'e' => {
-                                return Err("escape sequence \\e is not allowed in TOML v1.0.0");
-                            }
-                            b'x' => {
-                                return Err("escape sequence \\xHH is not allowed in TOML v1.0.0");
-                            }
-                            _ => {}
-                        }
-                        i += 2;
-                    } else {
-                        i += 1;
-                    }
-                }
+                b'\\' => i = check_v1_0_escape(bytes, i)?,
                 b'"' => {
                     state = State::Normal;
                     i += 1;
@@ -1253,50 +1327,43 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
                 _ => i += 1,
             },
             State::MultilineBasic => match bytes[i] {
-                b'\\' => {
-                    if let Some(&esc) = bytes.get(i + 1) {
-                        match esc {
-                            b'e' => {
-                                return Err("escape sequence \\e is not allowed in TOML v1.0.0");
-                            }
-                            b'x' => {
-                                return Err("escape sequence \\xHH is not allowed in TOML v1.0.0");
-                            }
-                            _ => {}
-                        }
-                        i += 2;
-                    } else {
-                        i += 1;
-                    }
-                }
+                b'\\' => i = check_v1_0_escape(bytes, i)?,
                 b'"' if bytes[i..].starts_with(b"\"\"\"") => {
-                    while i < bytes.len() && bytes[i] == b'"' {
-                        i += 1;
-                    }
+                    i = advance_repeated_delim(bytes, i, b'"');
                     state = State::Normal;
                 }
                 _ => i += 1,
             },
             State::Literal => {
-                if bytes[i] == b'\'' {
+                let (next_i, closed) = step_literal_byte(bytes, i, false);
+                i = next_i;
+                if closed {
                     state = State::Normal;
                 }
-                i += 1;
             }
             State::MultilineLiteral => {
-                if bytes[i..].starts_with(b"'''") {
-                    while i < bytes.len() && bytes[i] == b'\'' {
-                        i += 1;
-                    }
+                let (next_i, closed) = step_literal_byte(bytes, i, true);
+                i = next_i;
+                if closed {
                     state = State::Normal;
-                } else {
-                    i += 1;
                 }
             }
         }
     }
 
     Ok(())
+}
+
+fn check_v1_0_escape(bytes: &[u8], i: usize) -> Result<usize, &'static str> {
+    if let Some(&esc) = bytes.get(i + 1) {
+        match esc {
+            b'e' => Err("escape sequence \\e is not allowed in TOML v1.0.0"),
+            b'x' => Err("escape sequence \\xHH is not allowed in TOML v1.0.0"),
+            _ => Ok(i + 2),
+        }
+    } else {
+        Ok(i + 1)
+    }
 }
 
 fn is_trailing_comma(rest: &[u8]) -> bool {

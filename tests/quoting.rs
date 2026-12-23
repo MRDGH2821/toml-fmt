@@ -1,74 +1,10 @@
-use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+mod common;
 
-use toml_fmt::{Config, FileContext, KeyQuote, QuoteConfig, QuoteStyle, TomlVersion, format};
+use common::{TempDir as SharedTempDir, fmt_with, run_stdin_isolated};
+use toml_fmt::{Config, KeyQuote, QuoteConfig, QuoteStyle, TomlVersion};
 
-const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
-
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "toml-fmt-quoting-test-{}-{}-{name}",
-            std::process::id(),
-            id
-        ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn write(&self, rel: &str, content: &str) -> PathBuf {
-        let path = self.0.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(&path, content).unwrap();
-        path
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn run_stdin_isolated(xdg: &Path, cwd: &Path, args: &[&str], input: &str) -> std::process::Output {
-    let mut child = Command::new(BIN)
-        .env("XDG_CONFIG_HOME", xdg)
-        .env("HOME", xdg)
-        .current_dir(cwd)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
-}
-
-fn fmt_with(input: &str, config: &Config) -> String {
-    let out = format(input, config, &FileContext::default()).unwrap();
-    let again = format(&out, config, &FileContext::default()).unwrap();
-    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
-    out
+fn temp_dir(name: &str) -> SharedTempDir {
+    SharedTempDir::new("toml-fmt-quoting-test", name)
 }
 
 #[test]
@@ -471,8 +407,8 @@ inline = {
 
 #[test]
 fn cli_quote_config_and_flags_precedence() {
-    let dir = TempDir::new("cli-quote");
-    let xdg = TempDir::new("cli-quote-xdg");
+    let dir = temp_dir("cli-quote");
+    let xdg = temp_dir("cli-quote-xdg");
 
     dir.write(
         ".config/toml-fmt.toml",
@@ -519,8 +455,8 @@ style = \"single\"
 
 #[test]
 fn cli_accepts_inline_quote_table_and_rejects_invalid_quote_config() {
-    let dir = TempDir::new("cli-quote-errors");
-    let xdg = TempDir::new("cli-quote-errors-xdg");
+    let dir = temp_dir("cli-quote-errors");
+    let xdg = temp_dir("cli-quote-errors-xdg");
     let input = "\"k\" = \"v\"\n";
 
     let valid_inline = dir.write(

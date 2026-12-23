@@ -8,17 +8,21 @@ than your project's `.config/toml-fmt.toml`.
 
 ## Override a whole file
 
-Place `#:toml-fmt` in the leading comment block before any TOML keys or table
-headers:
+Place `# toml-fmt:` in the leading comment block, separated from the first
+TOML content by at least one blank line:
 
 ```toml
-#:toml-fmt table_depth = 1, sort_method = "version_sort"
+# toml-fmt: table_depth = 1, sort_method = "version_sort"
 
 [package]
 name = "demo"
 ```
 
-Putting `#:toml-fmt` after any TOML content fails with exit code `3`.
+Without a separating blank line, `# toml-fmt:` attaches only to the
+immediately following key, table, array, or `[[...]]` header.
+
+Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
+the file across sorting and table reshaping.
 
 ## Sort a single `[[...]]` array
 
@@ -56,7 +60,7 @@ zeta = []
 To skip formatting a generated or hand-aligned file:
 
 ```toml
-#:toml-fmt disabled = true
+# toml-fmt: disabled = true
 
 a=1
 b   =   2
@@ -77,7 +81,7 @@ To disable config-file rules for one table only:
 ## Override directives from the CLI
 
 Explicit CLI flags always beat Comment Directives. For example,
-`toml-fmt --table-depth 2 file.toml` overrides a `#:toml-fmt table_depth = 1`
+`toml-fmt --table-depth 2 file.toml` overrides a `# toml-fmt: table_depth = 1`
 directive in `file.toml`.
 
 See the [Comment Directives reference](/toml-fmt/reference/comment-directives/)

@@ -1,5 +1,5 @@
 ---
-description: "Syntax, placement, supported keys, scoping rules, and CLI override behavior for #:toml-fmt and # toml-fmt: Comment Directives."
+description: Syntax, placement, supported keys, scoping rules, and CLI override behavior for # toml-fmt: Comment Directives.
 title: Comment Directives Reference
 ---
 
@@ -9,15 +9,15 @@ Comment Directives use TOML inline-table syntax without the outer `{` and `}`.
 
 | Scope           | Prefix                           | Required placement                                                                   |
 | --------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
-| Document        | `#:toml-fmt <key = value, ...>`  | Leading comment block before any TOML content                                        |
+| Document        | `# toml-fmt: <key = value, ...>` | Leading comment block separated by at least one blank line from the first TOML node  |
 | Value or header | `# toml-fmt: <key = value, ...>` | Contiguous comment block directly above a key, `[table]`, array, or `[[...]]` header |
 
-Whitespace between `#` and `toml-fmt:` is optional for value/header directives.
-For document directives, `#:toml-fmt` must be followed by a space or tab (or end
-of line, which is rejected as empty).
+Whitespace between `#` and `toml-fmt:` is optional.
 
-Invalid syntax, unknown keys, empty directive bodies, or a `#:toml-fmt` line
-after any TOML token all fail with exit code `3`.
+Invalid syntax, unknown keys, or empty directive bodies fail with exit code `3`.
+Leading `#:` header comments (such as `#:schema`, `#:tombi`, or `#:taplo`) are
+not parsed as `toml-fmt` directives, and stay anchored at the top of the file
+across sorting and table reshaping.
 
 ## Supported keys
 
@@ -49,7 +49,7 @@ after any TOML token all fail with exit code `3`.
 
 ## Behavior of `disabled = true`
 
-- **Document level (`#:toml-fmt disabled = true`):** When no explicit CLI
+- **Document level (`# toml-fmt: disabled = true` followed by a blank line):** When no explicit CLI
   override flag is passed, `toml-fmt` returns the input unchanged after parsing
   (and v1.0.0 validation, if requested) and directive validation. Invalid
   directive syntax still exits `3`.

@@ -20,7 +20,7 @@ use_git_credentials = true
 
 [tasks]
 check = ["hk check --all", "cog check"]
-prepare-ci = ["bun ci"]
+prepare-ci = ["bun ci", "bun run astro sync"]
 
 [tasks.format]
 alias = "fmt"
