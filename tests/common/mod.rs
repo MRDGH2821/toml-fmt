@@ -1,0 +1,94 @@
+#![allow(dead_code)]
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use toml_fmt::{Config, FileContext, format};
+
+pub const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
+
+pub struct TempDir(pub PathBuf);
+
+impl TempDir {
+    pub fn new(prefix: &str, name: &str) -> Self {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("{prefix}-{}-{}-{name}", std::process::id(), id));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    pub fn write(&self, rel: &str, content: &str) -> PathBuf {
+        let path = self.0.join(rel);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(&path, content).unwrap();
+        path
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn cmd_isolated(xdg: &Path) -> Command {
+    let mut cmd = Command::new(BIN);
+    cmd.env("XDG_CONFIG_HOME", xdg);
+    cmd.env("HOME", xdg);
+    cmd
+}
+
+pub fn run_isolated(xdg: &Path, cwd: &Path, args: &[&str]) -> Output {
+    cmd_isolated(xdg)
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn spawn_with_stdin(mut cmd: Command, input: &str) -> Output {
+    let mut child = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+pub fn run_stdin_isolated(xdg: &Path, cwd: &Path, args: &[&str], input: &str) -> Output {
+    let mut cmd = cmd_isolated(xdg);
+    cmd.current_dir(cwd).args(args);
+    spawn_with_stdin(cmd, input)
+}
+
+pub fn run_with_stdin(args: &[&str], input: &str) -> Output {
+    let mut cmd = Command::new(BIN);
+    cmd.args(args);
+    spawn_with_stdin(cmd, input)
+}
+
+pub fn fmt_with(input: &str, config: &Config) -> String {
+    let out = format(input, config, &FileContext::default()).unwrap();
+    let again = format(&out, config, &FileContext::default()).unwrap();
+    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
+    out
+}

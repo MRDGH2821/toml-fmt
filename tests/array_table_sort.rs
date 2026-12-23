@@ -1,16 +1,12 @@
+mod common;
+
 use std::path::PathBuf;
 
+use common::{TempDir, fmt_with, run_isolated, run_stdin_isolated};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{
     ArrayOfTablesRule, ArraySortBy, Config, FileContext, SortConfig, SortMethod, SortOrder, format,
 };
-
-fn fmt_with(input: &str, config: &Config) -> String {
-    let out = format(input, config, &FileContext::default()).unwrap();
-    let again = format(&out, config, &FileContext::default()).unwrap();
-    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
-    out
-}
 
 fn rule(path: &str) -> ArrayOfTablesRule {
     ArrayOfTablesRule {
@@ -826,57 +822,8 @@ k = 1
 
 #[test]
 fn cli_files_glob_matching_negation_precedence_and_errors() {
-    use std::fs;
-    use std::io::Write;
-    use std::path::{Path, PathBuf};
-    use std::process::{Command, Stdio};
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
-
-    struct TempDir(PathBuf);
-    impl TempDir {
-        fn new(name: &str) -> Self {
-            static COUNTER: AtomicU64 = AtomicU64::new(0);
-            let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "toml-fmt-aot-sort-test-{}-{}-{name}",
-                std::process::id(),
-                id
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).unwrap();
-            Self(path)
-        }
-        fn write(&self, rel: &str, content: &str) -> PathBuf {
-            let path = self.0.join(rel);
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent).unwrap();
-            }
-            fs::write(&path, content).unwrap();
-            path
-        }
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    let run = |xdg: &Path, cwd: &Path, args: &[&str]| {
-        let mut cmd = Command::new(BIN);
-        cmd.env("XDG_CONFIG_HOME", xdg)
-            .env("HOME", xdg)
-            .current_dir(cwd)
-            .args(args);
-        cmd.output().unwrap()
-    };
-
-    let dir = TempDir::new("globs");
-    let xdg = TempDir::new("globs-xdg");
+    let dir = TempDir::new("toml-fmt-aot-sort-test", "globs");
+    let xdg = TempDir::new("toml-fmt-aot-sort-test", "globs-xdg");
 
     dir.write(
         ".config/toml-fmt.toml",
@@ -918,7 +865,7 @@ name = \"item1\"
     let skipped_base = dir.write("base.toml", sample);
 
     // special.toml hits Rule 1 (descending, default lexicographic -> item2, item10, item1)
-    let out = run(xdg.path(), dir.path(), &[special.to_str().unwrap()]);
+    let out = run_isolated(xdg.path(), dir.path(), &[special.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
@@ -926,7 +873,7 @@ name = \"item1\"
     );
 
     // root manifest.toml hits Rule 2 (`**/manifest.toml` matches zero dirs, version_sort asc)
-    let out = run(xdg.path(), dir.path(), &[root_manifest.to_str().unwrap()]);
+    let out = run_isolated(xdg.path(), dir.path(), &[root_manifest.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
@@ -934,7 +881,7 @@ name = \"item1\"
     );
 
     // packages/app/manifest.toml hits Rule 2
-    let out = run(xdg.path(), dir.path(), &[nested_manifest.to_str().unwrap()]);
+    let out = run_isolated(xdg.path(), dir.path(), &[nested_manifest.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
@@ -942,32 +889,17 @@ name = \"item1\"
     );
 
     // packages/skip/manifest.toml excluded by !packages/skip/**
-    let out = run(xdg.path(), dir.path(), &[skipped_dir.to_str().unwrap()]);
+    let out = run_isolated(xdg.path(), dir.path(), &[skipped_dir.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
 
     // base.toml negated by !base.toml
-    let out = run(xdg.path(), dir.path(), &[skipped_base.to_str().unwrap()]);
+    let out = run_isolated(xdg.path(), dir.path(), &[skipped_base.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
 
     // Stdin does NOT match rules with non-empty `files`
-    let mut child = Command::new(BIN)
-        .env("XDG_CONFIG_HOME", xdg.path())
-        .env("HOME", xdg.path())
-        .current_dir(dir.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(sample.as_bytes())
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
+    let out = run_stdin_isolated(xdg.path(), dir.path(), &[], sample);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
 
@@ -976,7 +908,7 @@ name = \"item1\"
         "bad.toml",
         "[[sort.array_of_tables]]\npath = \"not-a-jsonpath\"\n",
     );
-    let out = run(
+    let out = run_isolated(
         xdg.path(),
         dir.path(),
         &[

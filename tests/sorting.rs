@@ -1,11 +1,7 @@
-use toml_fmt::{Config, FileContext, SortMethod, format};
+mod common;
 
-fn fmt_with(input: &str, config: &Config) -> String {
-    let out = format(input, config, &FileContext::default()).unwrap();
-    let again = format(&out, config, &FileContext::default()).unwrap();
-    assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
-    out
-}
+use common::fmt_with;
+use toml_fmt::{Config, SortMethod};
 
 #[test]
 fn sorting_config_defaults_match_spec() {

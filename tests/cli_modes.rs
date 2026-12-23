@@ -1,57 +1,13 @@
+mod common;
+
 use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
+use common::{BIN, TempDir as SharedTempDir, run_with_stdin};
 
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "toml-fmt-modes-test-{}-{}-{name}",
-            std::process::id(),
-            id
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn write(&self, rel: &str, content: &str) -> PathBuf {
-        let path = self.0.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(&path, content).unwrap();
-        path
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn run_with_stdin(args: &[&str], stdin_data: &str) -> std::process::Output {
-    let mut child = Command::new(BIN)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(stdin_data.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
+fn temp_dir(name: &str) -> SharedTempDir {
+    SharedTempDir::new("toml-fmt-modes-test", name)
 }
 
 fn temp_artifacts_in(dir: &Path) -> Vec<String> {
@@ -65,7 +21,7 @@ fn temp_artifacts_in(dir: &Path) -> Vec<String> {
 
 #[test]
 fn in_place_rewrites_unformatted_file_atomically_and_leaves_no_temp_files() {
-    let dir = TempDir::new("in-place-update");
+    let dir = temp_dir("in-place-update");
     let path = dir.write("config.toml", "a = 1");
 
     #[cfg(unix)]
@@ -94,7 +50,7 @@ fn in_place_rewrites_unformatted_file_atomically_and_leaves_no_temp_files() {
 
 #[test]
 fn in_place_skips_rewriting_unchanged_files() {
-    let dir = TempDir::new("in-place-skip");
+    let dir = temp_dir("in-place-skip");
     let path = dir.write("clean.toml", "a = 1\n");
 
     #[cfg(unix)]
@@ -121,7 +77,7 @@ fn in_place_skips_rewriting_unchanged_files() {
 
 #[test]
 fn in_place_with_stdin_or_conflicting_flags_exits_2() {
-    let dir = TempDir::new("in-place-conflicts");
+    let dir = temp_dir("in-place-conflicts");
     let path = dir.write("sample.toml", "a = 1\n");
 
     for args in [
@@ -143,7 +99,7 @@ fn in_place_with_stdin_or_conflicting_flags_exits_2() {
 
 #[test]
 fn check_exits_0_when_clean_and_1_when_unformatted_without_writing() {
-    let dir = TempDir::new("check");
+    let dir = temp_dir("check");
     let clean = dir.write("clean.toml", "a = 1\n");
     let dirty = dir.write("dirty.toml", "b = 2");
 
@@ -184,7 +140,7 @@ fn check_exits_0_when_clean_and_1_when_unformatted_without_writing() {
 
 #[test]
 fn diff_prints_unified_diff_without_writing_and_respects_no_color() {
-    let dir = TempDir::new("diff");
+    let dir = temp_dir("diff");
     let clean = dir.write("clean.toml", "a = 1\n");
     let dirty = dir.write("dirty.toml", "a = 1");
 
@@ -236,7 +192,7 @@ fn diff_prints_unified_diff_without_writing_and_respects_no_color() {
 
 #[test]
 fn traverses_directories_recursively_in_deterministic_order() {
-    let dir = TempDir::new("walk");
+    let dir = temp_dir("walk");
     dir.write("b.toml", "b = 2\n");
     dir.write("nested/a.toml", "a = 1\n");
     dir.write("nested/deeper/c.toml", "c = 3");
@@ -284,7 +240,7 @@ fn traverses_directories_recursively_in_deterministic_order() {
     );
 
     // Empty directory exits 0.
-    let empty = TempDir::new("walk-empty");
+    let empty = temp_dir("walk-empty");
     let empty_out = Command::new(BIN)
         .args(["--check"])
         .arg(&empty.0)
@@ -297,7 +253,7 @@ fn traverses_directories_recursively_in_deterministic_order() {
 
 #[test]
 fn io_or_parse_error_exit_3_takes_precedence_over_check_exit_1() {
-    let dir = TempDir::new("precedence");
+    let dir = temp_dir("precedence");
     let dirty = dir.write("dirty.toml", "a = 1");
     let missing = dir.0.join("missing.toml");
 

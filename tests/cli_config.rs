@@ -1,70 +1,23 @@
+mod common;
+
 use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
+use common::{TempDir as SharedTempDir, cmd_isolated, run_stdin_isolated};
 
-struct TempDir(PathBuf);
+struct TempDir(SharedTempDir);
 
 impl TempDir {
     fn new(name: &str) -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "toml-fmt-cli-config-test-{}-{}-{name}",
-            std::process::id(),
-            id
-        ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
+        Self(SharedTempDir::new("toml-fmt-cli-config-test", name))
     }
 
-    fn write(&self, rel: &str, content: &str) -> PathBuf {
-        let path = self.0.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(&path, content).unwrap();
-        path
+    fn write(&self, rel: &str, content: &str) -> std::path::PathBuf {
+        self.0.write(rel, content)
     }
 
-    fn path(&self) -> &Path {
-        &self.0
+    fn path(&self) -> &std::path::Path {
+        self.0.path()
     }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn cmd_isolated(xdg: &Path) -> Command {
-    let mut cmd = Command::new(BIN);
-    cmd.env("XDG_CONFIG_HOME", xdg);
-    cmd.env("HOME", xdg);
-    cmd
-}
-
-fn run_stdin_isolated(xdg: &Path, cwd: &Path, args: &[&str], input: &str) -> std::process::Output {
-    let mut child = cmd_isolated(xdg)
-        .current_dir(cwd)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
 }
 
 #[test]
