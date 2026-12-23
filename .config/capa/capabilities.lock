@@ -1,7 +1,15 @@
 version: 1
 generator: capa@3.1.0
-generatedAt: '2026-12-23T20:36:03.762Z'
+generatedAt: '2026-12-23T21:11:57.590Z'
 skills:
+  - id: accuracy-verifier
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/accuracy-verifier
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
   - id: atomic-commits
     source: github
     repo: nullswan/atomic-commits
@@ -26,6 +34,14 @@ skills:
     requestedRef: null
     resolvedRef: e615336673afe5445919ee91e567710bc2ac95cb
     resolvedVersion: v3.1.0
+  - id: clarifying-questions
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/clarifying-questions
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
   - id: cli-for-agents
     source: github
     repo: pproenca/dot-skills
@@ -33,6 +49,14 @@ skills:
     requestedVersion: null
     requestedRef: null
     resolvedRef: cf93c57cac89d6fc3e4194686000411567f5caf3
+    resolvedVersion: null
+  - id: concept-writer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/concept-writer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
   - id: docs-guard
     source: github
@@ -42,6 +66,46 @@ skills:
     requestedRef: null
     resolvedRef: d63607391ffd6b2763a3e62cb05a8e00b891a937
     resolvedVersion: v1.0.0
+  - id: docs-humanizer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/docs-humanizer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: docs-lint-check
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/docs-lint-check
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: docs-planner
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/docs-planner
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: docs-quality-scorer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/docs-quality-scorer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: docs-reviewer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/docs-reviewer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
   - id: documentation-writer
     source: github
     repo: github/awesome-copilot
@@ -49,6 +113,22 @@ skills:
     requestedVersion: null
     requestedRef: null
     resolvedRef: 72b50b3a8e3730d0d4f715cb8202740894414f74
+    resolvedVersion: null
+  - id: fact-ledger
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/fact-ledger
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: follow-up-interviewer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/follow-up-interviewer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
   - id: gh
     source: github
@@ -66,10 +146,58 @@ skills:
     requestedRef: null
     resolvedRef: 72b50b3a8e3730d0d4f715cb8202740894414f74
     resolvedVersion: null
+  - id: how-to-writer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/how-to-writer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: reference-writer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/reference-writer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: source-analyzer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/source-analyzer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
   - id: technical-writing-pro-max
     source: github
     repo: meharshit/technical-writing-pro-max-skill
     skillName: skills/technical-writing-pro-max
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: terminology-keeper
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/terminology-keeper
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: troubleshooting-writer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/troubleshooting-writer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
+    resolvedVersion: null
+  - id: tutorial-writer
+    source: github
+    repo: meharshit/technical-writing-pro-max-skill
+    skillName: skills/tutorial-writer
     requestedVersion: null
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
