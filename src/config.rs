@@ -1,0 +1,474 @@
+use std::fmt;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use toml_edit::{DocumentMut, Item, Value};
+
+use crate::editorconfig::resolve_editorconfig;
+
+/// Target TOML specification version for parsing and formatting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TomlVersion {
+    /// Strict TOML v1.0.0 syntax (never emits multiline inline tables or trailing commas in inline tables).
+    V1_0_0,
+    /// TOML v1.1.0 syntax (default).
+    #[default]
+    V1_1_0,
+}
+
+/// Indentation character style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IndentStyle {
+    /// Spaces (default).
+    #[default]
+    Space,
+    /// Horizontal tab characters.
+    Tab,
+}
+
+/// Output line ending style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EndOfLine {
+    /// Detect from input; LF on tie or new/single-line input (default).
+    #[default]
+    Auto,
+    /// Always emit LF (`\n`).
+    Lf,
+    /// Always emit CRLF (`\r\n`).
+    Crlf,
+}
+
+/// Resolved formatting configuration passed to [`crate::format`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    /// TOML specification version to accept and emit.
+    pub toml_version: TomlVersion,
+    /// Indentation character (`space` or `tab`).
+    pub indent_style: IndentStyle,
+    /// Columns per indentation level (spaces when `indent_style = space`, tab width otherwise).
+    pub indent_width: usize,
+    /// Target maximum line width before arrays and inline tables expand.
+    pub line_width: usize,
+    /// Output line ending policy.
+    pub end_of_line: EndOfLine,
+    /// Whether non-empty output ends with a single newline.
+    pub insert_final_newline: bool,
+    /// Whether multiline arrays include a trailing comma on the last element.
+    pub array_trailing_comma: bool,
+    /// Number of blank lines between table blocks.
+    pub table_blank_lines: usize,
+    /// Maximum consecutive blank lines retained elsewhere.
+    pub allowed_blank_lines: usize,
+    /// Align `=` across consecutive key-value entries in the same group.
+    pub align_entries: bool,
+    /// Align trailing `#` comments across consecutive lines in the same group.
+    pub align_comments: bool,
+    /// Strip trailing spaces/tabs outside multiline strings (controlled via `.editorconfig`).
+    pub trim_trailing_whitespace: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            toml_version: TomlVersion::V1_1_0,
+            indent_style: IndentStyle::Space,
+            indent_width: 2,
+            line_width: 80,
+            end_of_line: EndOfLine::Auto,
+            insert_final_newline: true,
+            array_trailing_comma: true,
+            table_blank_lines: 1,
+            allowed_blank_lines: 2,
+            align_entries: false,
+            align_comments: false,
+            trim_trailing_whitespace: true,
+        }
+    }
+}
+
+/// Sparse configuration layer used when merging XDG, `.editorconfig`, project, and CLI settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PartialConfig {
+    pub toml_version: Option<TomlVersion>,
+    pub indent_style: Option<IndentStyle>,
+    pub indent_width: Option<usize>,
+    pub line_width: Option<usize>,
+    pub end_of_line: Option<EndOfLine>,
+    pub insert_final_newline: Option<bool>,
+    pub array_trailing_comma: Option<bool>,
+    pub table_blank_lines: Option<usize>,
+    pub allowed_blank_lines: Option<usize>,
+    pub align_entries: Option<bool>,
+    pub align_comments: Option<bool>,
+    pub trim_trailing_whitespace: Option<bool>,
+}
+
+impl PartialConfig {
+    /// Merge `other` on top of `self`; any `Some` field in `other` overrides `self`.
+    pub fn merge_from(&mut self, other: &PartialConfig) {
+        if other.toml_version.is_some() {
+            self.toml_version = other.toml_version;
+        }
+        if other.indent_style.is_some() {
+            self.indent_style = other.indent_style;
+        }
+        if other.indent_width.is_some() {
+            self.indent_width = other.indent_width;
+        }
+        if other.line_width.is_some() {
+            self.line_width = other.line_width;
+        }
+        if other.end_of_line.is_some() {
+            self.end_of_line = other.end_of_line;
+        }
+        if other.insert_final_newline.is_some() {
+            self.insert_final_newline = other.insert_final_newline;
+        }
+        if other.array_trailing_comma.is_some() {
+            self.array_trailing_comma = other.array_trailing_comma;
+        }
+        if other.table_blank_lines.is_some() {
+            self.table_blank_lines = other.table_blank_lines;
+        }
+        if other.allowed_blank_lines.is_some() {
+            self.allowed_blank_lines = other.allowed_blank_lines;
+        }
+        if other.align_entries.is_some() {
+            self.align_entries = other.align_entries;
+        }
+        if other.align_comments.is_some() {
+            self.align_comments = other.align_comments;
+        }
+        if other.trim_trailing_whitespace.is_some() {
+            self.trim_trailing_whitespace = other.trim_trailing_whitespace;
+        }
+    }
+
+    /// Apply all set fields onto `config`.
+    pub fn apply_to(&self, config: &mut Config) {
+        if let Some(v) = self.toml_version {
+            config.toml_version = v;
+        }
+        if let Some(v) = self.indent_style {
+            config.indent_style = v;
+        }
+        if let Some(v) = self.indent_width {
+            config.indent_width = v;
+        }
+        if let Some(v) = self.line_width {
+            config.line_width = v;
+        }
+        if let Some(v) = self.end_of_line {
+            config.end_of_line = v;
+        }
+        if let Some(v) = self.insert_final_newline {
+            config.insert_final_newline = v;
+        }
+        if let Some(v) = self.array_trailing_comma {
+            config.array_trailing_comma = v;
+        }
+        if let Some(v) = self.table_blank_lines {
+            config.table_blank_lines = v;
+        }
+        if let Some(v) = self.allowed_blank_lines {
+            config.allowed_blank_lines = v;
+        }
+        if let Some(v) = self.align_entries {
+            config.align_entries = v;
+        }
+        if let Some(v) = self.align_comments {
+            config.align_comments = v;
+        }
+        if let Some(v) = self.trim_trailing_whitespace {
+            config.trim_trailing_whitespace = v;
+        }
+    }
+}
+
+/// Error returned when a config file cannot be read, parsed, or contains invalid keys/values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigError {
+    pub message: String,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// Resolve effective [`Config`] for `target_path` using layered precedence:
+///
+/// - Without `explicit_config`:
+///   `defaults → XDG user config → .editorconfig → project config → CLI flags`
+/// - With `explicit_config`:
+///   `defaults → .editorconfig → explicit config → CLI flags`
+pub fn resolve_config(
+    target_path: Option<&Path>,
+    explicit_config: Option<&Path>,
+    cli_overrides: &PartialConfig,
+) -> Result<Config, ConfigError> {
+    let mut config = Config::default();
+
+    let discovery_path = match target_path {
+        Some(path) => Some(abs_path(path)),
+        None => std::env::current_dir().ok().map(|cwd| cwd.join("_.toml")),
+    };
+
+    if explicit_config.is_none()
+        && let Some(xdg_path) = xdg_config_path()
+        && xdg_path.is_file()
+    {
+        let xdg = load_config_file(&xdg_path)?;
+        xdg.apply_to(&mut config);
+    }
+
+    if let Some(path) = discovery_path.as_deref() {
+        let ec = resolve_editorconfig(path)?;
+        ec.apply_to(&mut config);
+    }
+
+    if let Some(explicit) = explicit_config {
+        let explicit_cfg = load_config_file(explicit)?;
+        explicit_cfg.apply_to(&mut config);
+    } else if let Some(path) = discovery_path.as_deref()
+        && let Some(project_path) = find_project_config(path)
+    {
+        let project_cfg = load_config_file(&project_path)?;
+        project_cfg.apply_to(&mut config);
+    }
+
+    cli_overrides.apply_to(&mut config);
+    Ok(config)
+}
+
+/// Return the XDG user config path (`$XDG_CONFIG_HOME/toml-fmt/config.toml`),
+/// falling back to `$HOME/.config/toml-fmt/config.toml` when `XDG_CONFIG_HOME`
+/// is unset or empty.
+pub fn xdg_config_path() -> Option<PathBuf> {
+    if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME")
+        && !xdg.is_empty()
+    {
+        let base = PathBuf::from(xdg);
+        if base.is_absolute() {
+            return Some(base.join("toml-fmt").join("config.toml"));
+        }
+    }
+    let home = std::env::var_os("HOME")?;
+    if home.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(home)
+            .join(".config")
+            .join("toml-fmt")
+            .join("config.toml"),
+    )
+}
+
+/// Walk upward from `target_path`'s parent directory looking for
+/// `.config/toml-fmt.toml` (preferred) or `toml-fmt.toml`.
+pub fn find_project_config(target_path: &Path) -> Option<PathBuf> {
+    let start_dir = if target_path.is_dir() {
+        target_path
+    } else {
+        target_path.parent()?
+    };
+
+    for dir in start_dir.ancestors() {
+        let dot_config = dir.join(".config").join("toml-fmt.toml");
+        if dot_config.is_file() {
+            return Some(dot_config);
+        }
+        let root_config = dir.join("toml-fmt.toml");
+        if root_config.is_file() {
+            return Some(root_config);
+        }
+    }
+    None
+}
+
+/// Load and strictly parse a `toml-fmt` TOML configuration file.
+pub fn load_config_file(path: &Path) -> Result<PartialConfig, ConfigError> {
+    let content = fs::read_to_string(path).map_err(|err| ConfigError {
+        message: format!("{}: {err}", path.display()),
+    })?;
+    parse_config_str(&content, Some(path))
+}
+
+/// Strictly parse a `toml-fmt` configuration document, rejecting unknown keys and invalid values.
+pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialConfig, ConfigError> {
+    let doc: DocumentMut = input.parse().map_err(|err: toml_edit::TomlError| {
+        config_error(source, &format!("invalid TOML config: {err}"))
+    })?;
+
+    let mut cfg = PartialConfig::default();
+
+    for (key, item) in doc.as_table().iter() {
+        match key {
+            "toml_version" => {
+                let s = expect_str(source, key, item)?;
+                cfg.toml_version = Some(match s {
+                    "v1.0.0" => TomlVersion::V1_0_0,
+                    "v1.1.0" => TomlVersion::V1_1_0,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{key}': expected \"v1.0.0\" or \"v1.1.0\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            "indent_style" => {
+                let s = expect_str(source, key, item)?;
+                cfg.indent_style = Some(match s {
+                    "space" => IndentStyle::Space,
+                    "tab" => IndentStyle::Tab,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{key}': expected \"space\" or \"tab\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            "indent_width" => {
+                cfg.indent_width = Some(expect_positive_usize(source, key, item)?);
+            }
+            "line_width" => {
+                cfg.line_width = Some(expect_positive_usize(source, key, item)?);
+            }
+            "end_of_line" => {
+                let s = expect_str(source, key, item)?;
+                cfg.end_of_line = Some(match s {
+                    "auto" => EndOfLine::Auto,
+                    "lf" => EndOfLine::Lf,
+                    "crlf" => EndOfLine::Crlf,
+                    other => {
+                        return Err(config_error(
+                            source,
+                            &format!(
+                                "invalid value for '{key}': expected \"auto\", \"lf\", or \"crlf\", got \"{other}\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            "insert_final_newline" => {
+                cfg.insert_final_newline = Some(expect_bool(source, key, item)?);
+            }
+            "array_trailing_comma" => {
+                cfg.array_trailing_comma = Some(expect_bool(source, key, item)?);
+            }
+            "table_blank_lines" => {
+                cfg.table_blank_lines = Some(expect_usize(source, key, item)?);
+            }
+            "allowed_blank_lines" => {
+                cfg.allowed_blank_lines = Some(expect_usize(source, key, item)?);
+            }
+            "align_entries" => {
+                cfg.align_entries = Some(expect_bool(source, key, item)?);
+            }
+            "align_comments" => {
+                cfg.align_comments = Some(expect_bool(source, key, item)?);
+            }
+            other => {
+                return Err(config_error(
+                    source,
+                    &format!("unknown config key '{other}'"),
+                ));
+            }
+        }
+    }
+
+    Ok(cfg)
+}
+
+fn abs_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    }
+}
+
+fn config_error(source: Option<&Path>, msg: &str) -> ConfigError {
+    let message = match source {
+        Some(path) => format!("{}: {msg}", path.display()),
+        None => msg.to_owned(),
+    };
+    ConfigError { message }
+}
+
+fn expect_str<'a>(
+    source: Option<&Path>,
+    key: &str,
+    item: &'a Item,
+) -> Result<&'a str, ConfigError> {
+    match item.as_value() {
+        Some(Value::String(s)) => Ok(s.value().as_str()),
+        _ => Err(config_error(
+            source,
+            &format!("invalid value for '{key}': expected a string"),
+        )),
+    }
+}
+
+fn expect_bool(source: Option<&Path>, key: &str, item: &Item) -> Result<bool, ConfigError> {
+    match item.as_value() {
+        Some(Value::Boolean(b)) => Ok(*b.value()),
+        _ => Err(config_error(
+            source,
+            &format!("invalid value for '{key}': expected a boolean"),
+        )),
+    }
+}
+
+fn expect_usize(source: Option<&Path>, key: &str, item: &Item) -> Result<usize, ConfigError> {
+    match item.as_value() {
+        Some(Value::Integer(n)) => {
+            let val = *n.value();
+            if val < 0 {
+                return Err(config_error(
+                    source,
+                    &format!(
+                        "invalid value for '{key}': expected a non-negative integer, got {val}"
+                    ),
+                ));
+            }
+            usize::try_from(val).map_err(|_| {
+                config_error(
+                    source,
+                    &format!("invalid value for '{key}': integer {val} is out of range"),
+                )
+            })
+        }
+        _ => Err(config_error(
+            source,
+            &format!("invalid value for '{key}': expected a non-negative integer"),
+        )),
+    }
+}
+
+fn expect_positive_usize(
+    source: Option<&Path>,
+    key: &str,
+    item: &Item,
+) -> Result<usize, ConfigError> {
+    let val = expect_usize(source, key, item)?;
+    if val == 0 {
+        return Err(config_error(
+            source,
+            &format!("invalid value for '{key}': expected a positive integer, got 0"),
+        ));
+    }
+    Ok(val)
+}

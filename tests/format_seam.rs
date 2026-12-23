@@ -37,6 +37,7 @@ inline = {
 fn rejects_v1_1_syntax_when_toml_version_is_v1_0_0() {
     let config = Config {
         toml_version: TomlVersion::V1_0_0,
+        ..Config::default()
     };
 
     let cases = [
@@ -74,6 +75,7 @@ fn rejects_v1_1_syntax_when_toml_version_is_v1_0_0() {
 fn accepts_valid_v1_0_0_without_false_positives() {
     let config = Config {
         toml_version: TomlVersion::V1_0_0,
+        ..Config::default()
     };
     let input = "\
 # comment with { and \\e and \\x41 and 07:32
