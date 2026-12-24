@@ -2,6 +2,1146 @@
 
 lockfile_version = 5
 
+[conda-packages.linux-arm64."_openmp_mutex-4.5-20_gnu@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068"
+
+[conda-packages.linux-arm64."binutils-2.46.1-default_hf1166c9_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/binutils-2.46.1-default_hf1166c9_103.conda"
+checksum = "sha256:d0aa552284fafc729aee53012632dcd531bd7705862f972f3fa9856ba67a436a"
+
+[conda-packages.linux-arm64."binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103.conda"
+checksum = "sha256:1827893f9d6aa13794196b1820b8003bfff0105774a323a61026a16cec6dc66d"
+
+[conda-packages.linux-arm64."clang-23-23.1.5-default_h8d1ab40_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23-23.1.5-default_h8d1ab40_0.conda"
+checksum = "sha256:f10180d5e9771a126d05978979d649aa8cbe10934210da1f037f0b291b534863"
+
+[conda-packages.linux-arm64."clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0.conda"
+checksum = "sha256:033ccaef0df15144856e077b829a00427ccb9da31fd90b1f56399e3b176d4528"
+
+[conda-packages.linux-arm64."compiler-rt-23.1.5-h8af1aa0_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/compiler-rt-23.1.5-h8af1aa0_0.conda"
+checksum = "sha256:7328d2afbb9110c548b7d51dc4a6db45dc4aaeeb5d6a3bfe2c151d508d4db738"
+
+[conda-packages.linux-arm64."compiler-rt23-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/compiler-rt23-23.1.5-hde6636f_0.conda"
+checksum = "sha256:8c7cd8d421a86307991ed01034280b99d6e37c3db0733f0ca4b7357ba03df9ac"
+
+[conda-packages.linux-arm64."compiler-rt23_linux-aarch64-23.1.5-hde6636f_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-aarch64-23.1.5-hde6636f_0.conda"
+checksum = "sha256:0d9574d377cf8b36669af711e17061914f24c4cc62b87f5923ccd98336883912"
+
+[conda-packages.linux-arm64."compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0.conda"
+checksum = "sha256:40d06db2ee35d91097704f213a9e3cda447784f32b409d59d40bdee0807073be"
+
+[conda-packages.linux-arm64."kernel-headers_linux-aarch64-6.12.0-h05a177a_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-aarch64-6.12.0-h05a177a_6.conda"
+checksum = "sha256:2251f81ccc1d3bb38873cbcdcf43c15f424a057714a7c7a4756e3c68440ad0e9"
+
+[conda-packages.linux-arm64."ld_impl_linux-aarch64-2.46.1-default_h1979696_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/ld_impl_linux-aarch64-2.46.1-default_h1979696_103.conda"
+checksum = "sha256:516808982ad26ebdc4a9d8f71ee86ea55d0bc95382b7bca80620e0ac220971f3"
+
+[conda-packages.linux-arm64."libclang-cpp23.1-23.1.5-default_h01b09c7_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libclang-cpp23.1-23.1.5-default_h01b09c7_0.conda"
+checksum = "sha256:fb71debcfd125fb514bc12bce982af7c1ff32dd558af30b5c5a16446cb8b7da5"
+
+[conda-packages.linux-arm64."libcompiler-rt-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libcompiler-rt-23.1.5-hde6636f_0.conda"
+checksum = "sha256:0135887e2a7372eaf24998e06baa22de1277afa61e0489d7d61000702c5266d7"
+
+[conda-packages.linux-arm64."libgcc-16.2.0-h205dda4_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda"
+checksum = "sha256:38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3"
+
+[conda-packages.linux-arm64."libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110.conda"
+checksum = "sha256:49c6c1d31da4ffe7ff84ec6a69eaba0e7e312d1e9fbd5836184141660298d08b"
+
+[conda-packages.linux-arm64."libgomp-16.2.0-h8acb6b2_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda"
+checksum = "sha256:c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590"
+
+[conda-packages.linux-arm64."libiconv-1.18-h1ea5142_3@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libiconv-1.18-h1ea5142_3.conda"
+checksum = "sha256:d22c666eb887afd2119aac2110e23a0e817e9391bda99293421f7c46dab1564c"
+
+[conda-packages.linux-arm64."libllvm23-23.1.6-h680871c_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libllvm23-23.1.6-h680871c_0.conda"
+checksum = "sha256:092f7820f3f467647ef8c7db696345f5c975f4bec0ecccafb4e2b07e9a5bfbf1"
+
+[conda-packages.linux-arm64."liblzma-5.8.5-h5bc82ec_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/liblzma-5.8.5-h5bc82ec_0.conda"
+checksum = "sha256:f7514ec0062c4515e503084d4bfdc9ce0e4d53ba12b2e4321ee7e700f70d4dcb"
+
+[conda-packages.linux-arm64."libstdcxx-16.2.0-hef695bb_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libstdcxx-16.2.0-hef695bb_10.conda"
+checksum = "sha256:de463baacd0049a0f18818cddd40d3cedf5c2f979289284c5d67a87e7b3abbde"
+
+[conda-packages.linux-arm64."libxml2-16-2.15.4-h183574b_2@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-16-2.15.4-h183574b_2.conda"
+checksum = "sha256:a4a88f5b1e464490be411003b6c4deb9d58e0def702fccd32843ea72ab64d4a6"
+
+[conda-packages.linux-arm64."libxml2-2.15.4-ha1111c9_2@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-2.15.4-ha1111c9_2.conda"
+checksum = "sha256:3928954e7daff564b92dda64e0fc9103808b8a45eaa933b19989527fffaa00ca"
+
+[conda-packages.linux-arm64."libzlib-1.3.2-hef77f89_4@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libzlib-1.3.2-hef77f89_4.conda"
+checksum = "sha256:faeb5886b73b781af423464b431bdcf30aa2c59cda04f9861a7c404b5d1769bf"
+
+[conda-packages.linux-arm64."llvm-openmp-23.1.7-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda"
+checksum = "sha256:1d5d5e238cb6e0dcde3452be39103576c3d0dae82f03bc6969b435274d2e5699"
+
+[conda-packages.linux-arm64."sysroot_linux-aarch64-2.39-h934ec21_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-aarch64-2.39-h934ec21_6.conda"
+checksum = "sha256:bf817fbdb9953dda8f4b0d3c5bdf23a072c6baf6d39cb80e067f274a9d6feaf2"
+
+[conda-packages.linux-arm64."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-arm64."zstd-1.5.7-h9d15635_7@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda"
+checksum = "sha256:427fd14bcb3b8659796fecc682716617409350fb5a98e5b7b47558a10d1a2fc7"
+
+[conda-packages.linux-arm64-musl."_openmp_mutex-4.5-20_gnu@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:a2527b1d81792a0ccd2c05850960df119c2b6d8f5fdec97f2db7d25dc23b1068"
+
+[conda-packages.linux-arm64-musl."binutils-2.46.1-default_hf1166c9_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/binutils-2.46.1-default_hf1166c9_103.conda"
+checksum = "sha256:d0aa552284fafc729aee53012632dcd531bd7705862f972f3fa9856ba67a436a"
+
+[conda-packages.linux-arm64-musl."binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103.conda"
+checksum = "sha256:1827893f9d6aa13794196b1820b8003bfff0105774a323a61026a16cec6dc66d"
+
+[conda-packages.linux-arm64-musl."clang-23-23.1.5-default_h8d1ab40_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23-23.1.5-default_h8d1ab40_0.conda"
+checksum = "sha256:f10180d5e9771a126d05978979d649aa8cbe10934210da1f037f0b291b534863"
+
+[conda-packages.linux-arm64-musl."clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0.conda"
+checksum = "sha256:033ccaef0df15144856e077b829a00427ccb9da31fd90b1f56399e3b176d4528"
+
+[conda-packages.linux-arm64-musl."compiler-rt-23.1.5-h8af1aa0_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/compiler-rt-23.1.5-h8af1aa0_0.conda"
+checksum = "sha256:7328d2afbb9110c548b7d51dc4a6db45dc4aaeeb5d6a3bfe2c151d508d4db738"
+
+[conda-packages.linux-arm64-musl."compiler-rt23-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/compiler-rt23-23.1.5-hde6636f_0.conda"
+checksum = "sha256:8c7cd8d421a86307991ed01034280b99d6e37c3db0733f0ca4b7357ba03df9ac"
+
+[conda-packages.linux-arm64-musl."compiler-rt23_linux-aarch64-23.1.5-hde6636f_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-aarch64-23.1.5-hde6636f_0.conda"
+checksum = "sha256:0d9574d377cf8b36669af711e17061914f24c4cc62b87f5923ccd98336883912"
+
+[conda-packages.linux-arm64-musl."compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0.conda"
+checksum = "sha256:40d06db2ee35d91097704f213a9e3cda447784f32b409d59d40bdee0807073be"
+
+[conda-packages.linux-arm64-musl."kernel-headers_linux-aarch64-6.12.0-h05a177a_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-aarch64-6.12.0-h05a177a_6.conda"
+checksum = "sha256:2251f81ccc1d3bb38873cbcdcf43c15f424a057714a7c7a4756e3c68440ad0e9"
+
+[conda-packages.linux-arm64-musl."ld_impl_linux-aarch64-2.46.1-default_h1979696_103@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/ld_impl_linux-aarch64-2.46.1-default_h1979696_103.conda"
+checksum = "sha256:516808982ad26ebdc4a9d8f71ee86ea55d0bc95382b7bca80620e0ac220971f3"
+
+[conda-packages.linux-arm64-musl."libclang-cpp23.1-23.1.5-default_h01b09c7_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libclang-cpp23.1-23.1.5-default_h01b09c7_0.conda"
+checksum = "sha256:fb71debcfd125fb514bc12bce982af7c1ff32dd558af30b5c5a16446cb8b7da5"
+
+[conda-packages.linux-arm64-musl."libcompiler-rt-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libcompiler-rt-23.1.5-hde6636f_0.conda"
+checksum = "sha256:0135887e2a7372eaf24998e06baa22de1277afa61e0489d7d61000702c5266d7"
+
+[conda-packages.linux-arm64-musl."libgcc-16.2.0-h205dda4_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda"
+checksum = "sha256:38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3"
+
+[conda-packages.linux-arm64-musl."libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110.conda"
+checksum = "sha256:49c6c1d31da4ffe7ff84ec6a69eaba0e7e312d1e9fbd5836184141660298d08b"
+
+[conda-packages.linux-arm64-musl."libgomp-16.2.0-h8acb6b2_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libgomp-16.2.0-h8acb6b2_10.conda"
+checksum = "sha256:c10c513e44fd295b05f2f5528aa2b9beb564ecf377823f8cbde475e30447f590"
+
+[conda-packages.linux-arm64-musl."libiconv-1.18-h1ea5142_3@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libiconv-1.18-h1ea5142_3.conda"
+checksum = "sha256:d22c666eb887afd2119aac2110e23a0e817e9391bda99293421f7c46dab1564c"
+
+[conda-packages.linux-arm64-musl."libllvm23-23.1.6-h680871c_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libllvm23-23.1.6-h680871c_0.conda"
+checksum = "sha256:092f7820f3f467647ef8c7db696345f5c975f4bec0ecccafb4e2b07e9a5bfbf1"
+
+[conda-packages.linux-arm64-musl."liblzma-5.8.5-h5bc82ec_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/liblzma-5.8.5-h5bc82ec_0.conda"
+checksum = "sha256:f7514ec0062c4515e503084d4bfdc9ce0e4d53ba12b2e4321ee7e700f70d4dcb"
+
+[conda-packages.linux-arm64-musl."libstdcxx-16.2.0-hef695bb_10@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libstdcxx-16.2.0-hef695bb_10.conda"
+checksum = "sha256:de463baacd0049a0f18818cddd40d3cedf5c2f979289284c5d67a87e7b3abbde"
+
+[conda-packages.linux-arm64-musl."libxml2-16-2.15.4-h183574b_2@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-16-2.15.4-h183574b_2.conda"
+checksum = "sha256:a4a88f5b1e464490be411003b6c4deb9d58e0def702fccd32843ea72ab64d4a6"
+
+[conda-packages.linux-arm64-musl."libxml2-2.15.4-ha1111c9_2@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-2.15.4-ha1111c9_2.conda"
+checksum = "sha256:3928954e7daff564b92dda64e0fc9103808b8a45eaa933b19989527fffaa00ca"
+
+[conda-packages.linux-arm64-musl."libzlib-1.3.2-hef77f89_4@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/libzlib-1.3.2-hef77f89_4.conda"
+checksum = "sha256:faeb5886b73b781af423464b431bdcf30aa2c59cda04f9861a7c404b5d1769bf"
+
+[conda-packages.linux-arm64-musl."llvm-openmp-23.1.7-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda"
+checksum = "sha256:1d5d5e238cb6e0dcde3452be39103576c3d0dae82f03bc6969b435274d2e5699"
+
+[conda-packages.linux-arm64-musl."sysroot_linux-aarch64-2.39-h934ec21_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-aarch64-2.39-h934ec21_6.conda"
+checksum = "sha256:bf817fbdb9953dda8f4b0d3c5bdf23a072c6baf6d39cb80e067f274a9d6feaf2"
+
+[conda-packages.linux-arm64-musl."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-arm64-musl."zstd-1.5.7-h9d15635_7@c0a10c7ebd82c33a94bf80669094e8e6"]
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda"
+checksum = "sha256:427fd14bcb3b8659796fecc682716617409350fb5a98e5b7b47558a10d1a2fc7"
+
+[conda-packages.linux-x64."_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64."binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils-2.46.1-default_h4852527_103.conda"
+checksum = "sha256:1198587b78b20fa00ee397d4ea1bdb5098b08100c08ad7b3e6d10912cd487466"
+
+[conda-packages.linux-x64."binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils_impl_linux-64-2.46.1-default_hfdba357_103.conda"
+checksum = "sha256:98f9ddc6dc5d56a824b7eaea5bab6ad4bb47642288fc70d6b1b4024ac39d5595"
+
+[conda-packages.linux-x64."clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda"
+checksum = "sha256:d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9"
+
+[conda-packages.linux-x64."clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang_impl_linux-64-23.1.5-default_h0ac797d_0.conda"
+checksum = "sha256:c3e37ff21b1e4f01890fa1aededfc87211cee6f6018ccc842f066758b2b40f9d"
+
+[conda-packages.linux-x64."compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt-23.1.5-ha770c72_0.conda"
+checksum = "sha256:3457a18a5ad2f2ec5679ee232c53a0e0607f326050cc639ce1fb6b7d3b0508df"
+
+[conda-packages.linux-x64."compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt23-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:87b8dfcbc51f0df2f19e499139223dc99c232ecec9b70168620e547b8e7ba0e2"
+
+[conda-packages.linux-x64."compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-64-23.1.5-h0e38de2_0.conda"
+checksum = "sha256:2f8928881fd17ec62b9bdf65d02bd8295f48f10555e4ec857298578d93548adc"
+
+[conda-packages.linux-x64."compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-64-23.1.5-ha770c72_0.conda"
+checksum = "sha256:08b5d194d6c94b4a3898635703eac9c31deb6e9037aec0006723abc503b24a42"
+
+[conda-packages.linux-x64."icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/icu-79.1-py314hb486520_0.conda"
+checksum = "sha256:9a339bedff62e63bb949383edc656956abef1f23663c879f7fcb66a004a18ef9"
+
+[conda-packages.linux-x64."kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-6.12.0-he073ed8_6.conda"
+checksum = "sha256:73b11f31db6c9ebe63d900334fa4f46859aa1ddd8f37cfa5f25a043e0a59253c"
+
+[conda-packages.linux-x64."ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/ld_impl_linux-64-2.46.1-default_hbd61a6d_103.conda"
+checksum = "sha256:901649b1edbe841fd4ee7e2d491a05184ed540eb01cdae506872f344babc1d28"
+
+[conda-packages.linux-x64."libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libclang-cpp23.1-23.1.5-default_h0acdd01_0.conda"
+checksum = "sha256:0c506f0e598c90e6fe374188e6e102a1346dcbf2b43d25e3db3e3975700d8a5d"
+
+[conda-packages.linux-x64."libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libcompiler-rt-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:88e94a7af89f3d92a5fa1ee30414756b5587911c633d6f43ec605799e0b8f835"
+
+[conda-packages.linux-x64."libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64."libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-64-16.2.0-he3ce08f_110.conda"
+checksum = "sha256:1c02710ab1f5ff4d594b692a91a41584c2d03efdd0429cd3ac628455921096ea"
+
+[conda-packages.linux-x64."libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.linux-x64."libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda"
+checksum = "sha256:f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6"
+
+[conda-packages.linux-x64."libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libllvm23-23.1.6-h474f4eb_0.conda"
+checksum = "sha256:a8b29a0c7f3f98b9cdc180a0bf1c183cb6c3579cdb72833cc89ca29914aeac24"
+
+[conda-packages.linux-x64."liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/liblzma-5.8.5-h7cc23a3_0.conda"
+checksum = "sha256:1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb"
+
+[conda-packages.linux-x64."libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda"
+checksum = "sha256:e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44"
+
+[conda-packages.linux-x64."libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda"
+checksum = "sha256:3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3"
+
+[conda-packages.linux-x64."libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda"
+checksum = "sha256:e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4"
+
+[conda-packages.linux-x64."libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda"
+checksum = "sha256:0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+
+[conda-packages.linux-x64."llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda"
+checksum = "sha256:eb16b57f96ad8c32cdc40bf0959d4d4ead452aacab83dde3c71068dee8ae8e5b"
+
+[conda-packages.linux-x64."sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.39-hc4b9eeb_6.conda"
+checksum = "sha256:7d235e4337f122f3439d0196e1c1c6e715a5b88fcbf24f944510186c84168e45"
+
+[conda-packages.linux-x64."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-x64."zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda"
+checksum = "sha256:47d682b9f6d6ec9eb1a6e6c3e75ea6273e899e78fb7fc59f81d39745009fbc60"
+
+[conda-packages.linux-x64-baseline."_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64-baseline."binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils-2.46.1-default_h4852527_103.conda"
+checksum = "sha256:1198587b78b20fa00ee397d4ea1bdb5098b08100c08ad7b3e6d10912cd487466"
+
+[conda-packages.linux-x64-baseline."binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils_impl_linux-64-2.46.1-default_hfdba357_103.conda"
+checksum = "sha256:98f9ddc6dc5d56a824b7eaea5bab6ad4bb47642288fc70d6b1b4024ac39d5595"
+
+[conda-packages.linux-x64-baseline."clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda"
+checksum = "sha256:d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9"
+
+[conda-packages.linux-x64-baseline."clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang_impl_linux-64-23.1.5-default_h0ac797d_0.conda"
+checksum = "sha256:c3e37ff21b1e4f01890fa1aededfc87211cee6f6018ccc842f066758b2b40f9d"
+
+[conda-packages.linux-x64-baseline."compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt-23.1.5-ha770c72_0.conda"
+checksum = "sha256:3457a18a5ad2f2ec5679ee232c53a0e0607f326050cc639ce1fb6b7d3b0508df"
+
+[conda-packages.linux-x64-baseline."compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt23-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:87b8dfcbc51f0df2f19e499139223dc99c232ecec9b70168620e547b8e7ba0e2"
+
+[conda-packages.linux-x64-baseline."compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-64-23.1.5-h0e38de2_0.conda"
+checksum = "sha256:2f8928881fd17ec62b9bdf65d02bd8295f48f10555e4ec857298578d93548adc"
+
+[conda-packages.linux-x64-baseline."compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-64-23.1.5-ha770c72_0.conda"
+checksum = "sha256:08b5d194d6c94b4a3898635703eac9c31deb6e9037aec0006723abc503b24a42"
+
+[conda-packages.linux-x64-baseline."icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/icu-79.1-py314hb486520_0.conda"
+checksum = "sha256:9a339bedff62e63bb949383edc656956abef1f23663c879f7fcb66a004a18ef9"
+
+[conda-packages.linux-x64-baseline."kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-6.12.0-he073ed8_6.conda"
+checksum = "sha256:73b11f31db6c9ebe63d900334fa4f46859aa1ddd8f37cfa5f25a043e0a59253c"
+
+[conda-packages.linux-x64-baseline."ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/ld_impl_linux-64-2.46.1-default_hbd61a6d_103.conda"
+checksum = "sha256:901649b1edbe841fd4ee7e2d491a05184ed540eb01cdae506872f344babc1d28"
+
+[conda-packages.linux-x64-baseline."libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libclang-cpp23.1-23.1.5-default_h0acdd01_0.conda"
+checksum = "sha256:0c506f0e598c90e6fe374188e6e102a1346dcbf2b43d25e3db3e3975700d8a5d"
+
+[conda-packages.linux-x64-baseline."libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libcompiler-rt-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:88e94a7af89f3d92a5fa1ee30414756b5587911c633d6f43ec605799e0b8f835"
+
+[conda-packages.linux-x64-baseline."libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64-baseline."libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-64-16.2.0-he3ce08f_110.conda"
+checksum = "sha256:1c02710ab1f5ff4d594b692a91a41584c2d03efdd0429cd3ac628455921096ea"
+
+[conda-packages.linux-x64-baseline."libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.linux-x64-baseline."libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda"
+checksum = "sha256:f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6"
+
+[conda-packages.linux-x64-baseline."libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libllvm23-23.1.6-h474f4eb_0.conda"
+checksum = "sha256:a8b29a0c7f3f98b9cdc180a0bf1c183cb6c3579cdb72833cc89ca29914aeac24"
+
+[conda-packages.linux-x64-baseline."liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/liblzma-5.8.5-h7cc23a3_0.conda"
+checksum = "sha256:1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb"
+
+[conda-packages.linux-x64-baseline."libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda"
+checksum = "sha256:e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44"
+
+[conda-packages.linux-x64-baseline."libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda"
+checksum = "sha256:3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3"
+
+[conda-packages.linux-x64-baseline."libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda"
+checksum = "sha256:e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4"
+
+[conda-packages.linux-x64-baseline."libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda"
+checksum = "sha256:0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+
+[conda-packages.linux-x64-baseline."llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda"
+checksum = "sha256:eb16b57f96ad8c32cdc40bf0959d4d4ead452aacab83dde3c71068dee8ae8e5b"
+
+[conda-packages.linux-x64-baseline."sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.39-hc4b9eeb_6.conda"
+checksum = "sha256:7d235e4337f122f3439d0196e1c1c6e715a5b88fcbf24f944510186c84168e45"
+
+[conda-packages.linux-x64-baseline."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-x64-baseline."zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda"
+checksum = "sha256:47d682b9f6d6ec9eb1a6e6c3e75ea6273e899e78fb7fc59f81d39745009fbc60"
+
+[conda-packages.linux-x64-musl."_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64-musl."binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils-2.46.1-default_h4852527_103.conda"
+checksum = "sha256:1198587b78b20fa00ee397d4ea1bdb5098b08100c08ad7b3e6d10912cd487466"
+
+[conda-packages.linux-x64-musl."binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils_impl_linux-64-2.46.1-default_hfdba357_103.conda"
+checksum = "sha256:98f9ddc6dc5d56a824b7eaea5bab6ad4bb47642288fc70d6b1b4024ac39d5595"
+
+[conda-packages.linux-x64-musl."clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda"
+checksum = "sha256:d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9"
+
+[conda-packages.linux-x64-musl."clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang_impl_linux-64-23.1.5-default_h0ac797d_0.conda"
+checksum = "sha256:c3e37ff21b1e4f01890fa1aededfc87211cee6f6018ccc842f066758b2b40f9d"
+
+[conda-packages.linux-x64-musl."compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt-23.1.5-ha770c72_0.conda"
+checksum = "sha256:3457a18a5ad2f2ec5679ee232c53a0e0607f326050cc639ce1fb6b7d3b0508df"
+
+[conda-packages.linux-x64-musl."compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt23-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:87b8dfcbc51f0df2f19e499139223dc99c232ecec9b70168620e547b8e7ba0e2"
+
+[conda-packages.linux-x64-musl."compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-64-23.1.5-h0e38de2_0.conda"
+checksum = "sha256:2f8928881fd17ec62b9bdf65d02bd8295f48f10555e4ec857298578d93548adc"
+
+[conda-packages.linux-x64-musl."compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-64-23.1.5-ha770c72_0.conda"
+checksum = "sha256:08b5d194d6c94b4a3898635703eac9c31deb6e9037aec0006723abc503b24a42"
+
+[conda-packages.linux-x64-musl."icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/icu-79.1-py314hb486520_0.conda"
+checksum = "sha256:9a339bedff62e63bb949383edc656956abef1f23663c879f7fcb66a004a18ef9"
+
+[conda-packages.linux-x64-musl."kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-6.12.0-he073ed8_6.conda"
+checksum = "sha256:73b11f31db6c9ebe63d900334fa4f46859aa1ddd8f37cfa5f25a043e0a59253c"
+
+[conda-packages.linux-x64-musl."ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/ld_impl_linux-64-2.46.1-default_hbd61a6d_103.conda"
+checksum = "sha256:901649b1edbe841fd4ee7e2d491a05184ed540eb01cdae506872f344babc1d28"
+
+[conda-packages.linux-x64-musl."libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libclang-cpp23.1-23.1.5-default_h0acdd01_0.conda"
+checksum = "sha256:0c506f0e598c90e6fe374188e6e102a1346dcbf2b43d25e3db3e3975700d8a5d"
+
+[conda-packages.linux-x64-musl."libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libcompiler-rt-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:88e94a7af89f3d92a5fa1ee30414756b5587911c633d6f43ec605799e0b8f835"
+
+[conda-packages.linux-x64-musl."libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64-musl."libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-64-16.2.0-he3ce08f_110.conda"
+checksum = "sha256:1c02710ab1f5ff4d594b692a91a41584c2d03efdd0429cd3ac628455921096ea"
+
+[conda-packages.linux-x64-musl."libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.linux-x64-musl."libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda"
+checksum = "sha256:f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6"
+
+[conda-packages.linux-x64-musl."libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libllvm23-23.1.6-h474f4eb_0.conda"
+checksum = "sha256:a8b29a0c7f3f98b9cdc180a0bf1c183cb6c3579cdb72833cc89ca29914aeac24"
+
+[conda-packages.linux-x64-musl."liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/liblzma-5.8.5-h7cc23a3_0.conda"
+checksum = "sha256:1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb"
+
+[conda-packages.linux-x64-musl."libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda"
+checksum = "sha256:e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44"
+
+[conda-packages.linux-x64-musl."libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda"
+checksum = "sha256:3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3"
+
+[conda-packages.linux-x64-musl."libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda"
+checksum = "sha256:e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4"
+
+[conda-packages.linux-x64-musl."libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda"
+checksum = "sha256:0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+
+[conda-packages.linux-x64-musl."llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda"
+checksum = "sha256:eb16b57f96ad8c32cdc40bf0959d4d4ead452aacab83dde3c71068dee8ae8e5b"
+
+[conda-packages.linux-x64-musl."sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.39-hc4b9eeb_6.conda"
+checksum = "sha256:7d235e4337f122f3439d0196e1c1c6e715a5b88fcbf24f944510186c84168e45"
+
+[conda-packages.linux-x64-musl."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-x64-musl."zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda"
+checksum = "sha256:47d682b9f6d6ec9eb1a6e6c3e75ea6273e899e78fb7fc59f81d39745009fbc60"
+
+[conda-packages.linux-x64-musl-baseline."_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda"
+checksum = "sha256:1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+
+[conda-packages.linux-x64-musl-baseline."binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils-2.46.1-default_h4852527_103.conda"
+checksum = "sha256:1198587b78b20fa00ee397d4ea1bdb5098b08100c08ad7b3e6d10912cd487466"
+
+[conda-packages.linux-x64-musl-baseline."binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/binutils_impl_linux-64-2.46.1-default_hfdba357_103.conda"
+checksum = "sha256:98f9ddc6dc5d56a824b7eaea5bab6ad4bb47642288fc70d6b1b4024ac39d5595"
+
+[conda-packages.linux-x64-musl-baseline."clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda"
+checksum = "sha256:d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9"
+
+[conda-packages.linux-x64-musl-baseline."clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang_impl_linux-64-23.1.5-default_h0ac797d_0.conda"
+checksum = "sha256:c3e37ff21b1e4f01890fa1aededfc87211cee6f6018ccc842f066758b2b40f9d"
+
+[conda-packages.linux-x64-musl-baseline."compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt-23.1.5-ha770c72_0.conda"
+checksum = "sha256:3457a18a5ad2f2ec5679ee232c53a0e0607f326050cc639ce1fb6b7d3b0508df"
+
+[conda-packages.linux-x64-musl-baseline."compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/compiler-rt23-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:87b8dfcbc51f0df2f19e499139223dc99c232ecec9b70168620e547b8e7ba0e2"
+
+[conda-packages.linux-x64-musl-baseline."compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_linux-64-23.1.5-h0e38de2_0.conda"
+checksum = "sha256:2f8928881fd17ec62b9bdf65d02bd8295f48f10555e4ec857298578d93548adc"
+
+[conda-packages.linux-x64-musl-baseline."compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_linux-64-23.1.5-ha770c72_0.conda"
+checksum = "sha256:08b5d194d6c94b4a3898635703eac9c31deb6e9037aec0006723abc503b24a42"
+
+[conda-packages.linux-x64-musl-baseline."icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/icu-79.1-py314hb486520_0.conda"
+checksum = "sha256:9a339bedff62e63bb949383edc656956abef1f23663c879f7fcb66a004a18ef9"
+
+[conda-packages.linux-x64-musl-baseline."kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/kernel-headers_linux-64-6.12.0-he073ed8_6.conda"
+checksum = "sha256:73b11f31db6c9ebe63d900334fa4f46859aa1ddd8f37cfa5f25a043e0a59253c"
+
+[conda-packages.linux-x64-musl-baseline."ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/ld_impl_linux-64-2.46.1-default_hbd61a6d_103.conda"
+checksum = "sha256:901649b1edbe841fd4ee7e2d491a05184ed540eb01cdae506872f344babc1d28"
+
+[conda-packages.linux-x64-musl-baseline."libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libclang-cpp23.1-23.1.5-default_h0acdd01_0.conda"
+checksum = "sha256:0c506f0e598c90e6fe374188e6e102a1346dcbf2b43d25e3db3e3975700d8a5d"
+
+[conda-packages.linux-x64-musl-baseline."libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libcompiler-rt-23.1.5-h7148c6a_0.conda"
+checksum = "sha256:88e94a7af89f3d92a5fa1ee30414756b5587911c633d6f43ec605799e0b8f835"
+
+[conda-packages.linux-x64-musl-baseline."libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda"
+checksum = "sha256:33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108"
+
+[conda-packages.linux-x64-musl-baseline."libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-64-16.2.0-he3ce08f_110.conda"
+checksum = "sha256:1c02710ab1f5ff4d594b692a91a41584c2d03efdd0429cd3ac628455921096ea"
+
+[conda-packages.linux-x64-musl-baseline."libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_10.conda"
+checksum = "sha256:8f10809bcc745bca927dabc57eac358045e22aa1382a07af40253d2c55b9dfd8"
+
+[conda-packages.linux-x64-musl-baseline."libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda"
+checksum = "sha256:f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6"
+
+[conda-packages.linux-x64-musl-baseline."libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libllvm23-23.1.6-h474f4eb_0.conda"
+checksum = "sha256:a8b29a0c7f3f98b9cdc180a0bf1c183cb6c3579cdb72833cc89ca29914aeac24"
+
+[conda-packages.linux-x64-musl-baseline."liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/liblzma-5.8.5-h7cc23a3_0.conda"
+checksum = "sha256:1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb"
+
+[conda-packages.linux-x64-musl-baseline."libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda"
+checksum = "sha256:e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44"
+
+[conda-packages.linux-x64-musl-baseline."libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda"
+checksum = "sha256:3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3"
+
+[conda-packages.linux-x64-musl-baseline."libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda"
+checksum = "sha256:e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4"
+
+[conda-packages.linux-x64-musl-baseline."libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda"
+checksum = "sha256:0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+
+[conda-packages.linux-x64-musl-baseline."llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda"
+checksum = "sha256:eb16b57f96ad8c32cdc40bf0959d4d4ead452aacab83dde3c71068dee8ae8e5b"
+
+[conda-packages.linux-x64-musl-baseline."sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.39-hc4b9eeb_6.conda"
+checksum = "sha256:7d235e4337f122f3439d0196e1c1c6e715a5b88fcbf24f944510186c84168e45"
+
+[conda-packages.linux-x64-musl-baseline."tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda"
+checksum = "sha256:2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+
+[conda-packages.linux-x64-musl-baseline."zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda"
+checksum = "sha256:47d682b9f6d6ec9eb1a6e6c3e75ea6273e899e78fb7fc59f81d39745009fbc60"
+
+[conda-packages.macos-arm64."ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda"
+checksum = "sha256:8c104262bf331b14478e36c6cedd63b558d4b7ff96f218742a91878353edeed1"
+
+[conda-packages.macos-arm64."cctools-1030.6.3-llvm23_1_h54b4f4b_7@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/cctools-1030.6.3-llvm23_1_h54b4f4b_7.conda"
+checksum = "sha256:8381a7ec65cab8a622afab728785121f36b564e20e0dc99e0059425ee0f755c3"
+
+[conda-packages.macos-arm64."cctools_impl_osx-arm64-1030.6.3-llvm23_1_hf5e010b_7@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/cctools_impl_osx-arm64-1030.6.3-llvm23_1_hf5e010b_7.conda"
+checksum = "sha256:c1382d863b5c16de1d90779e861144fa6c6b91505e03a93ef27c46c039395b12"
+
+[conda-packages.macos-arm64."clang-23-23.1.5-default_hf8b46ca_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/clang-23-23.1.5-default_hf8b46ca_0.conda"
+checksum = "sha256:93742f3383edf1f7dc379871df9d5c8337d4c6d7cd7b2e8418b92ddc234b6bf1"
+
+[conda-packages.macos-arm64."clang_impl_osx-arm64-23.1.5-default_h8bbc02d_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/clang_impl_osx-arm64-23.1.5-default_h8bbc02d_0.conda"
+checksum = "sha256:bf3ac6a17bbaa2ae9011c9bf9e8e4ba10000876ece755cdcb5682e9c6311a72e"
+
+[conda-packages.macos-arm64."compiler-rt-23.1.5-hce30654_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/compiler-rt-23.1.5-hce30654_0.conda"
+checksum = "sha256:72872654809e94ca8c40c1e079dc09672a9d345612bab8d0a3a3bbf107f15861"
+
+[conda-packages.macos-arm64."compiler-rt23-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/compiler-rt23-23.1.5-hdb3d66b_0.conda"
+checksum = "sha256:c784967564de556c668be397ac3a9e6c743dbc8a1efc31dc117399185dee0621"
+
+[conda-packages.macos-arm64."compiler-rt23_osx-arm64-23.1.5-hb8825d9_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_osx-arm64-23.1.5-hb8825d9_0.conda"
+checksum = "sha256:3c3e19ea5a1832bc4febca044df2f5b5b09d7121c4d1b9e3fb8f7287bc181cf2"
+
+[conda-packages.macos-arm64."compiler-rt_osx-arm64-23.1.5-hce30654_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_osx-arm64-23.1.5-hce30654_0.conda"
+checksum = "sha256:7805614e4bdb6087aaa21889cffb7db904768b8d87bc208556f67ae424ef893c"
+
+[conda-packages.macos-arm64."ld64-956.6-llvm23_1_hd841b0c_7@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/ld64-956.6-llvm23_1_hd841b0c_7.conda"
+checksum = "sha256:e2962e93cc136cecf410e0b2831d3121620074e3cca992a6707f8bff09b8bdc5"
+
+[conda-packages.macos-arm64."ld64_osx-arm64-956.6-llvm23_1_hc8058f9_7@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/ld64_osx-arm64-956.6-llvm23_1_hc8058f9_7.conda"
+checksum = "sha256:645c246e045af89a6c710964f9f7a1e4a83e0e2cad38e21ffd005eca3553f044"
+
+[conda-packages.macos-arm64."libclang-cpp23.1-23.1.5-default_h8bbc02d_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libclang-cpp23.1-23.1.5-default_h8bbc02d_0.conda"
+checksum = "sha256:64fa0320233ace12b0cca4b4353fe4ca18df6231e1918b44a32b70873c308e6b"
+
+[conda-packages.macos-arm64."libcompiler-rt-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libcompiler-rt-23.1.5-hdb3d66b_0.conda"
+checksum = "sha256:15986a0792684012dcb1dadfbc10e3c50dc208f6e2ebff4f4b122899830b543b"
+
+[conda-packages.macos-arm64."libcxx-23.1.7-hc645fd0_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libcxx-23.1.7-hc645fd0_0.conda"
+checksum = "sha256:16f8f5fff8f2c67b46309dff79388bcb0967790dca51204cf4e862bad80e0964"
+
+[conda-packages.macos-arm64."libiconv-1.18-he4c29f2_3@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libiconv-1.18-he4c29f2_3.conda"
+checksum = "sha256:689a14968267f2f97c07112fca5636e7d756036b9aee969911267c20bd3eea1f"
+
+[conda-packages.macos-arm64."libllvm23-23.1.5-h759d1ac_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libllvm23-23.1.5-h759d1ac_0.conda"
+checksum = "sha256:9288fdfba716a08aa6dca482a180ebf1bcf1cd1573d479b92e39d6c7cf97b412"
+
+[conda-packages.macos-arm64."liblzma-5.8.5-hd9a3630_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/liblzma-5.8.5-hd9a3630_0.conda"
+checksum = "sha256:f56c8d1f6e7ec1bc37642a5c9d00f161320130f0f496d9a552d8b4d3a548d601"
+
+[conda-packages.macos-arm64."libsigtool-0.1.3-h9e94f85_2@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libsigtool-0.1.3-h9e94f85_2.conda"
+checksum = "sha256:bd5aa53f6c18098efa3ca773fcaf033b6ab7808a464805b13fc250e2f0331d06"
+
+[conda-packages.macos-arm64."libxml2-16-2.15.4-h01de95e_2@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libxml2-16-2.15.4-h01de95e_2.conda"
+checksum = "sha256:e218a354fe2f9887d595aa76b0c8a2ce9659a249fbc0d176f7291731526b8e18"
+
+[conda-packages.macos-arm64."libxml2-2.15.4-hbf2ecac_2@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libxml2-2.15.4-hbf2ecac_2.conda"
+checksum = "sha256:a338c001197e1c044c3a73ef0d090f94909a7fbfff762994387285f50321f311"
+
+[conda-packages.macos-arm64."libzlib-1.3.2-hd9a3630_4@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/libzlib-1.3.2-hd9a3630_4.conda"
+checksum = "sha256:0e4f1c06ab6a229b88e87ae0bb0359303cd6ee0d61e26bdeb93fd63e4c321d6e"
+
+[conda-packages.macos-arm64."llvm-openmp-23.1.7-ha11b98b_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-openmp-23.1.7-ha11b98b_0.conda"
+checksum = "sha256:dab8d391ac3e5f1fcc4ed03fa6a15a44063a578a0fc8f6c8b914a506e987239b"
+
+[conda-packages.macos-arm64."llvm-tools-23-23.1.5-h79441dc_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-23-23.1.5-h79441dc_0.conda"
+checksum = "sha256:e79c2c30133f6187b87534d191f69f6d9a51478c40a63c7605794c790e4599ac"
+
+[conda-packages.macos-arm64."llvm-tools-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-23.1.5-hdb3d66b_0.conda"
+checksum = "sha256:f0d66a877aa39288bc77cfedf86d1ab976a5f2534b5bc9f1899610528d25f62c"
+
+[conda-packages.macos-arm64."ncurses-6.6-he64c551_1@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/ncurses-6.6-he64c551_1.conda"
+checksum = "sha256:7024a48c8c0d0114ed4ab53c76bf9275d50e91ba7cea367a9aead638d3c29c68"
+
+[conda-packages.macos-arm64."openssl-4.1.1-hbc83236_0@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/openssl-4.1.1-hbc83236_0.conda"
+checksum = "sha256:d3aa1378466c6b31acbbeaada4bbe61ed6cc7ceed6f4f57d4c3ee9fb5b8189e8"
+
+[conda-packages.macos-arm64."sigtool-codesign-0.1.3-h9e94f85_2@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h9e94f85_2.conda"
+checksum = "sha256:26d26969bfb90c92d4ab9f0a88bbc151643ce8e0e6e5b78705900bd42a43713d"
+
+[conda-packages.macos-arm64."tapi-1600.0.11.8-hb561403_4@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/tapi-1600.0.11.8-hb561403_4.conda"
+checksum = "sha256:6effea9587f049e702c838e8e57d98ac92b89ca1f3f1edd51c78dd252d24e83b"
+
+[conda-packages.macos-arm64."zstd-1.5.7-hf451053_7@c1b73878875fcef502c3d18f6926f84c"]
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda"
+checksum = "sha256:da867f5092eb0cb746d353694f0098031fd9817a4ce7d5743121209ae0f406ca"
+
+[conda-packages.macos-x64."ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda"
+checksum = "sha256:8c104262bf331b14478e36c6cedd63b558d4b7ff96f218742a91878353edeed1"
+
+[conda-packages.macos-x64."cctools-1030.6.3-llvm23_1_h254e556_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/cctools-1030.6.3-llvm23_1_h254e556_7.conda"
+checksum = "sha256:9c667b107eba99f8d6a4cfe352b949996a97e1c79d75710af33977c1262ab61e"
+
+[conda-packages.macos-x64."cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7.conda"
+checksum = "sha256:c79ab3e17cdf217578aed2ce4d46dc87cd8849569fd238b37b59d595aab1f00c"
+
+[conda-packages.macos-x64."clang-23-23.1.5-default_hd4d7be2_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang-23-23.1.5-default_hd4d7be2_0.conda"
+checksum = "sha256:45f2f42e6a8ec34219a4d7956bf3e504e2c9e1a1c2bea0402a5443332d8e24d4"
+
+[conda-packages.macos-x64."clang_impl_osx-64-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang_impl_osx-64-23.1.5-default_hae96fce_0.conda"
+checksum = "sha256:a1b928b8a7bdf83eebd1c7c16aad46f24f7e72fb0d91d5987829898143a39fc0"
+
+[conda-packages.macos-x64."compiler-rt-23.1.5-h694c41f_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/compiler-rt-23.1.5-h694c41f_0.conda"
+checksum = "sha256:3067edfc632a47d7f6a89e515fc1afe16dcee118061215084147a495420f0501"
+
+[conda-packages.macos-x64."compiler-rt23-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/compiler-rt23-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:5c12b694dc5904aae75d2d106d436749e540dd24bf563af6fcdd70000ecf58b3"
+
+[conda-packages.macos-x64."compiler-rt23_osx-64-23.1.5-h8d5f570_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_osx-64-23.1.5-h8d5f570_0.conda"
+checksum = "sha256:b806068813e56eaa793ad867622ac77984168f08abf6c60baef4c2949a9269b9"
+
+[conda-packages.macos-x64."compiler-rt_osx-64-23.1.5-h694c41f_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_osx-64-23.1.5-h694c41f_0.conda"
+checksum = "sha256:6a9b4222f0be6c4b8678b01dc0af45568428d27ced3db48c61085d07a2fe0b95"
+
+[conda-packages.macos-x64."icu-79.1-py314h75928e5_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/icu-79.1-py314h75928e5_0.conda"
+checksum = "sha256:7fa4934226d42b1afb09734dc6269b1e03d15693568fbdc672e95e67e3bb24b9"
+
+[conda-packages.macos-x64."ld64-956.6-llvm23_1_h0b736ef_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ld64-956.6-llvm23_1_h0b736ef_7.conda"
+checksum = "sha256:4161da3ac2880179f9cb5e103824f8cced704499937bc689d605c5d33bf55aa1"
+
+[conda-packages.macos-x64."ld64_osx-64-956.6-llvm23_1_h484b24f_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ld64_osx-64-956.6-llvm23_1_h484b24f_7.conda"
+checksum = "sha256:f90253846de7b7e6d9871bffdf9d86e3d0ef166a5f784c935c036caffc5f6222"
+
+[conda-packages.macos-x64."libclang-cpp23.1-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libclang-cpp23.1-23.1.5-default_hae96fce_0.conda"
+checksum = "sha256:e551483a88bb07816787b52796b9cb9c0ed4c681ba01a90bc915d2d9ed8b6b96"
+
+[conda-packages.macos-x64."libcompiler-rt-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libcompiler-rt-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:6bcca4d11e2d6c5a3bd8ad8d35f1096f76624debca7a1242f99b0139dff1ed35"
+
+[conda-packages.macos-x64."libcxx-23.1.7-h88b51c2_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libcxx-23.1.7-h88b51c2_0.conda"
+checksum = "sha256:6c6399d61bc61263ef82a345d2672e3a03745d94d2d5dea3e3a1df2e3baae772"
+
+[conda-packages.macos-x64."libiconv-1.18-h4ae439b_3@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libiconv-1.18-h4ae439b_3.conda"
+checksum = "sha256:2389e03a58ed0f5e8f2469eb4d4ba80d0af378b38854ae5eee65e5b641244082"
+
+[conda-packages.macos-x64."libllvm23-23.1.5-hd11396f_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libllvm23-23.1.5-hd11396f_0.conda"
+checksum = "sha256:b91a9c4e827d057d1a8bae46d3a4d75835dfbcdd23ae3dac43623ab29ea3206f"
+
+[conda-packages.macos-x64."liblzma-5.8.5-ha1762fc_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/liblzma-5.8.5-ha1762fc_0.conda"
+checksum = "sha256:f3239ace7b17f953b8e736d20e3c0f6ca6cd560bbcd75f9f37c96c9c4b97ff4f"
+
+[conda-packages.macos-x64."libsigtool-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libsigtool-0.1.3-h52da363_2.conda"
+checksum = "sha256:1e8081c902412814a76ab9e06a361eff803fa4e6408934217913734bd1ef88ee"
+
+[conda-packages.macos-x64."libxml2-16-2.15.4-h80a421c_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libxml2-16-2.15.4-h80a421c_2.conda"
+checksum = "sha256:5aec985f2a46eee0293a8dcfb0432d2b52962cf713341268e838dc50a915eba6"
+
+[conda-packages.macos-x64."libxml2-2.15.4-h10ed765_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libxml2-2.15.4-h10ed765_2.conda"
+checksum = "sha256:3acf83af93c57310487df479618bc0ba9ea6a9cd028f43081a4293aff00e1012"
+
+[conda-packages.macos-x64."libzlib-1.3.2-ha1762fc_4@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libzlib-1.3.2-ha1762fc_4.conda"
+checksum = "sha256:6251fd09aed83011533d5ad3aa5ea3734a4f6bf930284129bc95c7963cb45e05"
+
+[conda-packages.macos-x64."llvm-openmp-23.1.7-h6158462_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda"
+checksum = "sha256:127c799086f485fb6d742cd15d6c0645b490d5ceb49da0a007a6822578f38fc1"
+
+[conda-packages.macos-x64."llvm-tools-23-23.1.5-h36529c3_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-23-23.1.5-h36529c3_0.conda"
+checksum = "sha256:ef0450aceaa5b03794b8e88bc050fc75ae4de6d5f1906a279c12884fb55a574b"
+
+[conda-packages.macos-x64."llvm-tools-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:5cf57a9cb66bb6d8ed1984862afc7067140400e5efae9032de2c37d746f1d8a4"
+
+[conda-packages.macos-x64."ncurses-6.6-hcc0dc9a_1@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ncurses-6.6-hcc0dc9a_1.conda"
+checksum = "sha256:12c1d676b9a0e8109b576672519312c5428308f3f3d7706f8717e2f536d5d9e7"
+
+[conda-packages.macos-x64."openssl-4.1.1-hcf23c39_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/openssl-4.1.1-hcf23c39_0.conda"
+checksum = "sha256:7f11bd831882c7e82fa80319803db6cf2999c54defda2f347a0c1c5bfadb8727"
+
+[conda-packages.macos-x64."sigtool-codesign-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/sigtool-codesign-0.1.3-h52da363_2.conda"
+checksum = "sha256:5bbf88e8e0534cd76dce7e78723fbb5c06d9d769239837fb48aaf1407b1f9515"
+
+[conda-packages.macos-x64."tapi-1600.0.11.8-h44950e2_4@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/tapi-1600.0.11.8-h44950e2_4.conda"
+checksum = "sha256:045e62838ec78ad75974552ebeeccbee5a4a843272da47c7a67e99fd9cc25d8d"
+
+[conda-packages.macos-x64."zstd-1.5.7-hbc1a06c_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda"
+checksum = "sha256:5277886d9704a624dc9b79ac985861e1e431bdb39a57c082507ab577a138ec6c"
+
+[conda-packages.macos-x64-baseline."ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda"
+checksum = "sha256:8c104262bf331b14478e36c6cedd63b558d4b7ff96f218742a91878353edeed1"
+
+[conda-packages.macos-x64-baseline."cctools-1030.6.3-llvm23_1_h254e556_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/cctools-1030.6.3-llvm23_1_h254e556_7.conda"
+checksum = "sha256:9c667b107eba99f8d6a4cfe352b949996a97e1c79d75710af33977c1262ab61e"
+
+[conda-packages.macos-x64-baseline."cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7.conda"
+checksum = "sha256:c79ab3e17cdf217578aed2ce4d46dc87cd8849569fd238b37b59d595aab1f00c"
+
+[conda-packages.macos-x64-baseline."clang-23-23.1.5-default_hd4d7be2_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang-23-23.1.5-default_hd4d7be2_0.conda"
+checksum = "sha256:45f2f42e6a8ec34219a4d7956bf3e504e2c9e1a1c2bea0402a5443332d8e24d4"
+
+[conda-packages.macos-x64-baseline."clang_impl_osx-64-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang_impl_osx-64-23.1.5-default_hae96fce_0.conda"
+checksum = "sha256:a1b928b8a7bdf83eebd1c7c16aad46f24f7e72fb0d91d5987829898143a39fc0"
+
+[conda-packages.macos-x64-baseline."compiler-rt-23.1.5-h694c41f_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/compiler-rt-23.1.5-h694c41f_0.conda"
+checksum = "sha256:3067edfc632a47d7f6a89e515fc1afe16dcee118061215084147a495420f0501"
+
+[conda-packages.macos-x64-baseline."compiler-rt23-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/compiler-rt23-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:5c12b694dc5904aae75d2d106d436749e540dd24bf563af6fcdd70000ecf58b3"
+
+[conda-packages.macos-x64-baseline."compiler-rt23_osx-64-23.1.5-h8d5f570_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_osx-64-23.1.5-h8d5f570_0.conda"
+checksum = "sha256:b806068813e56eaa793ad867622ac77984168f08abf6c60baef4c2949a9269b9"
+
+[conda-packages.macos-x64-baseline."compiler-rt_osx-64-23.1.5-h694c41f_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt_osx-64-23.1.5-h694c41f_0.conda"
+checksum = "sha256:6a9b4222f0be6c4b8678b01dc0af45568428d27ced3db48c61085d07a2fe0b95"
+
+[conda-packages.macos-x64-baseline."icu-79.1-py314h75928e5_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/icu-79.1-py314h75928e5_0.conda"
+checksum = "sha256:7fa4934226d42b1afb09734dc6269b1e03d15693568fbdc672e95e67e3bb24b9"
+
+[conda-packages.macos-x64-baseline."ld64-956.6-llvm23_1_h0b736ef_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ld64-956.6-llvm23_1_h0b736ef_7.conda"
+checksum = "sha256:4161da3ac2880179f9cb5e103824f8cced704499937bc689d605c5d33bf55aa1"
+
+[conda-packages.macos-x64-baseline."ld64_osx-64-956.6-llvm23_1_h484b24f_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ld64_osx-64-956.6-llvm23_1_h484b24f_7.conda"
+checksum = "sha256:f90253846de7b7e6d9871bffdf9d86e3d0ef166a5f784c935c036caffc5f6222"
+
+[conda-packages.macos-x64-baseline."libclang-cpp23.1-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libclang-cpp23.1-23.1.5-default_hae96fce_0.conda"
+checksum = "sha256:e551483a88bb07816787b52796b9cb9c0ed4c681ba01a90bc915d2d9ed8b6b96"
+
+[conda-packages.macos-x64-baseline."libcompiler-rt-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libcompiler-rt-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:6bcca4d11e2d6c5a3bd8ad8d35f1096f76624debca7a1242f99b0139dff1ed35"
+
+[conda-packages.macos-x64-baseline."libcxx-23.1.7-h88b51c2_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libcxx-23.1.7-h88b51c2_0.conda"
+checksum = "sha256:6c6399d61bc61263ef82a345d2672e3a03745d94d2d5dea3e3a1df2e3baae772"
+
+[conda-packages.macos-x64-baseline."libiconv-1.18-h4ae439b_3@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libiconv-1.18-h4ae439b_3.conda"
+checksum = "sha256:2389e03a58ed0f5e8f2469eb4d4ba80d0af378b38854ae5eee65e5b641244082"
+
+[conda-packages.macos-x64-baseline."libllvm23-23.1.5-hd11396f_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libllvm23-23.1.5-hd11396f_0.conda"
+checksum = "sha256:b91a9c4e827d057d1a8bae46d3a4d75835dfbcdd23ae3dac43623ab29ea3206f"
+
+[conda-packages.macos-x64-baseline."liblzma-5.8.5-ha1762fc_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/liblzma-5.8.5-ha1762fc_0.conda"
+checksum = "sha256:f3239ace7b17f953b8e736d20e3c0f6ca6cd560bbcd75f9f37c96c9c4b97ff4f"
+
+[conda-packages.macos-x64-baseline."libsigtool-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libsigtool-0.1.3-h52da363_2.conda"
+checksum = "sha256:1e8081c902412814a76ab9e06a361eff803fa4e6408934217913734bd1ef88ee"
+
+[conda-packages.macos-x64-baseline."libxml2-16-2.15.4-h80a421c_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libxml2-16-2.15.4-h80a421c_2.conda"
+checksum = "sha256:5aec985f2a46eee0293a8dcfb0432d2b52962cf713341268e838dc50a915eba6"
+
+[conda-packages.macos-x64-baseline."libxml2-2.15.4-h10ed765_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libxml2-2.15.4-h10ed765_2.conda"
+checksum = "sha256:3acf83af93c57310487df479618bc0ba9ea6a9cd028f43081a4293aff00e1012"
+
+[conda-packages.macos-x64-baseline."libzlib-1.3.2-ha1762fc_4@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/libzlib-1.3.2-ha1762fc_4.conda"
+checksum = "sha256:6251fd09aed83011533d5ad3aa5ea3734a4f6bf930284129bc95c7963cb45e05"
+
+[conda-packages.macos-x64-baseline."llvm-openmp-23.1.7-h6158462_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda"
+checksum = "sha256:127c799086f485fb6d742cd15d6c0645b490d5ceb49da0a007a6822578f38fc1"
+
+[conda-packages.macos-x64-baseline."llvm-tools-23-23.1.5-h36529c3_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-23-23.1.5-h36529c3_0.conda"
+checksum = "sha256:ef0450aceaa5b03794b8e88bc050fc75ae4de6d5f1906a279c12884fb55a574b"
+
+[conda-packages.macos-x64-baseline."llvm-tools-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-23.1.5-h8c1e6b9_0.conda"
+checksum = "sha256:5cf57a9cb66bb6d8ed1984862afc7067140400e5efae9032de2c37d746f1d8a4"
+
+[conda-packages.macos-x64-baseline."ncurses-6.6-hcc0dc9a_1@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/ncurses-6.6-hcc0dc9a_1.conda"
+checksum = "sha256:12c1d676b9a0e8109b576672519312c5428308f3f3d7706f8717e2f536d5d9e7"
+
+[conda-packages.macos-x64-baseline."openssl-4.1.1-hcf23c39_0@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/openssl-4.1.1-hcf23c39_0.conda"
+checksum = "sha256:7f11bd831882c7e82fa80319803db6cf2999c54defda2f347a0c1c5bfadb8727"
+
+[conda-packages.macos-x64-baseline."sigtool-codesign-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/sigtool-codesign-0.1.3-h52da363_2.conda"
+checksum = "sha256:5bbf88e8e0534cd76dce7e78723fbb5c06d9d769239837fb48aaf1407b1f9515"
+
+[conda-packages.macos-x64-baseline."tapi-1600.0.11.8-h44950e2_4@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/tapi-1600.0.11.8-h44950e2_4.conda"
+checksum = "sha256:045e62838ec78ad75974552ebeeccbee5a4a843272da47c7a67e99fd9cc25d8d"
+
+[conda-packages.macos-x64-baseline."zstd-1.5.7-hbc1a06c_7@981feda30d3822e8472ce1f0b2a75abb"]
+url = "https://conda.anaconda.org/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda"
+checksum = "sha256:5277886d9704a624dc9b79ac985861e1e431bdb39a57c082507ab577a138ec6c"
+
+[conda-packages.windows-x64."clang-23-23.1.5-default_hacd6ee9_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/clang-23-23.1.5-default_hacd6ee9_0.conda"
+checksum = "sha256:4ca620d93bb2c430b07fce92c7eee3d0b8fadbfc0f4298ad86cf87d3c836f154"
+
+[conda-packages.windows-x64."compiler-rt23-23.1.5-h49e36cd_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/compiler-rt23-23.1.5-h49e36cd_0.conda"
+checksum = "sha256:987ce08f72f5da202655df0e0ca4d59811628c48ae5e294e8440b5d7a582544d"
+
+[conda-packages.windows-x64."compiler-rt23_win-64-23.1.5-h49e36cd_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_win-64-23.1.5-h49e36cd_0.conda"
+checksum = "sha256:3cce4d724b352ca4348073f8716dd5e633c3bfd7d36cd69fca2202468fdf3d5d"
+
+[conda-packages.windows-x64."icu-79.1-h5112557_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/icu-79.1-h5112557_0.conda"
+checksum = "sha256:f5ffc5548ff51e7fb8949eca909b919ff465401f8d8a79f5fec1d11f9d27b832"
+
+[conda-packages.windows-x64."libiconv-1.18-hc1393d2_3@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libiconv-1.18-hc1393d2_3.conda"
+checksum = "sha256:35e04e3ddac7720fc7c550a1c9f998604299d6a7bd1f3ec9b2825d825061daa2"
+
+[conda-packages.windows-x64."liblzma-5.8.5-h6590445_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.5-h6590445_0.conda"
+checksum = "sha256:c8704a72b5f515d1d952fcc0b9ded8c1b525b67443dd3968c7b382aecede0345"
+
+[conda-packages.windows-x64."libxml2-16-2.15.4-hff74698_2@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libxml2-16-2.15.4-hff74698_2.conda"
+checksum = "sha256:644c4dacc70fdeba91fb073789d9efbcdb2442d389c0489764f0dede226a8849"
+
+[conda-packages.windows-x64."libxml2-2.15.4-hf08daa0_2@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libxml2-2.15.4-hf08daa0_2.conda"
+checksum = "sha256:0679c5b2c00c2f11ce416de0e88a4bfb5a9f8a511cff30d9d33d442b3d55cea9"
+
+[conda-packages.windows-x64."libzlib-1.3.2-h6590445_4@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-h6590445_4.conda"
+checksum = "sha256:49fabae8c6e54e79121eebd0e627f564c6680ae7b7c8bf8c49a604f3002a8a42"
+
+[conda-packages.windows-x64."llvm-openmp-23.1.7-ha52be66_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda"
+checksum = "sha256:1061b2e62b871b6b4849ec434ebd0f51381a399bf74ee83af57cefd4acd947a5"
+
+[conda-packages.windows-x64."ucrt-10.0.28000.0-h57928b3_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda"
+checksum = "sha256:46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77"
+
+[conda-packages.windows-x64."vc-14.5-h17caf24_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc-14.5-h17caf24_46.conda"
+checksum = "sha256:791a1c2304b9bf130e83e9a2bf623271453d4d1ad3add64aeef573cca9664245"
+
+[conda-packages.windows-x64."vc14_runtime-14.52.37029-h0e191be_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda"
+checksum = "sha256:8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7"
+
+[conda-packages.windows-x64."vcomp14-14.52.37029-h54d7a3b_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda"
+checksum = "sha256:a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8"
+
+[conda-packages.windows-x64."zstd-1.5.7-h534d264_7@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda"
+checksum = "sha256:ca7daae4f218a11fab82cc2857f0ea518ec3f46acec60490485347a4c22c6b3e"
+
+[conda-packages.windows-x64-baseline."clang-23-23.1.5-default_hacd6ee9_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/clang-23-23.1.5-default_hacd6ee9_0.conda"
+checksum = "sha256:4ca620d93bb2c430b07fce92c7eee3d0b8fadbfc0f4298ad86cf87d3c836f154"
+
+[conda-packages.windows-x64-baseline."compiler-rt23-23.1.5-h49e36cd_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/compiler-rt23-23.1.5-h49e36cd_0.conda"
+checksum = "sha256:987ce08f72f5da202655df0e0ca4d59811628c48ae5e294e8440b5d7a582544d"
+
+[conda-packages.windows-x64-baseline."compiler-rt23_win-64-23.1.5-h49e36cd_0@18d15a582b33db35de5b9b2165de46b2"]
+url = "https://conda.anaconda.org/conda-forge/noarch/compiler-rt23_win-64-23.1.5-h49e36cd_0.conda"
+checksum = "sha256:3cce4d724b352ca4348073f8716dd5e633c3bfd7d36cd69fca2202468fdf3d5d"
+
+[conda-packages.windows-x64-baseline."icu-79.1-h5112557_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/icu-79.1-h5112557_0.conda"
+checksum = "sha256:f5ffc5548ff51e7fb8949eca909b919ff465401f8d8a79f5fec1d11f9d27b832"
+
+[conda-packages.windows-x64-baseline."libiconv-1.18-hc1393d2_3@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libiconv-1.18-hc1393d2_3.conda"
+checksum = "sha256:35e04e3ddac7720fc7c550a1c9f998604299d6a7bd1f3ec9b2825d825061daa2"
+
+[conda-packages.windows-x64-baseline."liblzma-5.8.5-h6590445_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.5-h6590445_0.conda"
+checksum = "sha256:c8704a72b5f515d1d952fcc0b9ded8c1b525b67443dd3968c7b382aecede0345"
+
+[conda-packages.windows-x64-baseline."libxml2-16-2.15.4-hff74698_2@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libxml2-16-2.15.4-hff74698_2.conda"
+checksum = "sha256:644c4dacc70fdeba91fb073789d9efbcdb2442d389c0489764f0dede226a8849"
+
+[conda-packages.windows-x64-baseline."libxml2-2.15.4-hf08daa0_2@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libxml2-2.15.4-hf08daa0_2.conda"
+checksum = "sha256:0679c5b2c00c2f11ce416de0e88a4bfb5a9f8a511cff30d9d33d442b3d55cea9"
+
+[conda-packages.windows-x64-baseline."libzlib-1.3.2-h6590445_4@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-h6590445_4.conda"
+checksum = "sha256:49fabae8c6e54e79121eebd0e627f564c6680ae7b7c8bf8c49a604f3002a8a42"
+
+[conda-packages.windows-x64-baseline."llvm-openmp-23.1.7-ha52be66_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda"
+checksum = "sha256:1061b2e62b871b6b4849ec434ebd0f51381a399bf74ee83af57cefd4acd947a5"
+
+[conda-packages.windows-x64-baseline."ucrt-10.0.28000.0-h57928b3_0@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda"
+checksum = "sha256:46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77"
+
+[conda-packages.windows-x64-baseline."vc-14.5-h17caf24_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc-14.5-h17caf24_46.conda"
+checksum = "sha256:791a1c2304b9bf130e83e9a2bf623271453d4d1ad3add64aeef573cca9664245"
+
+[conda-packages.windows-x64-baseline."vc14_runtime-14.52.37029-h0e191be_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda"
+checksum = "sha256:8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7"
+
+[conda-packages.windows-x64-baseline."vcomp14-14.52.37029-h54d7a3b_46@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda"
+checksum = "sha256:a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8"
+
+[conda-packages.windows-x64-baseline."zstd-1.5.7-h534d264_7@ad2b2c719e3bc119b59a76c9f466fc27"]
+url = "https://conda.anaconda.org/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda"
+checksum = "sha256:ca7daae4f218a11fab82cc2857f0ea518ec3f46acec60490485347a4c22c6b3e"
+
 [[tools."aqua:google/keep-sorted"]]
 version = "0.12.0"
 backend = "aqua:google/keep-sorted"
@@ -271,6 +1411,375 @@ url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900962348"
 version = "0.13.14"
 backend = "cargo:cargo-edit"
 specifiers = ["0.13.14"]
+
+[[tools."cargo:cargo-xwin"]]
+version = "0.23.1"
+backend = "cargo:cargo-xwin"
+specifiers = ["0.23.1"]
+
+[[tools."cargo:cargo-zigbuild"]]
+version = "0.25.1"
+backend = "cargo:cargo-zigbuild"
+specifiers = ["0.25.1"]
+
+[[tools.clang]]
+version = "23.1.5"
+backend = "conda:clang"
+specifiers = ["23.1.5"]
+
+[tools.clang.options]
+channel = "conda-forge"
+
+[tools.clang."platforms.linux-arm64"]
+checksum = "sha256:9749f34badcb4c6634f8332eb2bb32888941ba15c08b5e59b4b21627bca1de1c"
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23.1.5-default_cfg_hb3d88e3_0.conda"
+conda_deps = [
+    "clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "clang-23-23.1.5-default_h8d1ab40_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt-23.1.5-h8af1aa0_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h01b09c7_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt23-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libcompiler-rt-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt23_linux-aarch64-23.1.5-hde6636f_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "binutils-2.46.1-default_hf1166c9_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-aarch64-2.39-h934ec21_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-aarch64-6.12.0-h05a177a_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-hef695bb_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgcc-16.2.0-h205dda4_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libzlib-1.3.2-hef77f89_4@c0a10c7ebd82c33a94bf80669094e8e6",
+    "zstd-1.5.7-h9d15635_7@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libxml2-2.15.4-ha1111c9_2@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libxml2-16-2.15.4-h183574b_2@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libllvm23-23.1.6-h680871c_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "ld_impl_linux-aarch64-2.46.1-default_h1979696_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgomp-16.2.0-h8acb6b2_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libiconv-1.18-h1ea5142_3@c0a10c7ebd82c33a94bf80669094e8e6",
+    "liblzma-5.8.5-h5bc82ec_0@c0a10c7ebd82c33a94bf80669094e8e6",
+]
+
+[tools.clang."platforms.linux-arm64-musl"]
+checksum = "sha256:9749f34badcb4c6634f8332eb2bb32888941ba15c08b5e59b4b21627bca1de1c"
+url = "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23.1.5-default_cfg_hb3d88e3_0.conda"
+conda_deps = [
+    "clang_impl_linux-aarch64-23.1.5-default_h1da1a90_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "clang-23-23.1.5-default_h8d1ab40_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt-23.1.5-h8af1aa0_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt_linux-aarch64-23.1.5-h8af1aa0_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h01b09c7_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt23-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libcompiler-rt-23.1.5-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "compiler-rt23_linux-aarch64-23.1.5-hde6636f_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-hde6636f_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "binutils-2.46.1-default_hf1166c9_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgcc-devel_linux-aarch64-16.2.0-hc0c2482_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-aarch64-2.39-h934ec21_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-aarch64-6.12.0-h05a177a_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-hef695bb_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgcc-16.2.0-h205dda4_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libzlib-1.3.2-hef77f89_4@c0a10c7ebd82c33a94bf80669094e8e6",
+    "zstd-1.5.7-h9d15635_7@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libxml2-2.15.4-ha1111c9_2@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libxml2-16-2.15.4-h183574b_2@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libllvm23-23.1.6-h680871c_0@c0a10c7ebd82c33a94bf80669094e8e6",
+    "binutils_impl_linux-aarch64-2.46.1-default_h5f4c503_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "ld_impl_linux-aarch64-2.46.1-default_h1979696_103@c0a10c7ebd82c33a94bf80669094e8e6",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libgomp-16.2.0-h8acb6b2_10@c0a10c7ebd82c33a94bf80669094e8e6",
+    "libiconv-1.18-h1ea5142_3@c0a10c7ebd82c33a94bf80669094e8e6",
+    "liblzma-5.8.5-h5bc82ec_0@c0a10c7ebd82c33a94bf80669094e8e6",
+]
+
+[tools.clang."platforms.linux-x64"]
+checksum = "sha256:d5697f017256779b3637afbeb5856c820c1ee86885e9a7f95b8ccba0368c3210"
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23.1.5-default_cfg_hce2c01c_0.conda"
+conda_deps = [
+    "clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f",
+    "libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f",
+]
+
+[tools.clang."platforms.linux-x64-baseline"]
+checksum = "sha256:d5697f017256779b3637afbeb5856c820c1ee86885e9a7f95b8ccba0368c3210"
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23.1.5-default_cfg_hce2c01c_0.conda"
+conda_deps = [
+    "clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f",
+    "libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f",
+]
+
+[tools.clang."platforms.linux-x64-musl"]
+checksum = "sha256:d5697f017256779b3637afbeb5856c820c1ee86885e9a7f95b8ccba0368c3210"
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23.1.5-default_cfg_hce2c01c_0.conda"
+conda_deps = [
+    "clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f",
+    "libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f",
+]
+
+[tools.clang."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:d5697f017256779b3637afbeb5856c820c1ee86885e9a7f95b8ccba0368c3210"
+url = "https://conda.anaconda.org/conda-forge/linux-64/clang-23.1.5-default_cfg_hce2c01c_0.conda"
+conda_deps = [
+    "clang_impl_linux-64-23.1.5-default_h0ac797d_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "clang-23-23.1.5-default_h782a7a8_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt-23.1.5-ha770c72_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt_linux-64-23.1.5-ha770c72_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h0acdd01_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libcompiler-rt-23.1.5-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "compiler-rt23_linux-64-23.1.5-h0e38de2_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h7148c6a_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils-2.46.1-default_h4852527_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-devel_linux-64-16.2.0-he3ce08f_110@18d15a582b33db35de5b9b2165de46b2",
+    "sysroot_linux-64-2.39-hc4b9eeb_6@18d15a582b33db35de5b9b2165de46b2",
+    "kernel-headers_linux-64-6.12.0-he073ed8_6@18d15a582b33db35de5b9b2165de46b2",
+    "libstdcxx-16.2.0-h934c35e_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgcc-16.2.0-ha9f2e26_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-2.15.4-he62e462_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "libxml2-16-2.15.4-h8e18bcb_2@5ccb58a007fe5626d5765256a0c18b6f",
+    "zstd-1.5.7-hb78ec9c_7@5ccb58a007fe5626d5765256a0c18b6f",
+    "libllvm23-23.1.6-h474f4eb_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "binutils_impl_linux-64-2.46.1-default_hfdba357_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "ld_impl_linux-64-2.46.1-default_hbd61a6d_103@5ccb58a007fe5626d5765256a0c18b6f",
+    "tzdata-2026e-h5d301ff_0@18d15a582b33db35de5b9b2165de46b2",
+    "_openmp_mutex-4.5-20_gnu@5ccb58a007fe5626d5765256a0c18b6f",
+    "libgomp-16.2.0-he0feb66_10@5ccb58a007fe5626d5765256a0c18b6f",
+    "liblzma-5.8.5-h7cc23a3_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "icu-79.1-py314hb486520_0@5ccb58a007fe5626d5765256a0c18b6f",
+    "libiconv-1.18-h0cb94f2_3@5ccb58a007fe5626d5765256a0c18b6f",
+]
+
+[tools.clang."platforms.macos-arm64"]
+checksum = "sha256:eddf0e4c97f3613522dd3cc65e984f5f11cd3dfac773531ba7b958978d1dd0ea"
+url = "https://conda.anaconda.org/conda-forge/osx-arm64/clang-23.1.5-default_cfg_hb04f594_0.conda"
+conda_deps = [
+    "llvm-tools-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c",
+    "clang_impl_osx-arm64-23.1.5-default_h8bbc02d_0@c1b73878875fcef502c3d18f6926f84c",
+    "clang-23-23.1.5-default_hf8b46ca_0@c1b73878875fcef502c3d18f6926f84c",
+    "llvm-tools-23-23.1.5-h79441dc_0@c1b73878875fcef502c3d18f6926f84c",
+    "libllvm23-23.1.5-h759d1ac_0@c1b73878875fcef502c3d18f6926f84c",
+    "compiler-rt-23.1.5-hce30654_0@c1b73878875fcef502c3d18f6926f84c",
+    "compiler-rt_osx-arm64-23.1.5-hce30654_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_h8bbc02d_0@c1b73878875fcef502c3d18f6926f84c",
+    "compiler-rt23-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c",
+    "libcompiler-rt-23.1.5-hdb3d66b_0@c1b73878875fcef502c3d18f6926f84c",
+    "compiler-rt23_osx-arm64-23.1.5-hb8825d9_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-ha11b98b_0@c1b73878875fcef502c3d18f6926f84c",
+    "ld64_osx-arm64-956.6-llvm23_1_hc8058f9_7@c1b73878875fcef502c3d18f6926f84c",
+    "ld64-956.6-llvm23_1_hd841b0c_7@c1b73878875fcef502c3d18f6926f84c",
+    "cctools-1030.6.3-llvm23_1_h54b4f4b_7@c1b73878875fcef502c3d18f6926f84c",
+    "cctools_impl_osx-arm64-1030.6.3-llvm23_1_hf5e010b_7@c1b73878875fcef502c3d18f6926f84c",
+    "libzlib-1.3.2-hd9a3630_4@c1b73878875fcef502c3d18f6926f84c",
+    "libcxx-23.1.7-hc645fd0_0@c1b73878875fcef502c3d18f6926f84c",
+    "libxml2-2.15.4-hbf2ecac_2@c1b73878875fcef502c3d18f6926f84c",
+    "libxml2-16-2.15.4-h01de95e_2@c1b73878875fcef502c3d18f6926f84c",
+    "zstd-1.5.7-hf451053_7@c1b73878875fcef502c3d18f6926f84c",
+    "sigtool-codesign-0.1.3-h9e94f85_2@c1b73878875fcef502c3d18f6926f84c",
+    "openssl-4.1.1-hbc83236_0@c1b73878875fcef502c3d18f6926f84c",
+    "libsigtool-0.1.3-h9e94f85_2@c1b73878875fcef502c3d18f6926f84c",
+    "tapi-1600.0.11.8-hb561403_4@c1b73878875fcef502c3d18f6926f84c",
+    "liblzma-5.8.5-hd9a3630_0@c1b73878875fcef502c3d18f6926f84c",
+    "libiconv-1.18-he4c29f2_3@c1b73878875fcef502c3d18f6926f84c",
+    "ncurses-6.6-he64c551_1@c1b73878875fcef502c3d18f6926f84c",
+    "ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2",
+]
+
+[tools.clang."platforms.macos-x64"]
+checksum = "sha256:4629a813c5215de411779a58bb44ba8e1910986cc42b5ed1f8defd969b254a43"
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang-23.1.5-default_cfg_h9fcda95_0.conda"
+conda_deps = [
+    "llvm-tools-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "clang_impl_osx-64-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb",
+    "clang-23-23.1.5-default_hd4d7be2_0@981feda30d3822e8472ce1f0b2a75abb",
+    "llvm-tools-23-23.1.5-h36529c3_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libllvm23-23.1.5-hd11396f_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt-23.1.5-h694c41f_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt_osx-64-23.1.5-h694c41f_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt23-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libcompiler-rt-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt23_osx-64-23.1.5-h8d5f570_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h6158462_0@981feda30d3822e8472ce1f0b2a75abb",
+    "ld64_osx-64-956.6-llvm23_1_h484b24f_7@981feda30d3822e8472ce1f0b2a75abb",
+    "ld64-956.6-llvm23_1_h0b736ef_7@981feda30d3822e8472ce1f0b2a75abb",
+    "cctools-1030.6.3-llvm23_1_h254e556_7@981feda30d3822e8472ce1f0b2a75abb",
+    "cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7@981feda30d3822e8472ce1f0b2a75abb",
+    "libzlib-1.3.2-ha1762fc_4@981feda30d3822e8472ce1f0b2a75abb",
+    "libcxx-23.1.7-h88b51c2_0@981feda30d3822e8472ce1f0b2a75abb",
+    "zstd-1.5.7-hbc1a06c_7@981feda30d3822e8472ce1f0b2a75abb",
+    "libxml2-2.15.4-h10ed765_2@981feda30d3822e8472ce1f0b2a75abb",
+    "libxml2-16-2.15.4-h80a421c_2@981feda30d3822e8472ce1f0b2a75abb",
+    "sigtool-codesign-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb",
+    "openssl-4.1.1-hcf23c39_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libsigtool-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb",
+    "tapi-1600.0.11.8-h44950e2_4@981feda30d3822e8472ce1f0b2a75abb",
+    "liblzma-5.8.5-ha1762fc_0@981feda30d3822e8472ce1f0b2a75abb",
+    "icu-79.1-py314h75928e5_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libiconv-1.18-h4ae439b_3@981feda30d3822e8472ce1f0b2a75abb",
+    "ncurses-6.6-hcc0dc9a_1@981feda30d3822e8472ce1f0b2a75abb",
+    "ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2",
+]
+
+[tools.clang."platforms.macos-x64-baseline"]
+checksum = "sha256:4629a813c5215de411779a58bb44ba8e1910986cc42b5ed1f8defd969b254a43"
+url = "https://conda.anaconda.org/conda-forge/osx-64/clang-23.1.5-default_cfg_h9fcda95_0.conda"
+conda_deps = [
+    "llvm-tools-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "clang_impl_osx-64-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb",
+    "clang-23-23.1.5-default_hd4d7be2_0@981feda30d3822e8472ce1f0b2a75abb",
+    "llvm-tools-23-23.1.5-h36529c3_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libllvm23-23.1.5-hd11396f_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt-23.1.5-h694c41f_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt_osx-64-23.1.5-h694c41f_0@18d15a582b33db35de5b9b2165de46b2",
+    "libclang-cpp23.1-23.1.5-default_hae96fce_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt23-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libcompiler-rt-23.1.5-h8c1e6b9_0@981feda30d3822e8472ce1f0b2a75abb",
+    "compiler-rt23_osx-64-23.1.5-h8d5f570_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-h6158462_0@981feda30d3822e8472ce1f0b2a75abb",
+    "ld64_osx-64-956.6-llvm23_1_h484b24f_7@981feda30d3822e8472ce1f0b2a75abb",
+    "ld64-956.6-llvm23_1_h0b736ef_7@981feda30d3822e8472ce1f0b2a75abb",
+    "cctools-1030.6.3-llvm23_1_h254e556_7@981feda30d3822e8472ce1f0b2a75abb",
+    "cctools_impl_osx-64-1030.6.3-llvm23_1_h3bd330e_7@981feda30d3822e8472ce1f0b2a75abb",
+    "libzlib-1.3.2-ha1762fc_4@981feda30d3822e8472ce1f0b2a75abb",
+    "libcxx-23.1.7-h88b51c2_0@981feda30d3822e8472ce1f0b2a75abb",
+    "zstd-1.5.7-hbc1a06c_7@981feda30d3822e8472ce1f0b2a75abb",
+    "libxml2-2.15.4-h10ed765_2@981feda30d3822e8472ce1f0b2a75abb",
+    "libxml2-16-2.15.4-h80a421c_2@981feda30d3822e8472ce1f0b2a75abb",
+    "sigtool-codesign-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb",
+    "openssl-4.1.1-hcf23c39_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libsigtool-0.1.3-h52da363_2@981feda30d3822e8472ce1f0b2a75abb",
+    "tapi-1600.0.11.8-h44950e2_4@981feda30d3822e8472ce1f0b2a75abb",
+    "liblzma-5.8.5-ha1762fc_0@981feda30d3822e8472ce1f0b2a75abb",
+    "icu-79.1-py314h75928e5_0@981feda30d3822e8472ce1f0b2a75abb",
+    "libiconv-1.18-h4ae439b_3@981feda30d3822e8472ce1f0b2a75abb",
+    "ncurses-6.6-hcc0dc9a_1@981feda30d3822e8472ce1f0b2a75abb",
+    "ca-certificates-2026.11.20-hbd8a1cb_0@18d15a582b33db35de5b9b2165de46b2",
+]
+
+[tools.clang."platforms.windows-x64"]
+checksum = "sha256:67943151d054aac63da535143381318c9e1a158550d7b4ecb0bfc1b6f1eb6ae0"
+url = "https://conda.anaconda.org/conda-forge/win-64/clang-23.1.5-default_nocfg_heddf691_0.conda"
+conda_deps = [
+    "clang-23-23.1.5-default_hacd6ee9_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "compiler-rt23-23.1.5-h49e36cd_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "compiler-rt23_win-64-23.1.5-h49e36cd_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-ha52be66_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libzlib-1.3.2-h6590445_4@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vc-14.5-h17caf24_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vc14_runtime-14.52.37029-h0e191be_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vcomp14-14.52.37029-h54d7a3b_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "ucrt-10.0.28000.0-h57928b3_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "zstd-1.5.7-h534d264_7@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libxml2-2.15.4-hf08daa0_2@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libxml2-16-2.15.4-hff74698_2@ad2b2c719e3bc119b59a76c9f466fc27",
+    "icu-79.1-h5112557_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libiconv-1.18-hc1393d2_3@ad2b2c719e3bc119b59a76c9f466fc27",
+    "liblzma-5.8.5-h6590445_0@ad2b2c719e3bc119b59a76c9f466fc27",
+]
+
+[tools.clang."platforms.windows-x64-baseline"]
+checksum = "sha256:67943151d054aac63da535143381318c9e1a158550d7b4ecb0bfc1b6f1eb6ae0"
+url = "https://conda.anaconda.org/conda-forge/win-64/clang-23.1.5-default_nocfg_heddf691_0.conda"
+conda_deps = [
+    "clang-23-23.1.5-default_hacd6ee9_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "compiler-rt23-23.1.5-h49e36cd_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "compiler-rt23_win-64-23.1.5-h49e36cd_0@18d15a582b33db35de5b9b2165de46b2",
+    "llvm-openmp-23.1.7-ha52be66_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libzlib-1.3.2-h6590445_4@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vc-14.5-h17caf24_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vc14_runtime-14.52.37029-h0e191be_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "vcomp14-14.52.37029-h54d7a3b_46@ad2b2c719e3bc119b59a76c9f466fc27",
+    "ucrt-10.0.28000.0-h57928b3_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "zstd-1.5.7-h534d264_7@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libxml2-2.15.4-hf08daa0_2@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libxml2-16-2.15.4-hff74698_2@ad2b2c719e3bc119b59a76c9f466fc27",
+    "icu-79.1-h5112557_0@ad2b2c719e3bc119b59a76c9f466fc27",
+    "libiconv-1.18-hc1393d2_3@ad2b2c719e3bc119b59a76c9f466fc27",
+    "liblzma-5.8.5-h6590445_0@ad2b2c719e3bc119b59a76c9f466fc27",
+]
 
 [[tools.cocogitto]]
 version = "7.0.0"
@@ -1049,12 +2558,6 @@ backend = "pypi:toml-sort"
 specifiers = ["0.26.0"]
 uv = { path = "locks/pypi-toml-sort/0.26.0", digest = "sha256:388bfd1fbb0097f8711a23b6ca7b2b43a6db656223997a2d7407880892c972f5" }
 
-[[tools."pypi:zensical"]]
-version = "0.1.7"
-backend = "pypi:zensical"
-specifiers = ["0.1.7"]
-uv = { path = "locks/pypi-zensical/0.1.7", digest = "sha256:cfaac27f00a7b7a25d1f604fc7631065a8402186f34ed801833e6241acae2e47" }
-
 [[tools.python]]
 version = "3.15.3"
 backend = "core:python"
@@ -1114,6 +2617,77 @@ provenance = "github-attestations"
 checksum = "sha256:54093039080d089b12c3f769ce81cbe7f5b1508de1b228acd9f336d5d41d01ae"
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3+20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 provenance = "github-attestations"
+
+[[tools.rtk]]
+version = "1.4.0"
+backend = "aqua:rtk-ai/rtk"
+specifiers = ["1.4.0"]
+
+[tools.rtk."platforms.linux-arm64"]
+checksum = "sha256:cc57c1abe7d087bbcc161143d77551f1040ca07012d94d934d13f9db4f5c09f6"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513708"
+
+[tools.rtk."platforms.linux-arm64-musl"]
+checksum = "sha256:cc57c1abe7d087bbcc161143d77551f1040ca07012d94d934d13f9db4f5c09f6"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513708"
+
+[tools.rtk."platforms.linux-x64"]
+checksum = "sha256:de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513705"
+
+[tools.rtk."platforms.linux-x64-baseline"]
+checksum = "sha256:de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513705"
+
+[tools.rtk."platforms.linux-x64-musl"]
+checksum = "sha256:de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513705"
+
+[tools.rtk."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513705"
+
+[tools.rtk."platforms.macos-arm64"]
+checksum = "sha256:fc29c0490326f1a165283f5cab5a33f41849f13f1b1aec9f163dcab4715c7044"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513698"
+
+[tools.rtk."platforms.macos-x64"]
+checksum = "sha256:f80213989170874ca32b41a719eeebd8060ed4ce625db27204714f1efdaccb62"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513686"
+
+[tools.rtk."platforms.macos-x64-baseline"]
+checksum = "sha256:f80213989170874ca32b41a719eeebd8060ed4ce625db27204714f1efdaccb62"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513686"
+
+[tools.rtk."platforms.windows-x64"]
+checksum = "sha256:cf37502dbbc57591600469164729770d8669ce59beaa15862e6a92f4c3644ee4"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513684"
+
+[tools.rtk."platforms.windows-x64-baseline"]
+checksum = "sha256:cf37502dbbc57591600469164729770d8669ce59beaa15862e6a92f4c3644ee4"
+checksum_source = "mise-versions"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rtk-ai/rtk/releases/assets/889513684"
 
 [[tools.rumdl]]
 version = "0.4.3"
@@ -1477,3 +3051,63 @@ checksum = "sha256:a9d709afb70d6ac5dc1a4e710560158c856b62041ca2759aa7fdb2b1f8929
 url = "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_windows_amd64.exe"
 url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/872912728"
 provenance = "cosign"
+
+[[tools.zig]]
+version = "0.17.1"
+backend = "core:zig"
+specifiers = ["0.17.1"]
+
+[tools.zig."platforms.linux-arm64"]
+checksum = "sha256:a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795"
+url = "https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.linux-arm64-musl"]
+checksum = "sha256:a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795"
+url = "https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.linux-x64"]
+checksum = "sha256:3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.linux-x64-baseline"]
+checksum = "sha256:3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.linux-x64-musl"]
+checksum = "sha256:3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.macos-arm64"]
+checksum = "sha256:75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d"
+url = "https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.macos-x64"]
+checksum = "sha256:9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.macos-x64-baseline"]
+checksum = "sha256:9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz"
+provenance = "minisign"
+
+[tools.zig."platforms.windows-x64"]
+checksum = "sha256:b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip"
+provenance = "minisign"
+
+[tools.zig."platforms.windows-x64-baseline"]
+checksum = "sha256:b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"
+url = "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip"
+provenance = "minisign"
