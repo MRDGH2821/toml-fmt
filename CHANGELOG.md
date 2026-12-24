@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## [0.1.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.0..v0.1.1) - 2026-12-24
+
+### Bug Fixes
+
+- disable anodizer token preflight false-negative - ([43093d7](https://github.com/MRDGH2821/toml-fmt/commit/43093d70f25228a07b5ce3d658bffc9bd71541b1)) - MRDGH2821
+
+### Miscellaneous Chores
+
+- record AI work log for v0.1.0 release prep - ([2cdd86d](https://github.com/MRDGH2821/toml-fmt/commit/2cdd86d73292f8a8af503f9da8f234d505762ce1)) - MRDGH2821
+- merge pull request #15 from MRDGH2821/MRDGH2821/chore/release-v0.1.0 - ([a0dd907](https://github.com/MRDGH2821/toml-fmt/commit/a0dd9070964550280ac3a3372135f90c80816447)) - Mihir Rabade
+
+---
+
 ## [0.1.0] - 2026-12-24
 
 ### Bug Fixes
