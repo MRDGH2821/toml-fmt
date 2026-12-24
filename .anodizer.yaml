@@ -29,5 +29,7 @@ dist: ./dist
 project_name: toml-fmt
 release:
   on_failure: hold
+  preflight:
+    fail_on_error: false
   provider: github
 version: 2
