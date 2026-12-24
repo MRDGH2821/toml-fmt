@@ -1,5 +1,9 @@
 [tools]
 "cargo:cargo-edit" = "0.13.14"
+"cargo:cargo-xwin" = "0.23.1"
+"cargo:cargo-zigbuild" = "0.25.1"
+clang = "23.1.5"
 "github:tj-smith47/anodizer" = "0.31.3"
 mr-boxington = "2.5.1"
 rust = { components = ["clippy", "rustfmt"], mr_boxington = true, version = "1.100.1" }
+zig = "0.17.1"
