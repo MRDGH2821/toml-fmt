@@ -4,20 +4,7 @@
 changelog:
   skip: true
 crates:
-  - builds:
-      - binary: toml-fmt
-        targets:
-          - x86_64-unknown-linux-gnu
-          - aarch64-unknown-linux-gnu
-          - x86_64-apple-darwin
-          - aarch64-apple-darwin
-      - binary: toml-fmt
-        cross_tool: cargo-xwin
-        id: toml-fmt-windows
-        targets:
-          - x86_64-pc-windows-msvc
-          - aarch64-pc-windows-msvc
-    name: toml-fmt
+  - name: toml-fmt
     path: "."
 defaults:
   archives:
@@ -38,6 +25,8 @@ defaults:
     - x86_64-pc-windows-msvc
     - aarch64-pc-windows-msvc
 dist: ./dist
+partial:
+  by: target
 project_name: toml-fmt
 release:
   on_failure: hold
