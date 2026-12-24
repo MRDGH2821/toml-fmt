@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          cache: true
+          cache: false
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
