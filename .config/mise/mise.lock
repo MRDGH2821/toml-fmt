@@ -2558,12 +2558,6 @@ backend = "pypi:toml-sort"
 specifiers = ["0.26.0"]
 uv = { path = "locks/pypi-toml-sort/0.26.0", digest = "sha256:388bfd1fbb0097f8711a23b6ca7b2b43a6db656223997a2d7407880892c972f5" }
 
-[[tools."pypi:zensical"]]
-version = "0.1.7"
-backend = "pypi:zensical"
-specifiers = ["0.1.7"]
-uv = { path = "locks/pypi-zensical/0.1.7", digest = "sha256:cfaac27f00a7b7a25d1f604fc7631065a8402186f34ed801833e6241acae2e47" }
-
 [[tools.python]]
 version = "3.15.3"
 backend = "core:python"
