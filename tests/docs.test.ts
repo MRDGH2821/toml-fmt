@@ -15,7 +15,7 @@ function listDocFiles(dir: string): string[] {
       files.push(fullPath);
     }
   }
-  return files.sort();
+  return files.toSorted();
 }
 
 function parseFrontmatter(content: string): Record<string, string> {
