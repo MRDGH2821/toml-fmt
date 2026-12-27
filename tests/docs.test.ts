@@ -44,11 +44,11 @@ describe("Starlight docs", () => {
     expect(slugs.length).toBeGreaterThan(0);
 
     for (const slug of slugs) {
-      const md = join(DOCS_DIR, `${slug}.md`);
-      const mdx = join(DOCS_DIR, `${slug}.mdx`);
+      const md = join(DOCS_DIR, slug + ".md");
+      const mdx = join(DOCS_DIR, slug + ".mdx");
       expect(
         existsSync(md) || existsSync(mdx),
-        `Missing doc for slug: ${slug}`
+        "Missing doc for slug: " + slug
       ).toBe(true);
     }
   });
@@ -59,20 +59,20 @@ describe("Starlight docs", () => {
 
     for (const file of files) {
       const fm = parseFrontmatter(readFileSync(file, "utf8"));
-      expect(fm.title, `Missing title in ${file}`).toBeTruthy();
-      expect(fm.description, `Missing description in ${file}`).toBeTruthy();
+      expect(fm.title, "Missing title in " + file).toBeTruthy();
+      expect(fm.description, "Missing description in " + file).toBeTruthy();
     }
   });
 
   test("root-relative links include the Starlight base path", () => {
     for (const file of listDocFiles(DOCS_DIR)) {
       const body = extractBody(readFileSync(file, "utf8"));
-      const withoutFences = body.replace(/```[\s\S]*?```/g, "");
+      const withoutFences = body.replace(/\x60{3}[\s\S]*?\x60{3}/g, "");
       for (const match of withoutFences.matchAll(/\]\((\/[^)]+)\)/g)) {
         const href = match[1];
         expect(
           href.startsWith(BASE_PATH),
-          `Link ${href} in ${file} must start with ${BASE_PATH}`
+          "Link " + href + " in " + file + " must start with " + BASE_PATH
         ).toBe(true);
       }
     }

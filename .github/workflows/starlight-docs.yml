@@ -40,7 +40,8 @@ on: # ryl disable-line rule:truthy
       - master
       - dev
     paths:
-      - .github/workflows/docs.yml
+      - .config/mise/conf.d/starlight-docs.toml
+      - .github/workflows/starlight-docs.yml
       - astro.config.mjs
       - bun.lock
       - docs/assets/**
@@ -54,7 +55,8 @@ on: # ryl disable-line rule:truthy
       - main
       - master
     paths:
-      - .github/workflows/docs.yml
+      - .config/mise/conf.d/starlight-docs.toml
+      - .github/workflows/starlight-docs.yml
       - astro.config.mjs
       - bun.lock
       - docs/assets/**

@@ -16,4 +16,4 @@ indent_size = unset
 indent_size = 4
 
 [LICENSE]
-indent_size=unset
+indent_size = unset

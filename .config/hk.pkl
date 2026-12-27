@@ -2,7 +2,7 @@ amends "hk:/Config.pkl"
 
 import "hk:/Builtins.pkl"
 // The release pre-bump hook updates this tag pin.
-import "hk:/git/github.com/MRDGH2821/copier-mr-mise@v0.38.0/src/hk-hooks/MrHkHooks.pkl"
+import "hk:/git/github.com/MRDGH2821/copier-mr-mise@v0.40.0/src/hk-hooks/MrHkHooks.pkl"
 
 local sorting = new Group {
   steps {
@@ -42,7 +42,14 @@ local rust_linters = new Group {
 local typescript = new Group {
   steps {
     ["bun-check"] = Builtins.bun_check
-    ["bun-test"] = Builtins.bun_test
+    ["bun-test"] = (Builtins.bun_test) {
+      check {
+        command {
+          argv = List("bun", "test", "--pass-with-no-tests")
+        }
+      }
+    }
+    ["bun-lint"] = Builtins.bun_lint
   }
 }
 

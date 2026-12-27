@@ -1,41 +1,53 @@
 ---
 concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-  group: ${{ github.ref }}-${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ startsWith(github.ref, 'refs/tags/v') && 'release' || github.ref }}
 jobs:
   build:
-    name: Build (${{ matrix.target }})
-    needs: plan
+    name: Build ($${{ matrix.os }})
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - env:
-          TARGET: ${{ matrix.target }}
-        name: Add Rust target
-        run: rustup target add "$TARGET"
-        shell: bash
-      - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET: ${{ matrix.target }}
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        name: Build release shard
         uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
         with:
-          args: ${{ startsWith(github.ref, 'refs/tags/v') && 'release --split --clean' || 'release --split --clean --snapshot' }}
-          install: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'zig,cargo-zigbuild' || '' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          args: release --split --targets ${{ matrix.targets }}
+          auto-install: true
+      - if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        name: Build snapshot shard
+        uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
+        with:
+          args: release --split --snapshot --targets ${{ matrix.targets }}
+          auto-install: true
+      - if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           if-no-files-found: error
-          include-hidden-files: true
-          name: dist-${{ matrix.target }}
+          name: anodizer-dist-${{ matrix.os }}
           path: dist/
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu
+          - os: macos
+            runner: macos-latest
+            targets: x86_64-apple-darwin,aarch64-apple-darwin
+          - os: windows
+            runner: windows-latest
+            targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
   packslip:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Sign packslip
     needs: release
     permissions:
@@ -75,6 +87,7 @@ jobs:
         with:
           install-only: true
   publish-packslip:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Upload packslip
     needs: packslip
     permissions:
@@ -95,7 +108,7 @@ jobs:
           gh release upload "$TAG" packslip/packslip.sigstore.json \
             --repo "$GITHUB_REPOSITORY" --clobber
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Release
     needs: build
     permissions:
@@ -107,12 +120,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: dist
+          pattern: anodizer-dist-*
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
         with:
-          args: continue --merge
-          download-dist: true
+          args: release --merge
+          auto-install: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           if-no-files-found: error
@@ -120,9 +138,12 @@ jobs:
           path: dist/
 name: Rust CLI Release
 on: # ryl disable-line rule:truthy
+  pull_request:
   push:
     branches:
-      - "**"
+      - main
+      - master
+      - dev
     tags:
       - v*
 permissions: {}
