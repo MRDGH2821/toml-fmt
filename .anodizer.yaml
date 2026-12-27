@@ -5,7 +5,7 @@ changelog:
   skip: true
 crates:
   - name: toml-fmt
-    path: "."
+    path: .
 defaults:
   archives:
     format_overrides:
@@ -14,9 +14,9 @@ defaults:
         os: windows
     formats:
       - tar.gz
-    name_template: "toml-fmt-{{ Version }}-{{ Os }}-{{ Arch }}"
+    name_template: toml-fmt-{{ Version }}-{{ Os }}-{{ Arch }}
   crates:
-    tag_template: "v{{ Version }}"
+    tag_template: v{{ Version }}
   targets:
     - x86_64-unknown-linux-gnu
     - aarch64-unknown-linux-gnu
