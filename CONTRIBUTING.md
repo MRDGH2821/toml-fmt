@@ -145,6 +145,8 @@ the release PR merges (early tag). If you tag early, prefer a **merge commit**
 so `main` keeps that commit; after a squash or rebase merge, **retarget** the
 tag to the commit that landed on `main`.
 
-**Rust CLI Release** runs only when a `v*` tag is pushed. It builds and
-publishes forge release assets from that tagged commit. It does not create the
-bump or the tag, and it does not push commits to protected `main`.
+**Rust CLI Release** runs split snapshot build checks on `main`, `master`, or
+`dev` pushes and pull requests. It merges, publishes, and signs release assets
+only when a `v*` tag is pushed.
+It does not create the bump or the tag, and it does not push commits to
+protected `main`.

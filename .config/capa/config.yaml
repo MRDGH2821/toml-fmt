@@ -132,6 +132,11 @@ skills:
     id: docs-guard
     type: github
   - def:
+      description: Technical writing router skill only; sister skills are installed on demand.
+      repo: meharshit/technical-writing-pro-max-skill::skills/technical-writing-pro-max
+    id: technical-writing-pro-max
+    type: github
+  - def:
       repo: pproenca/dot-skills::skills/.experimental/cli-for-agents
     id: cli-for-agents
     type: github

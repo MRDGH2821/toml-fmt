@@ -105,11 +105,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 <!-- capa:start:rule:engineering -->
 ## Engineering Guidelines
 
-- Explain the intended change, state material assumptions, and clarify ambiguous requirements.
-- Read the relevant code and configuration before editing; reuse existing functionality.
+- Reuse existing functionality.
 - Inspect the working tree and preserve changes made by the user or other agents.
-- Match existing style and keep every changed line within the requested scope.
-- Define how to verify the change, run the relevant checks, and review the final diff.
+- Run the relevant checks and review the final diff.
 - Report what changed, which checks ran, and any failures or checks you could not run.
 <!-- capa:end:rule:engineering -->
 
@@ -187,9 +185,12 @@ When this project ships the Rust CLI stack (anodizer + **Rust CLI Release**):
   commit and the `v*` tag must target the same commit.
 - Early tag push is allowed. Prefer a merge commit so `main` keeps the tagged
   commit; after a squash or rebase merge, retarget the tag.
-- **Rust CLI Release** runs only on a `v*` tag push. It builds and publishes
-  forge release assets from that tagged commit. It does not create the bump or
-  the tag.
+- On GitHub and Forgejo, **Rust CLI Release** runs split snapshot build checks
+  on `main`, `master`, or `dev` pushes and pull requests, and merges and
+  publishes release assets only when a `v*` tag is pushed (`packslip` signing
+  runs on GitHub only). On GitLab, **Rust CLI Release** stays single-job on
+  `v*` tag pushes with `packslip` signing. It does not create the bump or the
+  tag.
 - Do not use anodizer auto-tag / `tag --push` onto protected `main`.
 <!-- capa:end:rule:rust-cli-release -->
 
@@ -220,10 +221,9 @@ Read the relevant rule before acting:
 Prefer lightweight, cross-platform dependencies. Use the project's package
 manager, update relevant configuration and lockfiles, and document installation.
 
-### Verification and documentation
+### Documentation
 
-If no relevant test or check exists, verify behavior directly. Update
-documentation when setup or behavior changes.
+Update documentation when setup or behavior changes.
 <!-- capa:end:__base__ -->
 
 <!-- capa:start:agent-skills -->
@@ -250,9 +250,4 @@ Inspect source files, dependency manifests, and configuration to learn the proje
 ### Template updates
 
 Use `copier update` to apply template updates, then review the resulting changes.
-
-### Configuration directory
-
-When implementing a tool, CLI, or library that reads its own configuration, follow
-`.config/capa/rules/config-directory.md`.
 <!-- capa:end:template-context -->
