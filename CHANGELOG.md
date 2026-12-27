@@ -4,6 +4,48 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## [0.1.2](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.1..v0.1.2) - 2026-12-27
+
+### Bug Fixes
+
+- build Windows MSVC targets with cargo-xwin - ([91ab9a1](https://github.com/MRDGH2821/toml-fmt/commit/91ab9a1f57e0157d0f4fbfba221fce477217de5a)) - MRDGH2821
+- disable mise cache in release workflow - ([3050ad4](https://github.com/MRDGH2821/toml-fmt/commit/3050ad412b59f15467894304977efe08460d8133)) - MRDGH2821
+- use partial by target to build - ([450e4b5](https://github.com/MRDGH2821/toml-fmt/commit/450e4b54537f16004c6896fa7b431caceccc5ab0)) - MRDGH2821
+
+### Miscellaneous Chores
+
+- **(copier)** update template - ([6e3a192](https://github.com/MRDGH2821/toml-fmt/commit/6e3a192e7b307cf7ef076cda5374b9834f971cc0)) - MRDGH2821
+- **(cspell)** update words - ([5d8a80a](https://github.com/MRDGH2821/toml-fmt/commit/5d8a80a688897b1d44e76537629a5dfd652e694b)) - MRDGH2821
+- **(mise)** add cross-compilation build tools - ([2838bba](https://github.com/MRDGH2821/toml-fmt/commit/2838bba0b962b9a5e1802295fe3c94f20b67d7b6)) - MRDGH2821
+- record AI work log for v0.1.1 release fix - ([0e940f6](https://github.com/MRDGH2821/toml-fmt/commit/0e940f6a80ff990f62f8ec57c74e5baaf2850d26)) - MRDGH2821
+- merge pull request #16 from MRDGH2821/MRDGH2821/chore/release-v0.1.1 - ([b36c457](https://github.com/MRDGH2821/toml-fmt/commit/b36c457476a28cfc9a6b9d3de649cd29a0fbbcd8)) - Mihir Rabade
+- record AI work log for anodizer Windows build - ([ab033ca](https://github.com/MRDGH2821/toml-fmt/commit/ab033ca5cd6a165446aeba733b2d6be611f0a568)) - MRDGH2821
+- record AI work log for MegaLinter zizmor fix - ([1253e24](https://github.com/MRDGH2821/toml-fmt/commit/1253e248138d455eeef467abd2e588ffdf4273f9)) - MRDGH2821
+- record AI work log for atomic commits - ([7fffd2b](https://github.com/MRDGH2821/toml-fmt/commit/7fffd2b7b2353c94625f33b5c3154aa2ec4897d1)) - MRDGH2821
+- install instructions - ([ea8923a](https://github.com/MRDGH2821/toml-fmt/commit/ea8923af307ccbfaea5b07941128692150ec021a)) - MRDGH2821
+- update capa lockfile - ([bc1ce8e](https://github.com/MRDGH2821/toml-fmt/commit/bc1ce8eb1dd4ca4e03f0d420c94a3f6ae8e78749)) - MRDGH2821
+- merge pull request #17 from MRDGH2821/MRDGH2821/fix/anodizer-windows-build - ([ff1416e](https://github.com/MRDGH2821/toml-fmt/commit/ff1416e9f4f69e76814722d917d114c36af001c3)) - Mihir Rabade
+
+### Refactoring
+
+- **(github)** build on push and release on tags - ([9e3de31](https://github.com/MRDGH2821/toml-fmt/commit/9e3de31a9ed35fe92812e07067f881122dbb7879)) - MRDGH2821
+
+### Style
+
+- format files - ([c0d250e](https://github.com/MRDGH2821/toml-fmt/commit/c0d250e42704e05b91591386cb944660f9017962)) - MRDGH2821
+
+### Tests
+
+- use toSorted in docs test - ([5aa78e6](https://github.com/MRDGH2821/toml-fmt/commit/5aa78e6868d039673f3b97083492949cd754ba29)) - MRDGH2821
+
+### Build
+
+- **(mise)** remove stale Zensical lockfiles - ([1bc7320](https://github.com/MRDGH2821/toml-fmt/commit/1bc7320d1e752d74aecdb1631242605d8ba7e9d4)) - MRDGH2821
+- **(mise)** add rtk tool - ([ad4c7c0](https://github.com/MRDGH2821/toml-fmt/commit/ad4c7c0c3008586edfb255b13e52acf354a03380)) - MRDGH2821
+- **(mise)** update lockfile - ([6dc7f6d](https://github.com/MRDGH2821/toml-fmt/commit/6dc7f6ddabafd2b703fe5b004e92fb8a12ec1eb2)) - MRDGH2821
+
+---
+
 ## [0.1.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.0..v0.1.1) - 2026-12-24
 
 ### Bug Fixes
