@@ -1,53 +1,17 @@
 ---
 concurrency:
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-  group: ${{ github.workflow }}-${{ startsWith(github.ref, 'refs/tags/v') && 'release' || github.ref }}
+  cancel-in-progress: false
+  group: ${{ github.workflow }}-release
 jobs:
   build:
-    name: Build ($${{ matrix.os }})
     permissions:
       contents: read
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        name: Build release shard
-        uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
-        with:
-          args: release --split --targets ${{ matrix.targets }}
-          auto-install: true
-      - if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        name: Build snapshot shard
-        uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
-        with:
-          args: release --split --snapshot --targets ${{ matrix.targets }}
-          auto-install: true
-      - if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          if-no-files-found: error
-          name: anodizer-dist-${{ matrix.os }}
-          path: dist/
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: linux
-            runner: ubuntu-latest
-            targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu
-          - os: macos
-            runner: macos-latest
-            targets: x86_64-apple-darwin,aarch64-apple-darwin
-          - os: windows
-            runner: windows-latest
-            targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
+    uses: ./.github/workflows/rust-cli-build.yml
+    with:
+      snapshot: false
   packslip:
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Sign packslip
     needs: release
     permissions:
@@ -87,7 +51,6 @@ jobs:
         with:
           install-only: true
   publish-packslip:
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Upload packslip
     needs: packslip
     permissions:
@@ -108,7 +71,6 @@ jobs:
           gh release upload "$TAG" packslip/packslip.sigstore.json \
             --repo "$GITHUB_REPOSITORY" --clobber
   release:
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     name: Release
     needs: build
     permissions:
@@ -138,12 +100,7 @@ jobs:
           path: dist/
 name: Rust CLI Release
 on: # ryl disable-line rule:truthy
-  pull_request:
   push:
-    branches:
-      - main
-      - master
-      - dev
     tags:
       - v*
 permissions: {}

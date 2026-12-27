@@ -1,0 +1,48 @@
+---
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+jobs:
+  build:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rust-cli-build.yml
+    with:
+      snapshot: true
+name: Rust CLI Snapshot
+on: # ryl disable-line rule:truthy
+  pull_request:
+    branches:
+      - main
+      - master
+      - dev
+    paths:
+      - .anodizer.yaml
+      - .cargo/**
+      - .config/mise/conf.d/rust.toml
+      - .github/workflows/rust-cli-build.yml
+      - .github/workflows/rust-cli-snapshot.yml
+      - Cargo.lock
+      - Cargo.toml
+      - benches/**
+      - build.rs
+      - examples/**
+      - src/**
+  push:
+    branches:
+      - main
+      - master
+      - dev
+    paths:
+      - .anodizer.yaml
+      - .cargo/**
+      - .config/mise/conf.d/rust.toml
+      - .github/workflows/rust-cli-build.yml
+      - .github/workflows/rust-cli-snapshot.yml
+      - Cargo.lock
+      - Cargo.toml
+      - benches/**
+      - build.rs
+      - examples/**
+      - src/**
+permissions: {}
