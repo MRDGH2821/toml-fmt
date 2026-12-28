@@ -59,6 +59,9 @@ Without `--config`, settings resolve from lowest to highest precedence:
 5. **Comment Directives** in the TOML file
 6. Explicit CLI flags
 
+Explicit CLI flags override Comment Directive settings, except options listed
+in a **Disable Mask** (`disable` or `disable-next-node`).
+
 When `--config <PATH>` is passed, XDG and project config discovery are skipped.
 Unknown keys and invalid values in config files fail with exit code `3`.
 
@@ -178,8 +181,18 @@ the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,
-`quote.style`, and `disabled`. Explicit CLI flags override directives;
-`disabled = true` leaves unrelated formatting passes skipped.
+`quote.style`, `disable`, and `disable-next-node`. Explicit CLI flags override
+every other directive setting.
+
+`disable = ["sort_keys", "quote.style"]` in the leading comment block separated
+from the first TOML node by a blank line applies a **Disable Mask** to the whole
+file. `disable-next-node = [...]` directly above a key, `[table]`, or `[[...]]`
+element applies the mask only to that node: one entry, a whole table subtree,
+or one element of an array-of-tables group. See the Comment Directives reference
+for the valid option names. `all` disables every formatter option. Masks
+combine by union down child scopes, and explicit CLI flags cannot re-enable a
+disabled option. TOML syntax, Comment Directive syntax, and the requested TOML
+version are still validated.
 
 ## Contributing
 

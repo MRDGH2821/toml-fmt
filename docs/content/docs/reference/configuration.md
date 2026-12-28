@@ -25,6 +25,9 @@ When you pass `--config <PATH>`, XDG and project config discovery are skipped.
 defaults -> .editorconfig -> explicit config -> Comment Directives -> CLI flags
 ```
 
+Explicit CLI flags override Comment Directive formatting settings, except
+options listed in a Disable Mask (`disable` or `disable-next-node`).
+
 For stdin input, discovery starts from `cwd/_.toml`.
 
 Config parsing is strict: unknown keys, wrong types, empty key paths, and
