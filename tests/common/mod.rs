@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use toml_fmt::{Config, FileContext, format};
+use toml_fmt::{ArrayOfTablesRule, ArraySortBy, Config, FileContext, SortConfig, format};
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
 
@@ -86,6 +86,19 @@ pub fn fmt_with(input: &str, config: &Config) -> String {
     let again = format(&out, config, &FileContext::default()).unwrap();
     assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
     out
+}
+
+pub fn aot_name_sort_config() -> Config {
+    Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    }
 }
 
 pub fn assert_err_exit(out: &Output, code: i32, contains: Option<&str>) {

@@ -4,7 +4,7 @@ use std::fs;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use common::{BIN, TempDir as SharedTempDir, assert_err_exit, run_with_stdin};
+use common::{BIN, TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, run_with_stdin};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-cli-test", name)
@@ -16,8 +16,7 @@ fn formats_stdin_with_no_args_and_with_dash() {
 
     for args in [&[][..], &["-"][..]] {
         let out = run_with_stdin(args, input);
-        assert_eq!(out.status.code(), Some(0));
-        assert_eq!(String::from_utf8_lossy(&out.stdout), input);
+        assert_ok_stdout(&out, input);
         assert!(out.stderr.is_empty());
     }
 }
@@ -43,8 +42,7 @@ fn cli_flags_do_not_format_disabled_document() {
         ],
         input,
     );
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), input);
+    assert_ok_stdout(&out, input);
     assert!(out.stderr.is_empty());
 }
 
@@ -52,14 +50,12 @@ fn cli_flags_do_not_format_disabled_document() {
 fn cli_flag_does_not_override_matching_disabled_option() {
     let input = "# toml-fmt: disable = [\"sort_keys\"]\n\nz = 1\na = 2\n";
     let out = run_with_stdin(&["--sort-keys"], input);
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), input);
+    assert_ok_stdout(&out, input);
     assert!(out.stderr.is_empty());
 }
 
 fn assert_stdout_unchanged_file(out: &std::process::Output, path: &std::path::Path, content: &str) {
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), content);
+    assert_ok_stdout(out, content);
     assert!(out.stderr.is_empty());
     assert_eq!(fs::read_to_string(path).unwrap(), content);
 }

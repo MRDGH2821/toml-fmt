@@ -2,7 +2,7 @@ mod common;
 
 use std::fs;
 
-use common::{TempDir as SharedTempDir, cmd_isolated, run_stdin_isolated};
+use common::{TempDir as SharedTempDir, aot_name_sort_config, cmd_isolated, run_stdin_isolated};
 use toml_fmt::{
     ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, PartialConfig, QuoteConfig,
     QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
@@ -17,6 +17,25 @@ fn assert_idempotent(input: &str, config: &Config) -> String {
     let twice = format(&once, config, &FileContext::default()).unwrap();
     assert_eq!(once, twice, "formatting was not idempotent for:\n{input}");
     once
+}
+
+fn sort_and_quote_config(style: QuoteStyle, sort_arrays: bool) -> Config {
+    Config {
+        sort_keys: true,
+        sort_arrays,
+        quote: QuoteConfig {
+            keys: KeyQuote::Remove,
+            style,
+        },
+        cli_overrides: PartialConfig {
+            sort_keys: Some(true),
+            sort_arrays: sort_arrays.then_some(true),
+            quote_keys: Some(KeyQuote::Remove),
+            quote_style: (style == QuoteStyle::Single).then_some(QuoteStyle::Single),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    }
 }
 
 #[test]
@@ -651,19 +670,7 @@ x = \"deep\"
 #[test]
 fn cli_flags_do_not_override_doc_disabled_directive() {
     let input = "# toml-fmt: disable = [\"all\"]\n\n\"z\" = \"hello\"\n\"a\" = 1\n";
-    let cfg = Config {
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            ..PartialConfig::default()
-        },
-        sort_keys: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Preserve,
-        },
-        ..Config::default()
-    };
+    let cfg = sort_and_quote_config(QuoteStyle::Preserve, false);
     let output = assert_idempotent(input, &cfg);
     assert_eq!(output, input);
 }
@@ -722,19 +729,7 @@ z = 1
 \"raw\"  =  2
 a = 3
 ";
-    let cfg = Config {
-        sort_keys: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Preserve,
-        },
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            ..PartialConfig::default()
-        },
-        ..Config::default()
-    };
+    let cfg = sort_and_quote_config(QuoteStyle::Preserve, false);
     let output = assert_idempotent(input, &cfg);
     assert_eq!(
         output,
@@ -787,22 +782,9 @@ fn disabled_table_ignores_cli_and_enabled_sibling_formats() {
 \"z\"  =  \"double\"
 \"a\" = 1
 ";
-    let cfg = Config {
-        sort_keys: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Single,
-        },
-        align_entries: true,
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            quote_style: Some(QuoteStyle::Single),
-            align_entries: Some(true),
-            ..PartialConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = sort_and_quote_config(QuoteStyle::Single, false);
+    cfg.align_entries = true;
+    cfg.cli_overrides.align_entries = Some(true);
     assert_eq!(
         assert_idempotent(input, &cfg),
         "\
@@ -1050,17 +1032,7 @@ name = \"z\"
 [[items]]
 name = \"a\"
 ";
-    let cfg = Config {
-        sort: SortConfig {
-            array_of_tables: vec![ArrayOfTablesRule {
-                path: "$.items".to_owned(),
-                by: ArraySortBy::Key("name".to_owned()),
-                order: SortOrder::Ascending,
-                ..ArrayOfTablesRule::default()
-            }],
-        },
-        ..Config::default()
-    };
+    let cfg = aot_name_sort_config();
     // Without reordering, check element 0 stays double-quoted and element 1 becomes single-quoted.
     let no_sort_out = assert_idempotent(input, &Config::default());
     assert_eq!(
@@ -1205,22 +1177,7 @@ fn partial_document_option_mask_formats_enabled_options() {
 \"a\" = 1
 arr = [\"b\", \"a\"]
 ";
-    let cfg = Config {
-        sort_keys: true,
-        sort_arrays: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Single,
-        },
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            sort_arrays: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            quote_style: Some(QuoteStyle::Single),
-            ..PartialConfig::default()
-        },
-        ..Config::default()
-    };
+    let cfg = sort_and_quote_config(QuoteStyle::Single, true);
     let expected = "\
 # toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
 
@@ -1345,20 +1302,7 @@ fn disabled_masks_union_across_scopes_and_match_specific_passes() {
 s = \"y\"
 \"a\" = 2
 ";
-    let cfg = Config {
-        sort_keys: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Single,
-        },
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            quote_style: Some(QuoteStyle::Single),
-            ..PartialConfig::default()
-        },
-        ..Config::default()
-    };
+    let cfg = sort_and_quote_config(QuoteStyle::Single, false);
     let expected = "\
 # toml-fmt: disable = [\"sort_keys\", \"quote.keys\"]
 
@@ -1407,19 +1351,7 @@ z = 1
 \"raw\" = 2
 a = 3
 ";
-    let cfg = Config {
-        sort_keys: true,
-        quote: QuoteConfig {
-            keys: KeyQuote::Remove,
-            style: QuoteStyle::Preserve,
-        },
-        cli_overrides: PartialConfig {
-            sort_keys: Some(true),
-            quote_keys: Some(KeyQuote::Remove),
-            ..PartialConfig::default()
-        },
-        ..Config::default()
-    };
+    let cfg = sort_and_quote_config(QuoteStyle::Preserve, false);
     let expected = "\
 a = 3
 # toml-fmt: disable-next-node = [\"sort_keys\"]
@@ -1474,17 +1406,7 @@ name = \"a\"
 [[items]]
 name = \"c\"
 ";
-    let cfg = Config {
-        sort: SortConfig {
-            array_of_tables: vec![ArrayOfTablesRule {
-                path: "$.items".to_owned(),
-                by: ArraySortBy::Key("name".to_owned()),
-                order: SortOrder::Ascending,
-                ..ArrayOfTablesRule::default()
-            }],
-        },
-        ..Config::default()
-    };
+    let cfg = aot_name_sort_config();
     assert_eq!(
         assert_idempotent(input, &cfg),
         "\
@@ -1515,19 +1437,11 @@ name = \"a\"
 name = \"c\"
 ";
     let cfg = Config {
-        sort: SortConfig {
-            array_of_tables: vec![ArrayOfTablesRule {
-                path: "$.items".to_owned(),
-                by: ArraySortBy::Key("name".to_owned()),
-                order: SortOrder::Ascending,
-                ..ArrayOfTablesRule::default()
-            }],
-        },
         quote: QuoteConfig {
             keys: KeyQuote::Preserve,
             style: QuoteStyle::Single,
         },
-        ..Config::default()
+        ..aot_name_sort_config()
     };
     assert_eq!(
         assert_idempotent(input, &cfg),

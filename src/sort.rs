@@ -483,6 +483,30 @@ fn sorted_container_trailing(
     }
 }
 
+fn sort_child_table(
+    sub: &mut Table,
+    config: &Config,
+    directives: &DocumentDirectives,
+    path: &mut Vec<ScopeStep>,
+    next_pos: &mut isize,
+    assign_positions: bool,
+) {
+    if assign_positions {
+        sub.set_position(Some(*next_pos));
+        *next_pos += 1;
+    }
+    if directives.is_all_disabled(path) {
+        if assign_positions {
+            renumber_disabled_subtree(sub, path, next_pos);
+        }
+    } else {
+        sort_table_recursive(sub, config, directives, path, next_pos);
+        if assign_positions && directives.option_disabled(path, FormatterOption::SortTables) {
+            renumber_disabled_subtree(sub, path, next_pos);
+        }
+    }
+}
+
 fn recurse_child_scope(
     table: &mut Table,
     key: &str,
@@ -495,41 +519,12 @@ fn recurse_child_scope(
     path.push(ScopeStep::Key(key.to_owned()));
     match table.get_mut(key) {
         Some(Item::Table(sub)) => {
-            if assign_positions {
-                sub.set_position(Some(*next_pos));
-                *next_pos += 1;
-            }
-            if directives.is_all_disabled(path) {
-                if assign_positions {
-                    renumber_disabled_subtree(sub, path, next_pos);
-                }
-            } else {
-                sort_table_recursive(sub, config, directives, path, next_pos);
-                if assign_positions && directives.option_disabled(path, FormatterOption::SortTables)
-                {
-                    renumber_disabled_subtree(sub, path, next_pos);
-                }
-            }
+            sort_child_table(sub, config, directives, path, next_pos, assign_positions);
         }
         Some(Item::ArrayOfTables(aot)) => {
             for (idx, sub) in aot.iter_mut().enumerate() {
                 path.push(ScopeStep::Index(idx));
-                if assign_positions {
-                    sub.set_position(Some(*next_pos));
-                    *next_pos += 1;
-                }
-                if directives.is_all_disabled(path) {
-                    if assign_positions {
-                        renumber_disabled_subtree(sub, path, next_pos);
-                    }
-                } else {
-                    sort_table_recursive(sub, config, directives, path, next_pos);
-                    if assign_positions
-                        && directives.option_disabled(path, FormatterOption::SortTables)
-                    {
-                        renumber_disabled_subtree(sub, path, next_pos);
-                    }
-                }
+                sort_child_table(sub, config, directives, path, next_pos, assign_positions);
                 path.pop();
             }
         }

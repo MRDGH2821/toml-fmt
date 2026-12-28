@@ -1,10 +1,9 @@
 mod common;
 
-use common::fmt_with;
+use common::{aot_name_sort_config, fmt_with};
 use std::path::PathBuf;
 use toml_fmt::{
-    ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, QuoteConfig, QuoteStyle,
-    SortConfig, SortMethod, SortOrder, TomlVersion, format,
+    Config, FileContext, KeyQuote, QuoteConfig, QuoteStyle, SortMethod, TomlVersion, format,
 };
 
 #[test]
@@ -134,17 +133,7 @@ fn formatting_is_idempotent() {
 
 #[test]
 fn formatting_matrix_is_idempotent_and_preserves_headers() {
-    let aot_rule = Config {
-        sort: SortConfig {
-            array_of_tables: vec![ArrayOfTablesRule {
-                path: "$.items".to_owned(),
-                by: ArraySortBy::Key("name".to_owned()),
-                order: SortOrder::Ascending,
-                ..ArrayOfTablesRule::default()
-            }],
-        },
-        ..Config::default()
-    };
+    let aot_rule = aot_name_sort_config();
     let all_sorts_and_reshape = Config {
         sort_keys: true,
         sort_tables: true,
