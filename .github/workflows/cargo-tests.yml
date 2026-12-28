@@ -28,5 +28,29 @@ on: # ryl disable-line rule:truthy
       - main
       - master
       - dev
+    paths:
+      - .cargo/**
+      - .github/workflows/cargo-tests.yml
+      - Cargo.lock
+      - Cargo.toml
+      - benches/**
+      - build.rs
+      - examples/**
+      - src/**
+      - tests/**
   push:
+    branches:
+      - main
+      - master
+      - dev
+    paths:
+      - .cargo/**
+      - .github/workflows/cargo-tests.yml
+      - Cargo.lock
+      - Cargo.toml
+      - benches/**
+      - build.rs
+      - examples/**
+      - src/**
+      - tests/**
 permissions: {}

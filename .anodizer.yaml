@@ -26,7 +26,7 @@ defaults:
     - aarch64-pc-windows-msvc
 dist: ./dist
 partial:
-  by: os
+  by: target
 
 project_name: toml-fmt
 release:
