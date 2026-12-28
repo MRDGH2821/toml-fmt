@@ -145,8 +145,5 @@ the release PR merges (early tag). If you tag early, prefer a **merge commit**
 so `main` keeps that commit; after a squash or rebase merge, **retarget** the
 tag to the commit that landed on `main`.
 
-**Rust CLI Snapshot** runs split snapshot build checks on `main`, `master`, or
-`dev` pushes and pull requests when Rust build paths change. **Rust CLI
-Release** runs only on `v*` tag pushes, merging and publishing release assets
-(`packslip` signing on GitHub). It does not create the bump or the tag, and it
-does not push commits to protected `main`.
+Release workflow behavior and platform details are defined in the canonical
+[Rust CLI Release rule](./.config/capa/rules/rust-cli-release.md).

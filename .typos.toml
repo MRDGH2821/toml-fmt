@@ -4,6 +4,7 @@ extend-exclude = [
   "**/.mise/**",
   "**/locks/**",
   "*.lock",
+  ".agents/logs/**",
   ".config/cspell.json",
   ".config/cspell.yaml",
   "go.sum",

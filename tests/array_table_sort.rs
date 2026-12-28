@@ -178,6 +178,8 @@ z = \"a\"
 a = \"x\"
 z = \"b\"
 ";
+    // Intentionally one pass: `first_key` captures source order before `sort_keys`,
+    // so a second pass can see a different first key after keys are reordered.
     let out = format(input, &cfg, &FileContext::default()).unwrap();
     assert_eq!(out, expected);
 }

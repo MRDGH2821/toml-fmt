@@ -9,6 +9,7 @@
     "**/node_modules/**",
     "**/vscode-extension/**",
     "*.lock",
+    ".agents/logs/**",
     ".mise",
     ".vscode",
     ".zed",
