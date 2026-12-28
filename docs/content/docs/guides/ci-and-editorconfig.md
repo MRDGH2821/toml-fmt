@@ -63,8 +63,10 @@ Explicit CLI flags override Comment Directive settings except options in a Disab
 
 Important notes:
 
-- `trim_trailing_whitespace` defaults to `false` and is only configurable via
-  `.editorconfig`. Whitespace inside multiline strings is preserved.
+- `trim_trailing_whitespace` defaults to `false` and is configured only via
+  `.editorconfig` (it has no config-file key or CLI flag). Document-level
+  `# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for
+  a file. Whitespace inside multiline strings is preserved.
 - Bare `end_of_line = cr` is ignored because CR alone is not a valid TOML
   newline.
 - `max_line_length = off` or `unset` clears an inherited line-width limit.

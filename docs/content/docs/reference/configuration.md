@@ -75,7 +75,9 @@ All config keys use `snake_case`.
 endings than LF endings. Ties and single-line inputs emit LF.
 
 `trim_trailing_whitespace` is **not** a valid key in `toml-fmt.toml` (it is
-rejected as an unknown key). Control it in `.editorconfig`.
+rejected as an unknown key). Configure it in `.editorconfig`. Document-level
+`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+file.
 
 ## Table reshaping keys
 

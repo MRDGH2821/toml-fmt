@@ -84,9 +84,11 @@ Array-of-Tables Sort Rules have no CLI flag.
 | `align_entries`        | `--align-entries`        | `false`    | Align `=` across consecutive entries         |
 | `align_comments`       | `--align-comments`       | `false`    | Align trailing `#` comments                  |
 
-Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`
-and is enabled when `.editorconfig` sets `trim_trailing_whitespace = true`. It
-preserves whitespace inside multiline strings.
+Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`,
+has no `toml-fmt.toml` key or CLI flag, and is enabled when `.editorconfig` sets
+`trim_trailing_whitespace = true`. Document-level
+`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+file. It preserves whitespace inside multiline strings.
 
 ## Table Depth, Collapse, and Expansion
 

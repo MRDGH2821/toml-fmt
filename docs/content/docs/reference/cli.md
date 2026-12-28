@@ -62,7 +62,9 @@ Boolean flags use `require_equals` with `default_missing = "true"`:
 | `--align-comments[=<BOOL>]`       | `true`, `false`               | `false`  | `align_comments`       |
 
 `trim_trailing_whitespace` has no CLI flag and no `toml-fmt.toml` key. It
-defaults to `false` and is controlled through `.editorconfig`.
+defaults to `false` and is configured through `.editorconfig`. Document-level
+`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+file.
 
 ### Table reshaping
 
@@ -134,8 +136,9 @@ parsing is included and commented out, with its documented default except
 `table_depth`, which is shown as a commented example value because its default
 is unset. The starter also includes an Array-of-Tables Sort Rule example.
 Missing parent directories are created automatically.
-`trim_trailing_whitespace` is omitted because it is controlled only through
-`.editorconfig`.
+`trim_trailing_whitespace` is omitted because it is configured only through
+`.editorconfig`; document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`
+suppresses trimming for a file.
 
 | Flag                    | Behavior                                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
