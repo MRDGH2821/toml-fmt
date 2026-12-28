@@ -13,6 +13,7 @@ Examples:
   toml-fmt --config custom.toml config.toml
   toml-fmt --toml-version v1.0.0 config.toml
   toml-fmt completion zsh
+  toml-fmt init
   toml-fmt -- -dash-prefixed.toml
 """#
 unknown_flags error
@@ -149,4 +150,11 @@ The file is overwritten without a backup, which is why this is labeled destructi
     arg <SHELL> help="Shell to generate completions for" {
         choices bash elvish fish nu nushell powershell pwsh zsh
     }
+}
+cmd init help="Write a commented-out starter configuration file." {
+    flag --force help="Overwrite an existing target file."
+    flag "-o --output" help="Destination path (use `-` to write the starter config to stdout)." {
+        arg <PATH>
+    }
+    flag "-h --help" help="Print help" action=help builtin=#true
 }

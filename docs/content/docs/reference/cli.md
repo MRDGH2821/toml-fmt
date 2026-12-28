@@ -8,10 +8,15 @@ title: CLI Reference
 ```sh
 toml-fmt [OPTIONS] [PATH]...
 toml-fmt completion <SHELL> [--install] [--force]
+toml-fmt init [--force] [-o PATH]
 ```
 
 When you pass no `PATH` arguments, or pass `-`, `toml-fmt` reads TOML from
-stdin. Pass `--` before paths that begin with `-` (for example,
+stdin. When no `PATH` arguments are given and stdin is an interactive
+terminal, `toml-fmt` prints a concise usage hint referencing `toml-fmt --help`
+and `toml-fmt init` to stderr and exits `2` instead of waiting for EOF. Piped
+stdin and explicit `-` continue reading stdin and writing formatted TOML to
+stdout. Pass `--` before paths that begin with `-` (for example,
 `toml-fmt -- -config.toml`).
 
 `toml-fmt` writes formatted TOML to stdout by default for both stdin and file
@@ -117,6 +122,33 @@ directly on `<Tab>` without requiring the external `usage` binary on `PATH`.
 - To format a literal file named `completion`, pass `./completion` or
   `-- completion`.
 
+## Starter configuration (`toml-fmt init`)
+
+```sh
+toml-fmt init [--force] [-o PATH]
+```
+
+`toml-fmt init` writes a complete starter configuration to
+`.config/toml-fmt.toml` by default. Every key accepted by strict config
+parsing is included with its documented default and commented out, including
+an Array-of-Tables Sort Rule example. Missing parent directories are created
+automatically. `trim_trailing_whitespace` is omitted because it is controlled
+only through `.editorconfig`.
+
+| Flag                    | Behavior                                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `-o`, `--output <PATH>` | Write to `<PATH>` instead of `.config/toml-fmt.toml`. Use `--output -` to print the starter config to stdout without creating any files. |
+| `--force`               | Overwrite an existing target file atomically. Without `--force`, an existing target is left untouched and `toml-fmt init` exits `3`.     |
+
+- When the default `.config/toml-fmt.toml` target is written and a sibling
+  `toml-fmt.toml` already exists in the current directory, `toml-fmt init`
+  still creates `.config/toml-fmt.toml` and prints a one-line warning to
+  stderr noting that `.config/toml-fmt.toml` takes precedence.
+- Combining `init` with formatting flags, mode flags (`-i` / `--in-place`,
+  `--check`, `--diff`), or `--config` exits `2`. Unknown flags and extra
+  positional arguments also exit `2`.
+- To format a literal file named `init`, pass `./init` or `-- init`.
+
 ## Directory discovery and multi-file behavior
 
 When you pass a directory path, `toml-fmt` walks it recursively with these rules:
@@ -141,9 +173,9 @@ even if another file also needed formatting.
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                           |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                           |
-| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                  |
-| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-width 0`, `--line-width 0`, `--in-place` with stdin, or invalid `completion` invocation. |
-| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, or file IO error.                                                                |
+| Code | Meaning                                                                                                                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                              |
+| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                     |
+| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-width 0`, `--line-width 0`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
+| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                             |
