@@ -33,5 +33,5 @@ A throwaway spike against `usage-rs` 7.8.0 answered those questions directly:
 
 - **API churn:** `usage-rs` moves quickly within `7.x` (and outside `jdx`, adoption is still young). Keeping all `usage-rs` attributes confined to `src/main.rs` and pinning `Cargo.lock` contains upgrade effort.
 - **Version bumps:** Because `docs/public/toml-fmt.usage.kdl` embeds `version`, bumping `Cargo.toml` requires regenerating the spec (`UPDATE_USAGE_SPEC=1 cargo test`).
-- **Subcommand word disambiguation:** Mounting subcommands causes bare `completion` and `init` (and the built-in `help` subcommand word) to be matched when no positional file has been parsed yet. Literal files named `completion` or `init` are formatted with `./name` or `-- name` (for example, `./completion`, `-- completion`, `./init`, or `-- init`).
+- **Subcommand word disambiguation:** Mounting subcommands causes bare `completion` and `init` (and the built-in `help` subcommand word) to be matched when no positional file has been parsed yet. Literal files named `completion`, `init`, or `help` are formatted with `./name` or `-- name` (for example, `./completion`, `-- completion`, `./init`, `-- init`, `./help`, or `-- help`).
 - **Deferrals:** External `usage` CLI generation of `toml-fmt.1` man pages and `cli-generated.md` remains out of scope for this migration and is tracked in #24.

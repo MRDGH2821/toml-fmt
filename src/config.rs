@@ -204,7 +204,7 @@ pub struct Config {
     pub collapse_arrays_of_tables: bool,
     /// Whether empty leaf tables deeper than `table_depth` collapse into `name = {}`.
     pub collapse_empty_tables: bool,
-    /// Whether to skip collapsing a table if any collapsed dotted key would exceed `line_width`.
+    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.
     pub skip_collapse_on_line_width: bool,
     /// Whether tables containing only comments (no active keys) may collapse.
     pub collapse_commented_only_tables: bool,
@@ -645,7 +645,7 @@ struct RawConfig {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
     collapse_empty_tables: Option<bool>,
-    /// Whether to skip collapsing a table if any collapsed dotted key would exceed `line_width`.
+    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
     skip_collapse_on_line_width: Option<bool>,
@@ -784,7 +784,7 @@ fn array_sort_by_schema(_generator: &mut schemars::SchemaGenerator) -> schemars:
     schemars::json_schema!({
         "oneOf": [
             { "const": "first_key" },
-            { "type": "string", "minLength": 1 }
+            { "type": "string", "minLength": 1, "not": { "const": "first_key" } }
         ]
     })
 }
@@ -1326,7 +1326,7 @@ mod tests {
             rule_props["by"]["oneOf"],
             json!([
                 { "const": "first_key" },
-                { "type": "string", "minLength": 1 }
+                { "type": "string", "minLength": 1, "not": { "const": "first_key" } }
             ])
         );
         assert_eq!(rule_props["by"]["default"], json!("first_key"));

@@ -54,8 +54,8 @@ Key behaviors:
   before `sort_keys` runs.
 - If an explicit `by` key is missing from an element, `toml-fmt` falls back to
   that element's alphabetically first key.
-- Elements with non-scalar keys or empty tables stay at the end in source
-  order.
+- Elements whose selected sort value is not a scalar, or that have no selected
+  value (such as empty tables), stay at the end in source order.
 - When multiple rules match the same array, the first matching rule wins.
 
 See the [JSONPath subset](/toml-fmt/reference/configuration/#jsonpath-subset)
@@ -90,6 +90,7 @@ keys = "remove"
 style = "double" # "preserve" (default), "double", or "single"
 ```
 
-When `quote.style = "single"`, values that cannot be represented losslessly
-as literal strings (for example, strings containing `'`, control characters, or
-line-ending backslashes in multiline strings) stay in basic double quotes.
+When `quote.style = "single"`, a single-line basic string stays double-quoted if
+it contains `'` or a control character. A multiline basic string stays
+double-quoted if it contains `'''`, ends in `'`, contains a control character
+other than `\n`, or has a line-ending backslash in the source.

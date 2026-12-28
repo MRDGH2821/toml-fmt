@@ -256,7 +256,7 @@ struct Cli {
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_empty_tables: Option<bool>,
 
-    /// Skip collapsing a table if any collapsed dotted key would exceed `--line-width` (default: false).
+    /// Skip collapsing a table if any collapsed `key = value` entry would exceed `--line-width` (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     skip_collapse_on_line_width: Option<bool>,
 

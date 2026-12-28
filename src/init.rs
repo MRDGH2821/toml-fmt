@@ -63,7 +63,7 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Collapse empty leaf tables deeper than table_depth into `name = {}`.
 # collapse_empty_tables = true
 
-# Skip collapsing a table when a collapsed dotted key would exceed line_width.
+# Skip collapsing a table when a collapsed key = value entry would exceed line_width.
 # skip_collapse_on_line_width = false
 
 # Allow collapsing tables that contain only comments.

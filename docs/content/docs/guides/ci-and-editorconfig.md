@@ -23,8 +23,9 @@ To show the exact changes in CI logs, combine `--check` with `--diff`:
 toml-fmt --check --diff .
 ```
 
-`toml-fmt` skips `.git`, follows symlinks to regular files, and checks only
-files ending in `.toml`.
+When discovering files in a directory, `toml-fmt` skips `.git`, follows symlinks
+to regular files, and checks only files ending in `.toml`. Explicit file
+arguments are checked regardless of extension.
 
 ### GitHub Actions example
 
@@ -64,7 +65,7 @@ Explicit CLI flags override Comment Directive settings except options in a Disab
 Important notes:
 
 - `trim_trailing_whitespace` defaults to `false` and is configured only via
-  `.editorconfig` (it has no config-file key or CLI flag). Document-level
+  `.editorconfig` (it has no `toml-fmt.toml` key or CLI flag). Document-level
   `# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for
   a file. Whitespace inside multiline strings is preserved.
 - Bare `end_of_line = cr` is ignored because CR alone is not a valid TOML

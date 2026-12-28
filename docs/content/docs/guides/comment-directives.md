@@ -25,7 +25,9 @@ header. `disable` is document-level only and is rejected directly above a node.
 with no separating blank line.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
-the file across sorting and table reshaping.
+the file across key and table sorting and table reshaping. Separate a leading
+`#:` comment from the first `[[...]]` header with a blank line to keep it
+anchored when Array-of-Tables Sort Rules reorder that group.
 
 ## Sort a single `[[...]]` array
 
@@ -47,9 +49,15 @@ An ordinary formatting directive placed directly above a later element
 `disable-next-node` never applies to the group: above any `[[...]]` element it
 covers only that element.
 
+Element-scoped directive comments stay in their original position when
+Array-of-Tables Sort Rules reorder a group, so an element-level directive can
+end up above a different element on a later run. Avoid element-level directives
+in groups that are reordered.
+
 ## Override a table or key
 
-Attach `# toml-fmt:` directly above a table header or key-value entry:
+Attach an ordinary `# toml-fmt:` formatting directive directly above a table
+header or key-value entry:
 
 ```toml
 # toml-fmt: table_keys_order = "descending"
@@ -96,7 +104,9 @@ To disable formatting for one table or element only, place
 
 Above a `[table]`, `disable-next-node` covers the whole table subtree. Above a
 `[[...]]` element, it covers only that element, not the rest of the group. Use
-`all` to disable every formatter option, or list individual option names.
+`all` to disable every node-scoped option, or list individual option names.
+File-level options such as line endings, final newlines, and trimming remain
+controlled by document-level `disable`.
 
 ## Override directives from the CLI
 
