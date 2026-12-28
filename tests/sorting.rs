@@ -295,6 +295,71 @@ d = 3
 }
 
 #[test]
+fn disabled_table_stays_fixed_while_enabled_tables_sort() {
+    let cfg = Config {
+        sort_keys: true,
+        sort_tables: true,
+        ..Config::default()
+    };
+    let input = "\
+[z]
+k = 1
+
+# toml-fmt: disable-next-node = [\"all\"]
+[a]
+b  =  2
+a = 1
+
+[m]
+k = 3
+";
+    let expected = "\
+[m]
+k = 3
+
+# toml-fmt: disable-next-node = [\"all\"]
+[a]
+b  =  2
+a = 1
+
+[z]
+k = 1
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn disabled_entry_stays_fixed_with_dotted_keys_and_subtables() {
+    let cfg = Config {
+        sort_keys: true,
+        ..Config::default()
+    };
+    let input = "\
+z = 1
+# toml-fmt: disable-next-node = [\"all\"]
+\"raw\" = 2
+a = 3
+b.y = 4
+b.x = 5
+
+[sec]
+c = 6
+";
+    let expected = "\
+a = 3
+# toml-fmt: disable-next-node = [\"all\"]
+\"raw\" = 2
+b.x = 5
+b.y = 4
+z = 1
+
+[sec]
+c = 6
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
 fn sort_arrays_supports_both_methods_scalars_nesting_and_comments() {
     let lex_cfg = Config {
         sort_arrays: true,
@@ -505,4 +570,38 @@ fn sort_arrays_cross_type_values_use_strict_transitive_order() {
         fmt_with(mixed, &cfg),
         "a = [false, true, 2.5, 10, 2026-01-01, \"alpha\", \"beta\"]\n"
     );
+}
+
+#[test]
+fn partial_disabled_sort_tables_keeps_table_fixed_and_still_sorts_its_keys() {
+    let cfg = Config {
+        sort_keys: true,
+        sort_tables: true,
+        ..Config::default()
+    };
+    let input = "\
+[z]
+k = 1
+
+# toml-fmt: disable-next-node = [\"sort_tables\"]
+[a]
+b = 2
+a = 1
+
+[m]
+k = 3
+";
+    let expected = "\
+[m]
+k = 3
+
+# toml-fmt: disable-next-node = [\"sort_tables\"]
+[a]
+a = 1
+b = 2
+
+[z]
+k = 1
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
 }

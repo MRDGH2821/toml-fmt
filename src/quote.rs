@@ -1,7 +1,7 @@
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Key, Table, Value};
 
 use crate::config::{Config, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle};
-use crate::directives::{DocumentDirectives, ScopeStep};
+use crate::directives::{DisableMask, DocumentDirectives, FormatterOption, ScopeStep};
 
 pub(crate) fn normalize_quotes(
     doc: &mut DocumentMut,
@@ -33,18 +33,20 @@ fn effective_quote(
     base: QuoteConfig,
     cli: &PartialConfig,
     dir: &crate::directives::Directive,
+    mask: DisableMask,
 ) -> QuoteConfig {
-    let disabled = dir.disabled == Some(true);
-    let keys = cli.quote_keys.unwrap_or(if disabled {
+    let keys = if mask.contains(FormatterOption::QuoteKeys) {
         KeyQuote::Preserve
     } else {
-        dir.quote_keys.unwrap_or(base.keys)
-    });
-    let style = cli.quote_style.unwrap_or(if disabled {
+        cli.quote_keys
+            .unwrap_or(dir.quote_keys.unwrap_or(base.keys))
+    };
+    let style = if mask.contains(FormatterOption::QuoteStyle) {
         QuoteStyle::Preserve
     } else {
-        dir.quote_style.unwrap_or(base.style)
-    });
+        cli.quote_style
+            .unwrap_or(dir.quote_style.unwrap_or(base.style))
+    };
     QuoteConfig { keys, style }
 }
 
@@ -57,18 +59,23 @@ fn normalize_table(
     let keys: Vec<String> = table.iter().map(|(k, _)| k.to_owned()).collect();
     for key_str in keys {
         path.push(ScopeStep::Key(key_str.clone()));
+        let mask = directives.disabled_options(path);
+        if mask.is_all() {
+            path.pop();
+            continue;
+        }
         let key_quote = match table.get(&key_str) {
             Some(Item::Value(_)) => {
                 let dir = directives.effective_entry_directive(path);
-                effective_quote(config.quote, &config.cli_overrides, &dir)
+                effective_quote(config.quote, &config.cli_overrides, &dir, mask)
             }
             Some(Item::ArrayOfTables(_)) => {
                 let dir = directives.effective_aot_directive(path);
-                effective_quote(config.quote, &config.cli_overrides, &dir)
+                effective_quote(config.quote, &config.cli_overrides, &dir, mask)
             }
             _ => {
                 let dir = directives.effective_table_directive(path);
-                effective_quote(config.quote, &config.cli_overrides, &dir)
+                effective_quote(config.quote, &config.cli_overrides, &dir, mask)
             }
         };
 
@@ -87,7 +94,9 @@ fn normalize_table(
                 Item::ArrayOfTables(aot) => {
                     for (idx, sub) in aot.iter_mut().enumerate() {
                         path.push(ScopeStep::Index(idx));
-                        normalize_table(sub, config, directives, path);
+                        if !directives.is_all_disabled(path) {
+                            normalize_table(sub, config, directives, path);
+                        }
                         path.pop();
                     }
                 }

@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder, abs_path};
-use crate::directives::{DocumentDirectives, ScopeStep, is_value_directive_line};
+use crate::directives::{DocumentDirectives, FormatterOption, ScopeStep, is_value_directive_line};
 use crate::editorconfig::match_glob;
 use crate::format::{FileContext, collect_child_table_order};
 use crate::sort::compare_value;
@@ -31,6 +31,7 @@ pub(crate) struct AotSnapshot {
     order: SortOrder,
     method: SortMethod,
     keys: Vec<SortKey>,
+    disabled_slots: Vec<bool>,
 }
 
 struct CompiledRule<'a> {
@@ -172,6 +173,9 @@ fn collect_table_snapshots(
     path: &mut Vec<NodeStep>,
     out: &mut Vec<AotSnapshot>,
 ) {
+    if !path.is_empty() && directives.is_all_disabled(&node_path_to_scope(path)) {
+        return;
+    }
     let cli = &config.cli_overrides;
     for (key, item) in table.iter() {
         path.push(NodeStep::Key(key.to_owned()));
@@ -183,23 +187,29 @@ fn collect_table_snapshots(
                 // Recurse into elements first so snapshots are ordered bottom-up.
                 for (idx, sub) in aot.iter().enumerate() {
                     path.push(NodeStep::Index(idx));
-                    collect_table_snapshots(sub, config, directives, rules, path, out);
+                    if !directives.is_all_disabled(&node_path_to_scope(path)) {
+                        collect_table_snapshots(sub, config, directives, rules, path, out);
+                    }
                     path.pop();
                 }
 
                 if aot.len() > 1 {
-                    let scope_path: Vec<ScopeStep> = path
-                        .iter()
-                        .map(|s| match s {
-                            NodeStep::Key(k) => ScopeStep::Key(k.clone()),
-                            NodeStep::Index(i) => ScopeStep::Index(*i),
-                        })
-                        .collect();
+                    let scope_path = node_path_to_scope(path);
                     let aot_dir = directives.effective_aot_directive(&scope_path);
-                    if aot_dir.disabled == Some(true) {
+                    if directives.option_disabled(&scope_path, FormatterOption::ArrayTablesOrder) {
                         path.pop();
                         continue;
                     }
+                    let disabled_slots: Vec<bool> = (0..aot.len())
+                        .map(|idx| {
+                            let mut elem_path = scope_path.clone();
+                            elem_path.push(ScopeStep::Index(idx));
+                            directives.subtree_disables_option(
+                                &elem_path,
+                                FormatterOption::ArrayTablesOrder,
+                            )
+                        })
+                        .collect();
 
                     if let Some(matched) = rules.iter().find(|r| match_path(&r.segments, path)) {
                         let order = aot_dir.array_tables_order.unwrap_or(matched.rule.order);
@@ -217,6 +227,7 @@ fn collect_table_snapshots(
                             order,
                             method,
                             keys,
+                            disabled_slots: disabled_slots.clone(),
                         });
                     } else if let Some(order) = aot_dir.array_tables_order {
                         let method = cli
@@ -232,6 +243,7 @@ fn collect_table_snapshots(
                             order,
                             method,
                             keys,
+                            disabled_slots,
                         });
                     }
                 }
@@ -240,6 +252,15 @@ fn collect_table_snapshots(
         }
         path.pop();
     }
+}
+
+fn node_path_to_scope(path: &[NodeStep]) -> Vec<ScopeStep> {
+    path.iter()
+        .map(|s| match s {
+            NodeStep::Key(k) => ScopeStep::Key(k.clone()),
+            NodeStep::Index(i) => ScopeStep::Index(*i),
+        })
+        .collect()
 }
 
 fn match_path(pattern: &[PathSegment], node: &[NodeStep]) -> bool {
@@ -309,7 +330,13 @@ fn is_scalar(val: &Value) -> bool {
 pub(crate) fn apply_sorted_arrays(doc: &mut DocumentMut, snapshots: Vec<AotSnapshot>) {
     for snapshot in snapshots {
         if let Some(aot) = get_aot_mut(doc.as_table_mut(), &snapshot.path) {
-            sort_aot_with_keys(aot, &snapshot.keys, snapshot.order, snapshot.method);
+            sort_aot_with_keys(
+                aot,
+                &snapshot.keys,
+                &snapshot.disabled_slots,
+                snapshot.order,
+                snapshot.method,
+            );
         }
     }
 }
@@ -352,18 +379,19 @@ fn get_aot_mut<'a>(root: &'a mut Table, path: &[NodeStep]) -> Option<&'a mut Arr
 fn sort_aot_with_keys(
     aot: &mut ArrayOfTables,
     keys: &[SortKey],
+    disabled_slots: &[bool],
     order: SortOrder,
     method: SortMethod,
 ) {
     let len = aot.len();
-    if len <= 1 || len != keys.len() {
+    if len <= 1 || len != keys.len() || len != disabled_slots.len() {
         return;
     }
 
     let mut position_pool: Vec<isize> = Vec::new();
     let mut stationary_prefixes: Vec<String> = Vec::with_capacity(len);
     let mut attached_comments: Vec<String> = Vec::with_capacity(len);
-    let mut indices: Vec<usize> = (0..len).collect();
+    let mut indices: Vec<usize> = Vec::with_capacity(len);
 
     for sub in aot.iter() {
         collect_positions(sub, &mut position_pool);
@@ -373,7 +401,16 @@ fn sort_aot_with_keys(
         attached_comments.push(attached);
     }
 
-    indices.sort_by(|&a, &b| compare_sort_keys(&keys[a], &keys[b], order, method));
+    let mut enabled_indices: Vec<usize> = (0..len).filter(|&i| !disabled_slots[i]).collect();
+    enabled_indices.sort_by(|&a, &b| compare_sort_keys(&keys[a], &keys[b], order, method));
+    let mut enabled_iter = enabled_indices.into_iter();
+    for (slot, &disabled) in disabled_slots.iter().enumerate().take(len) {
+        if disabled {
+            indices.push(slot);
+        } else if let Some(orig) = enabled_iter.next() {
+            indices.push(orig);
+        }
+    }
 
     let is_identity = indices.iter().enumerate().all(|(slot, &orig)| slot == orig);
     if is_identity {

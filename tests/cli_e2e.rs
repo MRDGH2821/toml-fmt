@@ -22,6 +22,41 @@ fn formats_stdin_with_no_args_and_with_dash() {
     }
 }
 
+#[test]
+fn cli_flags_do_not_format_disabled_document() {
+    let input = "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
+    let out = run_with_stdin(
+        &[
+            "--sort-keys",
+            "--sort-tables",
+            "--quote-keys",
+            "remove",
+            "--quote-style",
+            "single",
+            "--indent-width",
+            "4",
+            "--line-width",
+            "20",
+            "--table-depth",
+            "0",
+            "--array-trailing-comma=false",
+        ],
+        input,
+    );
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), input);
+    assert!(out.stderr.is_empty());
+}
+
+#[test]
+fn cli_flag_does_not_override_matching_disabled_option() {
+    let input = "# toml-fmt: disable = [\"sort_keys\"]\n\nz = 1\na = 2\n";
+    let out = run_with_stdin(&["--sort-keys"], input);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), input);
+    assert!(out.stderr.is_empty());
+}
+
 fn assert_stdout_unchanged_file(out: &std::process::Output, path: &std::path::Path, content: &str) {
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), content);
