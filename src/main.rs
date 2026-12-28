@@ -323,15 +323,6 @@ impl Cli {
             allowed_blank_lines: self.allowed_blank_lines,
             align_entries: self.align_entries,
             align_comments: self.align_comments,
-            sort_keys: self.sort_keys,
-            sort_tables: self.sort_tables,
-            sort_arrays: self.sort_arrays,
-            sort_inline_tables: self.sort_inline_tables,
-            sort_method: self.sort_method.map(Into::into),
-            trim_trailing_whitespace: None,
-            quote_keys: self.quote_keys.map(Into::into),
-            quote_style: self.quote_style.map(Into::into),
-            sort_array_of_tables: None,
             table_depth: self.table_depth,
             expand_tables,
             collapse_tables,
@@ -339,6 +330,14 @@ impl Cli {
             collapse_empty_tables: self.collapse_empty_tables,
             skip_collapse_on_line_width: self.skip_collapse_on_line_width,
             collapse_commented_only_tables: self.collapse_commented_only_tables,
+            sort_keys: self.sort_keys,
+            sort_tables: self.sort_tables,
+            sort_arrays: self.sort_arrays,
+            sort_inline_tables: self.sort_inline_tables,
+            sort_method: self.sort_method.map(Into::into),
+            quote_keys: self.quote_keys.map(Into::into),
+            quote_style: self.quote_style.map(Into::into),
+            ..PartialConfig::default()
         })
     }
 }
