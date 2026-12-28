@@ -8,10 +8,10 @@ Status: accepted
 
 The initial offline evaluation (`.agents/research/usage-rs-migration-eval.md`) leaned toward keeping `clap` 4 because raw `usage-rs` crate internals could not be verified without network access (completion runtime dependency, binary size, `Option<bool>` semantics, quoted-comma preservation, exit-code-`2` formatting, and optional subcommand disambiguation).
 
-A throwaway spike on `mrdgh2821/chore/usage-rs-spike` (commit `3150c1a`) answered those questions directly:
+A throwaway spike against `usage-rs` 7.8.0 answered those questions directly:
 
 - `clap` and its 17 transitive packages were removed cleanly, shrinking `Cargo.lock` from `288` to `184` lines.
-- Release binary size dropped from `2,263,256` bytes (`clap 4.6.10`) to `2,030,544` bytes in spike `3150c1a` (`-10.3%`), and `2,132,312` bytes (`-5.8%`) after mounting the `completion` subcommand.
+- Release binary size dropped from `2,263,256` bytes (`clap 4.6.10`) to `2,030,544` bytes in the spike (`-10.3%`), and `2,132,312` bytes (`-5.8%`) after mounting the `completion` subcommand.
 - Generated completion scripts call `toml-fmt __complete_word__` directly with zero runtime dependency on the external `usage` CLI binary.
 - All existing integration tests passed (with whitespace normalization for 80-column help wrapping).
 
