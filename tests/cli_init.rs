@@ -1,19 +1,26 @@
 mod common;
 
 use std::fs;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::process::Output;
 
 use common::run_with_stdin;
-use common::{BIN, TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated};
+use common::{
+    TempDir as SharedTempDir, assert_clean_ok, assert_err_exit, assert_ok_stdout, run_isolated,
+};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-init-test", name)
 }
 
-fn make_xdg(home: &SharedTempDir) -> std::path::PathBuf {
+fn make_xdg(home: &SharedTempDir) -> PathBuf {
     let xdg = home.path().join("xdg");
     fs::create_dir_all(&xdg).unwrap();
     xdg
+}
+
+fn run_init(xdg: &Path, cwd: &Path, args: &[&str]) -> Output {
+    run_isolated(xdg, cwd, args)
 }
 
 #[test]
@@ -22,19 +29,8 @@ fn init_creates_default_config_and_refuses_to_overwrite_without_force() {
     let xdg = make_xdg(&home);
     let target = home.path().join(".config/toml-fmt.toml");
 
-    let first = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init"])
-        .output()
-        .unwrap();
-    assert_eq!(
-        first.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&first.stderr)
-    );
-    assert!(first.stdout.is_empty());
-    assert!(first.stderr.is_empty());
+    let first = run_init(&xdg, home.path(), &["init"]);
+    assert_clean_ok(&first);
 
     let created = fs::read_to_string(&target).unwrap();
     assert!(created.lines().all(|line| {
@@ -45,27 +41,12 @@ fn init_creates_default_config_and_refuses_to_overwrite_without_force() {
     assert!(created.contains("# [[sort.array_of_tables]]"));
 
     fs::write(&target, "# existing custom\n").unwrap();
-    let refused = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init"])
-        .output()
-        .unwrap();
+    let refused = run_init(&xdg, home.path(), &["init"]);
     assert_err_exit(&refused, 3, Some("already exists"));
     assert_eq!(fs::read_to_string(&target).unwrap(), "# existing custom\n");
 
-    let forced = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init", "--force"])
-        .output()
-        .unwrap();
-    assert_eq!(
-        forced.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&forced.stderr)
-    );
-    assert!(forced.stdout.is_empty());
-    assert!(forced.stderr.is_empty());
+    let forced = run_init(&xdg, home.path(), &["init", "--force"]);
+    assert_clean_ok(&forced);
     assert_eq!(fs::read_to_string(&target).unwrap(), created);
 }
 
@@ -76,54 +57,28 @@ fn init_supports_custom_output_creates_parent_dirs_and_stdout() {
     let custom_rel = "custom/nested/config.toml";
     let custom = home.path().join(custom_rel);
 
-    let out = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init", "-o", custom_rel])
-        .output()
-        .unwrap();
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(out.stdout.is_empty());
-    assert!(out.stderr.is_empty());
+    let out = run_init(&xdg, home.path(), &["init", "-o", custom_rel]);
+    assert_clean_ok(&out);
     let content = fs::read_to_string(&custom).unwrap();
     assert!(content.contains("# toml_version = \"v1.1.0\""));
     assert!(!home.path().join(".config/toml-fmt.toml").exists());
 
-    let stdout_out = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init", "--output", "-"])
-        .output()
-        .unwrap();
+    let stdout_out = run_init(&xdg, home.path(), &["init", "--output", "-"]);
     assert_ok_stdout(&stdout_out, &content);
     assert!(stdout_out.stderr.is_empty());
     assert!(!home.path().join(".config").exists());
 
     fs::write(&custom, "sentinel = true\n").unwrap();
-    let refused = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init", "-o", custom_rel])
-        .output()
-        .unwrap();
+    let refused = run_init(&xdg, home.path(), &["init", "-o", custom_rel]);
     assert_err_exit(&refused, 3, Some("already exists"));
     assert_eq!(fs::read_to_string(&custom).unwrap(), "sentinel = true\n");
 
-    let forced = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init", "--output", custom_rel, "--force"])
-        .output()
-        .unwrap();
-    assert_eq!(
-        forced.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&forced.stderr)
+    let forced = run_init(
+        &xdg,
+        home.path(),
+        &["init", "--output", custom_rel, "--force"],
     );
-    assert!(forced.stdout.is_empty());
-    assert!(forced.stderr.is_empty());
+    assert_clean_ok(&forced);
     assert_eq!(fs::read_to_string(&custom).unwrap(), content);
 }
 
@@ -134,11 +89,7 @@ fn init_warns_when_root_config_would_be_shadowed() {
     let root_config = home.path().join("toml-fmt.toml");
     fs::write(&root_config, "sort_keys = false\n").unwrap();
 
-    let out = cmd_isolated(&xdg)
-        .current_dir(home.path())
-        .args(["init"])
-        .output()
-        .unwrap();
+    let out = run_init(&xdg, home.path(), &["init"]);
     assert_eq!(
         out.status.code(),
         Some(0),
@@ -184,11 +135,7 @@ fn init_rejects_formatting_mode_config_and_unknown_flags() {
         &["init", "--unknown"][..],
         &["init", "extra"][..],
     ] {
-        let out = cmd_isolated(&xdg)
-            .current_dir(home.path())
-            .args(args)
-            .output()
-            .unwrap();
+        let out = run_init(&xdg, home.path(), args);
         assert_err_exit(&out, 2, None);
     }
     assert!(!home.path().join(".config/toml-fmt.toml").exists());
@@ -201,11 +148,7 @@ fn literal_file_named_init_can_still_be_formatted() {
     dir.write("init", content);
 
     for args in [&["./init"][..], &["--", "init"][..]] {
-        let out = Command::new(BIN)
-            .current_dir(dir.path())
-            .args(args)
-            .output()
-            .unwrap();
+        let out = run_isolated(&dir.path().join("xdg"), dir.path(), args);
         assert_ok_stdout(&out, content);
         assert!(out.stderr.is_empty());
     }
