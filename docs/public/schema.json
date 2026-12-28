@@ -160,7 +160,7 @@
     },
     "skip_collapse_on_line_width": {
       "default": false,
-      "description": "Whether to skip collapsing a table if any collapsed dotted key would exceed `line_width`.",
+      "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.",
       "type": "boolean"
     },
     "sort": {
@@ -184,6 +184,9 @@
                   },
                   {
                     "minLength": 1,
+                    "not": {
+                      "const": "first_key"
+                    },
                     "type": "string"
                   }
                 ]

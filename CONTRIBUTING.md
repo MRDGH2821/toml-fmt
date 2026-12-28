@@ -93,10 +93,9 @@ CI also runs MegaLinter. Read its reports and `.config/mega-linter.yml` when a c
 
 ## Test the affected behavior
 
-Find application test and build commands in `README.md`,
-`.config/mise/config.toml`, or the project's dependency manifests. Run the
-commands that cover your change.
-The scaffold's `check` task covers shared tooling. It does not define application tests.
+Run `cargo test --locked` for Rust changes, `bun test` for the docs tests, and
+`bun run docs:build` to build the documentation site. `mise run check` runs hk
+checks (including the Cargo and Bun tests) and `cog check`.
 
 For a behavior change, add or update tests when a test suite exists.
 If no relevant test command exists, describe how you tested the behavior directly.
@@ -135,7 +134,8 @@ Include the following information:
 
 Review the final diff and keep unrelated changes out of the request.
 Respond to review feedback and fix failed CI checks.
-The configured GitHub, GitLab, or Forgejo pipeline runs mise checks and MegaLinter.
+The configured GitHub workflows run the Cargo test matrix, `mise run check`, the
+Starlight docs build, and MegaLinter.
 
 ## Releasing
 
@@ -145,8 +145,8 @@ the release PR merges (early tag). If you tag early, prefer a **merge commit**
 so `main` keeps that commit; after a squash or rebase merge, **retarget** the
 tag to the commit that landed on `main`.
 
-**Rust CLI Release** runs split snapshot build checks on `main`, `master`, or
-`dev` pushes and pull requests. It merges, publishes, and signs release assets
-only when a `v*` tag is pushed.
-It does not create the bump or the tag, and it does not push commits to
-protected `main`.
+**Rust CLI Snapshot** runs split snapshot build checks on `main`, `master`, or
+`dev` pushes and pull requests when Rust build paths change. **Rust CLI
+Release** runs only on `v*` tag pushes, merging and publishing release assets
+(`packslip` signing on GitHub). It does not create the bump or the tag, and it
+does not push commits to protected `main`.

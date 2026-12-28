@@ -17,23 +17,26 @@ Whitespace between `#` and `toml-fmt:` is optional.
 Invalid syntax, unknown keys, empty directive bodies, invalid formatter option names,
 and misplaced `disable` or `disable-next-node` fail with exit code `3`. Leading `#:`
 header comments (such as `#:schema`, `#:tombi`, or `#:taplo`) are not parsed as
-`toml-fmt` directives, and stay anchored at the top of the file across sorting and
-table reshaping.
+`toml-fmt` directives and stay anchored at the top of the file across key and
+table sorting and table reshaping. Exception: a leading `#:` line directly
+above the first `[[...]]` element with no blank line moves with that element
+when Array-of-Tables Sort Rules reorder the group; add a blank line after the
+`#:` line to keep it anchored at the top.
 
 ## Supported keys
 
-| Key                  | Type             | Valid values                         | Notes                                                                                                                                 |
-| -------------------- | ---------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `array_tables_order` | string           | `"ascending"`, `"descending"`        | Orders `[[...]]` elements.                                                                                                            |
-| `table_keys_order`   | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort_keys = true` unless `--sort-keys` is passed on the CLI. |
-| `sort_method`        | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`.                                                                                                                      |
-| `table_depth`        | integer          | Non-negative integer (`>= 0`)        | Overrides Table Depth for the scope.                                                                                                  |
-| `expand_tables`      | array of strings | Valid TOML key paths                 | Always emit these paths as `[table]` headers.                                                                                         |
-| `collapse_tables`    | array of strings | Valid TOML key paths                 | Always collapse these paths into dotted keys.                                                                                         |
-| `quote.keys`         | string           | `"preserve"`, `"remove"`             | Written as `quote.keys = "..."` or `quote = { keys = "..." }`.                                                                        |
-| `quote.style`        | string           | `"preserve"`, `"double"`, `"single"` | Written as `quote.style = "..."` or `quote = { style = "..." }`.                                                                      |
-| `disable`            | array of strings | Formatter option names or `"all"`    | Document-level only. Applies a Disable Mask to the whole file.                                                                        |
-| `disable-next-node`  | array of strings | Formatter option names or `"all"`    | Applies a Disable Mask only to the immediately following node.                                                                        |
+| Key                  | Type             | Valid values                         | Notes                                                                                                                                                                              |
+| -------------------- | ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `array_tables_order` | string           | `"ascending"`, `"descending"`        | Orders `[[...]]` elements.                                                                                                                                                         |
+| `table_keys_order`   | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort_keys = true` unless `--sort-keys` is passed on the CLI or `sort_keys` is disabled by a Disable Mask. |
+| `sort_method`        | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`.                                                                                                                                                                   |
+| `table_depth`        | integer          | Non-negative integer (`>= 0`)        | Overrides Table Depth for the scope.                                                                                                                                               |
+| `expand_tables`      | array of strings | Valid TOML key paths                 | Always emit these paths as `[table]` headers.                                                                                                                                      |
+| `collapse_tables`    | array of strings | Valid TOML key paths                 | Always collapse these paths into dotted keys.                                                                                                                                      |
+| `quote.keys`         | string           | `"preserve"`, `"remove"`             | Written as `quote.keys = "..."` or `quote = { keys = "..." }`.                                                                                                                     |
+| `quote.style`        | string           | `"preserve"`, `"double"`, `"single"` | Written as `quote.style = "..."` or `quote = { style = "..." }`.                                                                                                                   |
+| `disable`            | array of strings | Formatter option names or `"all"`    | Document-level only. Applies a Disable Mask to the whole file.                                                                                                                     |
+| `disable-next-node`  | array of strings | Formatter option names or `"all"`    | Applies a Disable Mask only to the immediately following node.                                                                                                                     |
 
 ## Scoping rules
 
@@ -47,6 +50,10 @@ table reshaping.
     to that element.
   - `disable-next-node` is the exception: above a `[[...]]` element it applies
     only to that element, never the whole group.
+- Directive comments stay in their original position when an Array-of-Tables
+  Sort Rule reorders a group, so an element-scoped directive can end up above a
+  different element on a later run. Avoid element-level directives in groups
+  that are reordered.
 - Explicit CLI flags override Comment Directive formatting settings, except
   options listed in a Disable Mask. Because CLI defaults are not recorded as
   overrides, passing `--table-depth 1` overrides a directive, while omitting
@@ -55,11 +62,13 @@ table reshaping.
 ## Disable Mask option names
 
 `disable` and `disable-next-node` take an array of formatter option names.
-`all` disables every formatter option. An empty array disables nothing.
+In document-level `disable`, `all` disables every formatter option. In
+`disable-next-node`, it disables every node-scoped option. An empty array
+disables nothing.
 `toml_version` is always validated and `sort_method` only selects the comparison
 method for active sorting passes, so neither is accepted in a mask.
 `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` apply to
-the whole file and are rejected inside `disable-next-node`.
+the whole file and are rejected as individual entries inside `disable-next-node`.
 
 | Option                                                                                | Effect when disabled                                                                                                                   |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,7 +88,7 @@ the whole file and are rejected inside `disable-next-node`.
 | `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`, `array_tables_order` | Skip that sorting pass for the scope.                                                                                                  |
 | `quote.keys`, `quote.style`                                                           | Preserve key quoting or quote style for the scope.                                                                                     |
 | `trim_trailing_whitespace`                                                            | Skip trailing-whitespace trimming. Document-level `disable` only.                                                                      |
-| `all`                                                                                 | Disable every option listed above.                                                                                                     |
+| `all`                                                                                 | Disable every option listed above in `disable`; in `disable-next-node`, disable every node-scoped option.                              |
 
 ## Behavior of `disable` and `disable-next-node`
 

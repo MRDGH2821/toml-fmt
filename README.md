@@ -25,10 +25,12 @@ toml-fmt init                       # write a commented starter config file
 toml-fmt completion zsh             # print a shell completion script
 ```
 
-Other standard flags: `-h` / `--help` and `-V` / `--version`. Boolean CLI
-flags accept `=true` / `=false` (e.g., `--collapse-empty-tables=false`); passing
-a boolean flag without `=<BOOL>` sets it to `true`. See the CLI reference for
-the `completion` and `init` subcommands.
+Other standard flags: `-h` / `--help` and `-V` / `--version`. Value-taking
+boolean formatting flags accept `=true` / `=false` (e.g.,
+`--collapse-empty-tables=false`); passing one without `=<BOOL>` sets it to
+`true`. Presence-only switches such as `--check`, `--diff`, and `--in-place`
+are enabled by their presence and cannot be disabled with `=false`. See the CLI
+reference for the `completion` and `init` subcommands.
 
 Diagnostics are written to stderr prefixed with `toml-fmt:` (respecting
 `NO_COLOR` and TTY detection).
@@ -84,25 +86,28 @@ Array-of-Tables Sort Rules have no CLI flag.
 | `align_entries`        | `--align-entries`        | `false`    | Align `=` across consecutive entries         |
 | `align_comments`       | `--align-comments`       | `false`    | Align trailing `#` comments                  |
 
-Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`
-and is enabled when `.editorconfig` sets `trim_trailing_whitespace = true`. It
-preserves whitespace inside multiline strings.
+Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`,
+has no `toml-fmt.toml` key or CLI flag, and is enabled when `.editorconfig` sets
+`trim_trailing_whitespace = true`. Document-level
+`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+file. It preserves whitespace inside multiline strings.
 
 ## Table Depth, Collapse, and Expansion
 
 `table_depth` counts key segments from the document root (`0` is root, `[a]` is
-`1`, `[a.b]` is `2`, `[a.b.c]` is `3`). When unset, existing table/dotted-key
-shapes are preserved.
+`1`, `[a.b]` is `2`, `[a.b.c]` is `3`). When unset and no `expand_tables` or
+`collapse_tables` path overrides apply, existing table/dotted-key shapes are
+preserved.
 
-| Config key                       | CLI flag                           | Default | Notes                                                         |
-| -------------------------------- | ---------------------------------- | ------- | ------------------------------------------------------------- |
-| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                           |
-| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                     |
-| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                       |
-| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays          |
-| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`  |
-| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if full collapsed dotted key exceeds `line_width` |
-| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments            |
+| Config key                       | CLI flag                           | Default | Notes                                                                 |
+| -------------------------------- | ---------------------------------- | ------- | --------------------------------------------------------------------- |
+| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                                   |
+| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                             |
+| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                               |
+| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays                  |
+| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`          |
+| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if any collapsed `key = value` entry exceeds `line_width` |
+| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments                    |
 
 Within each layer (CLI, directive, config), the deepest matching ancestor path
 wins; `collapse_tables` wins only same-depth ties. On the CLI,
@@ -121,10 +126,11 @@ comma-separated TOML key paths.
 
 `version_sort` uses the `tombi` / Rust Style Guide chunk order: version
 operators, separators (`_` and `-` equal, ahead of alphanumerics),
-arbitrary-precision numeric chunks (more leading zeros breaks ties last), and
-case-sensitive text chunks.
+arbitrary-precision numeric chunks (leading-zero count is the final tiebreak,
+with more leading zeros sorting earlier), and case-sensitive text chunks.
 
-Cross-type values sort with a deterministic, strictly transitive order:
+When sorting arrays, cross-type values sort with a deterministic, strictly
+transitive order:
 `Boolean < Number (Integer/Float numerically, NaN last) < Datetime < String <
 Array < InlineTable`. Within Datetime, kinds sort as Local Date < Local
 Date-Time < Offset Date-Time < Local Time. Values of the same kind compare
@@ -170,29 +176,42 @@ Override config files per document or scope using **Comment Directives**
 (`# toml-fmt: <key = value, ...>`):
 
 - **Document level:** in the leading comment block separated from the first
-  TOML content by at least one blank line.
+  TOML content by at least one blank line. `disable` is document-level only and
+  is rejected if placed directly above a node.
 - **Value/header level:** directly above a key, table, array, or `[[...]]`
-  header with no separating blank line. A directive directly above the first
-  `[[...]]` element applies to the group; a directive above element index `> 0`
-  applies only to that element.
+  header with no separating blank line. For ordinary formatting directives,
+  placing one directly above the first `[[...]]` element applies to the group,
+  and placing one above element index `> 0` applies only to that element.
+  `disable-next-node` is node-level only: above a `[table]` it covers the table
+  subtree, and above a `[[...]]` element it covers only that element (never the
+  group), with no blank line between them.
+
+Element-scoped directive comments stay in their original position when
+Array-of-Tables Sort Rules reorder a group, so avoid element-level directives
+in groups that may be reordered.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
-the file across sorting and table reshaping.
+the file across key and table sorting and table reshaping. Separate a leading
+`#:` comment from the first `[[...]]` header with a blank line to keep it
+anchored when Array-of-Tables Sort Rules reorder that group.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,
 `quote.style`, `disable`, and `disable-next-node`. Explicit CLI flags override
-every other directive setting.
+matching directive settings.
 
 `disable = ["sort_keys", "quote.style"]` in the leading comment block separated
 from the first TOML node by a blank line applies a **Disable Mask** to the whole
 file. `disable-next-node = [...]` directly above a key, `[table]`, or `[[...]]`
 element applies the mask only to that node: one entry, a whole table subtree,
 or one element of an array-of-tables group. See the Comment Directives reference
-for the valid option names. `all` disables every formatter option. Masks
-combine by union down child scopes, and explicit CLI flags cannot re-enable a
-disabled option. TOML syntax, Comment Directive syntax, and the requested TOML
-version are still validated.
+for the valid option names. `all` disables every formatter option in
+document-level `disable`; in `disable-next-node`, it disables every node-scoped
+option, while file-level options (`end_of_line`, `insert_final_newline`, and
+`trim_trailing_whitespace`) remain controlled only by document-level `disable`.
+Masks combine by union down child scopes, and explicit CLI flags cannot
+re-enable a disabled option. TOML syntax, Comment Directive syntax, and the
+requested TOML version are still validated.
 
 ## Contributing
 

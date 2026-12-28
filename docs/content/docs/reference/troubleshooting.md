@@ -26,43 +26,52 @@ fails with exit code `2`.
 **Fix:** Pass an integer `>= 1`. Only `table_blank_lines`,
 `allowed_blank_lines`, and `table_depth` accept `0`.
 
-## Exit code 2: unexpected behavior with boolean flags
+## Exit code 3: unexpected behavior with boolean flags
 
 **Symptom:** You ran `toml-fmt --sort-keys false config.toml` and `toml-fmt`
 reported a file-not-found error for `false`.
 
-**Fix:** Boolean flags require `=` for an explicit value:
+**Fix:** Value-taking boolean flags require `=` for an explicit value:
 
 ```sh
 toml-fmt --sort-keys=false config.toml
 ```
 
-Omitting `=<BOOL>` sets the flag to `true` and treats the next argument as a
-path.
+Omitting `=<BOOL>` on these flags sets the flag to `true` and treats the next
+argument as a path. Presence-only switches such as `--check` or `--in-place`
+cannot be disabled with `=false`.
 
 ## Exit code 3: `unknown field 'trim_trailing_whitespace'`
 
-**Symptom:** Putting `trim_trailing_whitespace = true` in `toml-fmt.toml` fails
-with exit code `3` and an `invalid TOML config` diagnostic naming the unknown
-field.
+**Symptom:** Putting `trim_trailing_whitespace = true` in a project config
+(`toml-fmt.toml` or `.config/toml-fmt.toml`) fails with exit code `3` and an
+`invalid TOML config` diagnostic naming the unknown field.
 
-**Fix:** Remove it from `toml-fmt.toml` and set it in `.editorconfig` instead:
+**Fix:** Remove it from `toml-fmt.toml` or `.config/toml-fmt.toml` and set it in
+`.editorconfig` instead:
 
 ```ini
 [*.toml]
 trim_trailing_whitespace = true
 ```
 
-## Exit code 3: `invalid TOML config` with an unknown field or invalid value
+To suppress trimming for a particular file without changing `.editorconfig`,
+use document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`.
+
+## Exit code 3: `invalid TOML config` with an unknown field, wrong type, or invalid enum value
 
 **Symptom:** `toml-fmt` fails with exit code `3` and prints `invalid TOML
-config` followed by a diagnostic for a key in `toml-fmt.toml` or
-`$XDG_CONFIG_HOME/toml-fmt/config.toml`.
+config` followed by a diagnostic for a key in `toml-fmt.toml`,
+`.config/toml-fmt.toml`, your XDG config, or an explicit `--config` file.
 
 **Fix:** Check spelling and types against the
 [Configuration reference](/toml-fmt/reference/configuration/). Config parsing
 is strict and rejects unknown keys. Use `--config <PATH>` to bypass XDG and
 project config files while isolating the issue.
+
+Out-of-range values and invalid key paths also exit `3`, but report key-specific
+messages such as `invalid value for 'indent_width'` instead of the `invalid TOML
+config` prefix.
 
 ## Exit code 3: TOML v1.0.0 validation error
 
@@ -96,6 +105,7 @@ default `--toml-version v1.1.0`.
 `quote.style = "single"`.
 
 **Fix:** This is intentional when single quotes cannot represent the exact value.
-`toml-fmt` keeps basic quotes for strings containing `'`, control characters
-(except `\n` in multiline strings), line-ending backslashes in multiline
-strings, `'''` in multiline strings, or a trailing `'` in multiline strings.
+`toml-fmt` keeps basic quotes for single-line strings containing `'` or a
+control character. Multiline basic strings stay basic when they contain `'''`,
+end in `'`, contain a control character other than `\n`, or have a line-ending
+backslash in the source representation.

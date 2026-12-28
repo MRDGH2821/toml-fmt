@@ -9,6 +9,7 @@ title: CLI Reference
 toml-fmt [OPTIONS] [PATH]...
 toml-fmt completion <SHELL> [--install] [--force]
 toml-fmt init [--force] [-o PATH]
+toml-fmt help [SUBCOMMAND]
 ```
 
 When you pass no `PATH` arguments, or pass `-`, `toml-fmt` reads TOML from
@@ -18,6 +19,10 @@ and `toml-fmt init` to stderr and exits `2` instead of waiting for EOF. Piped
 stdin and explicit `-` continue reading stdin and writing formatted TOML to
 stdout. Pass `--` before paths that begin with `-` (for example,
 `toml-fmt -- -config.toml`).
+
+`toml-fmt help [SUBCOMMAND]` prints the top-level or subcommand help. Because
+`help` is also a subcommand name, format a literal file named `help` with
+`./help` or `-- help`.
 
 `toml-fmt` writes formatted TOML to stdout by default for both stdin and file
 paths. Diagnostics go to stderr with the prefix `toml-fmt:`.
@@ -35,13 +40,18 @@ paths. Diagnostics go to stderr with the prefix `toml-fmt:`.
 
 ## Boolean flag syntax
 
-Boolean flags use `require_equals` with `default_missing = "true"`:
+Value-taking boolean formatting flags use `require_equals` with
+`default_missing = "true"`:
 
 - `--sort-keys` sets `sort_keys` to `true`.
 - `--sort-keys=true` sets `sort_keys` to `true`.
 - `--sort-keys=false` sets `sort_keys` to `false`.
 - `--sort-keys config.toml` sets `sort_keys` to `true` and treats `config.toml`
   as an input path.
+
+Presence-only switches such as `--in-place`, `--check`, `--diff`, `--install`,
+and `--force` are enabled by their presence and cannot be disabled with
+`=false`.
 
 ## Formatting flags
 
@@ -62,7 +72,9 @@ Boolean flags use `require_equals` with `default_missing = "true"`:
 | `--align-comments[=<BOOL>]`       | `true`, `false`               | `false`  | `align_comments`       |
 
 `trim_trailing_whitespace` has no CLI flag and no `toml-fmt.toml` key. It
-defaults to `false` and is controlled through `.editorconfig`.
+defaults to `false` and is configured through `.editorconfig`. Document-level
+`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+file.
 
 ### Table reshaping
 
@@ -134,8 +146,9 @@ parsing is included and commented out, with its documented default except
 `table_depth`, which is shown as a commented example value because its default
 is unset. The starter also includes an Array-of-Tables Sort Rule example.
 Missing parent directories are created automatically.
-`trim_trailing_whitespace` is omitted because it is controlled only through
-`.editorconfig`.
+`trim_trailing_whitespace` is omitted because it is configured only through
+`.editorconfig`; document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`
+suppresses trimming for a file.
 
 | Flag                    | Behavior                                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

@@ -6,7 +6,8 @@ Status: accepted
 **Disable Mask** to the whole file. `# toml-fmt: disable-next-node = [...]` attaches to the
 immediately following node: a key-value entry, a whole `[table]` subtree, or one `[[...]]`
 element without affecting the rest of the group. Each mask is an array of formatter option
-names. `all` disables every formatter option, and an empty array disables nothing.
+names. `all` disables every formatter option in a document mask and every node-scoped
+option in a node mask; an empty array disables nothing.
 
 A disabled option takes precedence over config files and explicit CLI flags. Masks combine
 by union down the scope chain. Each disabled option acts as a barrier for its matching pass.
@@ -14,7 +15,7 @@ For example, an entry with `sort_keys` disabled keeps its position while enabled
 sort, and a table with `table_depth` disabled is not collapsed while enabled sibling tables
 still reshape. Other formatter options still run.
 
-Validation still runs: TOML syntax, Comment Directive syntax, and the requested `toml_version` are checked. `toml_version` is validation-only and `sort_method` selects a comparison method for sorting passes, so neither is accepted in a mask. `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are file-level passes and are rejected inside `disable-next-node`.
+Validation still runs: TOML syntax, Comment Directive syntax, and the requested `toml_version` are checked. `toml_version` is validation-only and `sort_method` selects a comparison method for sorting passes, so neither is accepted in a mask. `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are file-level passes and are rejected as individual entries inside `disable-next-node`.
 
 This follows the naming pattern used by other tools: ESLint and Stylelint use `disable-next-line` comments with a list of rules, and Prettier's `prettier-ignore` targets the next syntax-tree node. TOML nodes can span multiple lines and tables contain entries, so `disable-next-node` is the accurate name.
 

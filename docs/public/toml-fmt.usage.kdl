@@ -91,7 +91,7 @@ flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper tha
 flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed dotted key would exceed `--line-width` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--line-width` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {

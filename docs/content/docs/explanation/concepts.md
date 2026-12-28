@@ -15,16 +15,18 @@ document root:
 | `[server.tls]`       | `2`         |
 | `[server.tls.certs]` | `3`         |
 
-When `table_depth` is unset, `toml-fmt` preserves the existing header and
-dotted-key shape of the input.
+When `table_depth` is unset and no `expand_tables` or `collapse_tables` path
+overrides apply, `toml-fmt` preserves the existing header and dotted-key shape
+of the input.
 
 ## Table Collapse and Table Expansion
 
 When you set `table_depth`:
 
-- **Table Collapse** converts any `[table]` header whose Table Depth exceeds
-  the target depth into dotted keys inside its nearest ancestor table at or
-  within that depth.
+- **Table Collapse** converts eligible `[table]` headers whose Table Depth
+  exceeds the target depth into dotted keys inside their nearest ancestor table
+  at or within that depth. Child tables under repeated `[[...]]` elements, and
+  parents that still contain child tables, remain explicit headers.
 - **Table Expansion** converts dotted keys whose path depth is at or within the
   target Table Depth back into explicit `[table]` headers.
 
@@ -84,8 +86,8 @@ For each input, `toml-fmt` runs these passes in order:
 7. Sort keys, tables, arrays, and inline tables.
 8. Format spacing, indentation, trailing commas, line width, and alignment.
 9. Trim trailing whitespace outside multiline strings (when enabled via
-   `.editorconfig`), apply final newline policy, and emit the resolved line
-   ending.
+   `.editorconfig` and not disabled by a document-level `disable` mask), apply
+   final newline policy, and emit the resolved line ending.
 
 ## `version_sort` vs `lexicographic`
 
@@ -107,8 +109,8 @@ chunk comparison:
 
 ## Cross-type ordering
 
-When sorting arrays or Array-of-Tables Sort Rules that mix value types,
-`toml-fmt` applies a deterministic, transitive order:
+When `sort_arrays` sorts arrays that mix value types, `toml-fmt` applies a
+deterministic, transitive order:
 
 1. Boolean (`false` < `true`)
 2. Number (`Integer` and `Float` compared numerically, `NaN` last)
@@ -118,6 +120,9 @@ When sorting arrays or Array-of-Tables Sort Rules that mix value types,
 4. String
 5. Array
 6. Inline table
+
+Array-of-Tables Sort Rules compare scalar selected values using ranks 1 through 4. Elements whose selected value is an array or inline table, or that have no
+scalar selected value, trail in source order.
 
 ## TOML v1.1.0 vs v1.0.0
 

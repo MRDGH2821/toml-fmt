@@ -74,7 +74,7 @@ Configure the four edge-case options in `.config/toml-fmt.toml` or on the CLI:
 table_depth = 1
 collapse_arrays_of_tables = false   # keep [[...]] instead of inline-table arrays
 collapse_empty_tables = true        # fold empty leaf tables into name = {}
-skip_collapse_on_line_width = true  # keep header if dotted key exceeds line_width
+skip_collapse_on_line_width = true  # keep header if a collapsed key = value entry exceeds line_width
 collapse_commented_only_tables = false
 ```
 
