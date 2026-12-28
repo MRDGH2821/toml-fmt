@@ -123,9 +123,10 @@ fn help_and_version_flags_work_in_short_and_long_forms() {
         assert_eq!(out.status.code(), Some(0), "flag: {flag}");
         assert!(out.stderr.is_empty());
         let stdout = String::from_utf8_lossy(&out.stdout);
+        let normalized = stdout.split_whitespace().collect::<Vec<_>>().join(" ");
         for needle in needles {
             assert!(
-                stdout.contains(needle),
+                normalized.contains(needle),
                 "missing {needle:?} for {flag}:\n{stdout}"
             );
         }

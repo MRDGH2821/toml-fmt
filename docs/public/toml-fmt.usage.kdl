@@ -1,0 +1,152 @@
+name toml-fmt
+bin toml-fmt
+version "0.1.2"
+about "Format TOML files to stdout without modifying them on disk."
+after_help #"""
+Examples:
+  toml-fmt config.toml
+  cat config.toml | toml-fmt
+  toml-fmt -
+  toml-fmt -i config.toml
+  toml-fmt --check .
+  toml-fmt --diff config.toml
+  toml-fmt --config custom.toml config.toml
+  toml-fmt --toml-version v1.0.0 config.toml
+  toml-fmt completion zsh
+  toml-fmt -- -dash-prefixed.toml
+"""#
+unknown_flags error
+args_override_self #false
+args_conflicts_with_subcommands #true
+flag "-i --in-place" help="Rewrite files atomically in place instead of writing to stdout." {
+    conflicts --check --diff
+}
+flag --check help="Exit with code 1 if any input needs formatting, without modifying files."
+flag --diff help="Print a unified diff for inputs needing formatting and exit 1 if changes exist."
+flag --config help="Path to an explicit configuration file (skips XDG and project config discovery)." {
+    arg <PATH>
+}
+flag --toml-version help="Target TOML specification version (default: v1.1.0)." {
+    arg <TOML_VERSION> {
+        choices {
+            choice v1.0.0
+            choice v1.1.0
+        }
+    }
+}
+flag --indent-style help="Indentation character style (default: space)." {
+    arg <INDENT_STYLE> {
+        choices {
+            choice space
+            choice tab
+        }
+    }
+}
+flag --indent-width help="Indentation width in columns (default: 2)." {
+    arg <N>
+}
+flag --line-width help="Maximum line width before arrays and inline tables expand (default: 80)." {
+    arg <N>
+}
+flag --end-of-line help="Output line ending style (default: auto)." {
+    arg <END_OF_LINE> {
+        choices {
+            choice auto
+            choice lf
+            choice crlf
+        }
+    }
+}
+flag --insert-final-newline help="Ensure non-empty output ends with a single newline (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --array-trailing-comma help="Include trailing commas on multiline arrays (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --table-blank-lines help="Number of blank lines between table blocks (default: 1)." {
+    arg <N>
+}
+flag --allowed-blank-lines help="Maximum consecutive blank lines kept elsewhere (default: 2)." {
+    arg <N>
+}
+flag --align-entries help="Align `=` across consecutive key-value entries (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --align-comments help="Align trailing `#` comments across consecutive lines (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --table-depth help="Target Table Depth for collapse/expansion (unset preserves source shape)." {
+    arg <N>
+}
+flag --expand-tables help="Table key paths always written with explicit `[table]` headers (repeatable or comma-separated)." var=#true {
+    arg <PATH>
+}
+flag --collapse-tables help="Table key paths always collapsed into dotted keys (repeatable or comma-separated)." var=#true {
+    arg <PATH>
+}
+flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed dotted key would exceed `--line-width` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --sort-keys help="Sort keys inside tables (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --sort-tables help="Sort `[table]` and `[[array_of_tables]]` sections by header name (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --sort-arrays help="Sort elements inside arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --sort-inline-tables help="Sort keys inside inline tables (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --sort-method help="String comparison method used for sorting (default: lexicographic)." {
+    arg <SORT_METHOD> {
+        choices {
+            choice lexicographic
+            choice version_sort
+        }
+    }
+}
+flag --quote-keys help="Key unquoting policy (default: preserve)." {
+    arg <QUOTE_KEYS> {
+        choices {
+            choice preserve
+            choice remove
+        }
+    }
+}
+flag --quote-style help="Quote style for string values and non-bare keys (default: preserve)." {
+    arg <QUOTE_STYLE> {
+        choices {
+            choice preserve
+            choice double
+            choice single
+        }
+    }
+}
+flag "-h --help" help="Print help" action=help builtin=#true
+flag "-V --version" help="Print version" action=version builtin=#true
+arg "[PATH]..." help="TOML file or directory paths to format (use `-` or omit to read from stdin)."
+cmd completion help="Generate or install shell completion scripts." {
+    flag --install help="Write the script where the shell looks for it instead of printing it" effect=write
+    flag --force help="With --install, replace a file that was not generated by usage" effect=destructive requires=--install {
+        long_help #"""
+With --install, replace a file that was not generated by usage
+
+The file is overwritten without a backup, which is why this is labeled destructive.
+"""#
+    }
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <SHELL> help="Shell to generate completions for" {
+        choices bash elvish fish nu nushell powershell pwsh zsh
+    }
+}
