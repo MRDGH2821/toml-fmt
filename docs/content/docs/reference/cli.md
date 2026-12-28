@@ -130,10 +130,12 @@ toml-fmt init [--force] [-o PATH]
 
 `toml-fmt init` writes a complete starter configuration to
 `.config/toml-fmt.toml` by default. Every key accepted by strict config
-parsing is included with its documented default and commented out, including
-an Array-of-Tables Sort Rule example. Missing parent directories are created
-automatically. `trim_trailing_whitespace` is omitted because it is controlled
-only through `.editorconfig`.
+parsing is included and commented out, with its documented default except
+`table_depth`, which is shown as a commented example value because its default
+is unset. The starter also includes an Array-of-Tables Sort Rule example.
+Missing parent directories are created automatically.
+`trim_trailing_whitespace` is omitted because it is controlled only through
+`.editorconfig`.
 
 | Flag                    | Behavior                                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

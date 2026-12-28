@@ -108,7 +108,9 @@ When sorting arrays or Array-of-Tables Sort Rules that mix value types,
 
 1. Boolean (`false` < `true`)
 2. Number (`Integer` and `Float` compared numerically, `NaN` last)
-3. Datetime (chronologically across space/`T` delimiters and timezone offsets)
+3. Datetime (by kind: Local Date < Local Date-Time < Offset Date-Time < Local
+   Time; values of the same kind compare chronologically across space/`T`
+   delimiters, and timezone offsets compare as UTC)
 4. String
 5. Array
 6. Inline table

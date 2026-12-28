@@ -28,7 +28,7 @@ Verify the binary is on your `PATH`:
 toml-fmt --version
 ```
 
-You should see `toml-fmt 0.0.0`.
+You should see `toml-fmt 0.1.2`.
 
 ## 2. Create a sample file
 
@@ -53,8 +53,9 @@ toml-fmt sample.toml
 ```
 
 `toml-fmt` writes the formatted TOML to stdout and leaves `sample.toml`
-unchanged on disk. Your terminal prints the cleaned output with normalized
-spacing around `=` and excess blank lines collapsed.
+unchanged on disk. Your terminal prints the cleaned output with excess blank
+lines collapsed. Spacing around `=` is preserved by default; enable
+`align_entries` if you want it aligned.
 
 ## 4. Preview changes with `--diff`
 
