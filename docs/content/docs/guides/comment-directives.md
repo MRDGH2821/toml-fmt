@@ -18,16 +18,20 @@ TOML content by at least one blank line:
 name = "demo"
 ```
 
-Without a separating blank line, `# toml-fmt:` attaches only to the
-immediately following key, table, array, or `[[...]]` header.
+Without a separating blank line, an ordinary `# toml-fmt:` formatting directive
+attaches only to the immediately following key, table, array, or `[[...]]`
+header. `disable` is document-level only and is rejected directly above a node.
+`disable-next-node` is node-level only and must appear directly above a node
+with no separating blank line.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
 
 ## Sort a single `[[...]]` array
 
-Place `# toml-fmt:` directly above the **first** element (index `0`) with no
-blank line between the directive and the header:
+Place an ordinary formatting `# toml-fmt:` directive directly above the
+**first** element (index `0`) with no blank line between the directive and the
+header:
 
 ```toml
 # toml-fmt: array_tables_order = "ascending", method = "version_sort"
@@ -38,8 +42,10 @@ name = "ruff"
 name = "black"
 ```
 
-A directive placed directly above a later element (index `> 0`) applies only
-to that element, not the whole group.
+An ordinary formatting directive placed directly above a later element
+(index `> 0`) applies only to that element, not the whole group.
+`disable-next-node` never applies to the group: above any `[[...]]` element it
+covers only that element.
 
 ## Override a table or key
 

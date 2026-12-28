@@ -170,11 +170,15 @@ Override config files per document or scope using **Comment Directives**
 (`# toml-fmt: <key = value, ...>`):
 
 - **Document level:** in the leading comment block separated from the first
-  TOML content by at least one blank line.
+  TOML content by at least one blank line. `disable` is document-level only and
+  is rejected if placed directly above a node.
 - **Value/header level:** directly above a key, table, array, or `[[...]]`
-  header with no separating blank line. A directive directly above the first
-  `[[...]]` element applies to the group; a directive above element index `> 0`
-  applies only to that element.
+  header with no separating blank line. For ordinary formatting directives,
+  placing one directly above the first `[[...]]` element applies to the group,
+  and placing one above element index `> 0` applies only to that element.
+  `disable-next-node` is node-level only: above a `[table]` it covers the table
+  subtree, and above a `[[...]]` element it covers only that element (never the
+  group), with no blank line between them.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
