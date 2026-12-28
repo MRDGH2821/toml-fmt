@@ -35,6 +35,7 @@ on: # ryl disable-line rule:truthy
       - Cargo.toml
       - benches/**
       - build.rs
+      - docs/public/schema.json
       - docs/public/toml-fmt.usage.kdl
       - examples/**
       - src/**
@@ -51,6 +52,7 @@ on: # ryl disable-line rule:truthy
       - Cargo.toml
       - benches/**
       - build.rs
+      - docs/public/schema.json
       - docs/public/toml-fmt.usage.kdl
       - examples/**
       - src/**
