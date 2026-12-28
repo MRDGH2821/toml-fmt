@@ -1,0 +1,293 @@
+use std::fs;
+use std::io::{self, Write};
+use std::path::Path;
+
+use crate::atomic::write_file_atomically;
+
+pub const DEFAULT_TARGET: &str = ".config/toml-fmt.toml";
+pub const SHADOW_WARNING: &str =
+    "both .config/toml-fmt.toml and toml-fmt.toml exist; .config/toml-fmt.toml takes precedence";
+
+pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
+#
+# Every setting is commented out with its default value so this file does not
+# override .editorconfig or XDG user settings. Uncomment the keys you want.
+
+# TOML specification version to accept and emit.
+# toml_version = "v1.1.0"
+
+# Indentation character: "space" or "tab".
+# indent_style = "space"
+
+# Columns per indentation level.
+# indent_width = 2
+
+# Maximum line width before arrays and inline tables expand.
+# line_width = 80
+
+# Output line ending style: "auto", "lf", or "crlf".
+# end_of_line = "auto"
+
+# End non-empty output with a single newline.
+# insert_final_newline = true
+
+# Include trailing commas on multiline arrays.
+# array_trailing_comma = true
+
+# Number of blank lines between table blocks.
+# table_blank_lines = 1
+
+# Maximum consecutive blank lines kept elsewhere.
+# allowed_blank_lines = 2
+
+# Align `=` across consecutive key-value entries.
+# align_entries = false
+
+# Align trailing `#` comments across consecutive lines.
+# align_comments = false
+
+# Table Depth for collapse/expansion: 0 is root, [a] is 1, [a.b] is 2.
+# Unset by default (preserves source shape); for example:
+# table_depth = 2
+
+# Table key paths always written with explicit [table] headers.
+# expand_tables = []
+
+# Table key paths always collapsed into dotted keys.
+# collapse_tables = []
+
+# Collapse [[array_of_tables]] deeper than table_depth into inline-table arrays.
+# collapse_arrays_of_tables = false
+
+# Collapse empty leaf tables deeper than table_depth into `name = {}`.
+# collapse_empty_tables = true
+
+# Skip collapsing a table when a collapsed dotted key would exceed line_width.
+# skip_collapse_on_line_width = false
+
+# Allow collapsing tables that contain only comments.
+# collapse_commented_only_tables = false
+
+# Sort keys inside tables.
+# sort_keys = false
+
+# Sort [table] and [[array_of_tables]] sections by header name.
+# sort_tables = false
+
+# Sort elements inside arrays.
+# sort_arrays = false
+
+# Sort keys inside inline tables.
+# sort_inline_tables = false
+
+# String comparison method: "lexicographic" or "version_sort".
+# sort_method = "lexicographic"
+
+# Quote handling.
+# [quote]
+# Key unquoting policy: "preserve" or "remove".
+# keys = "preserve"
+# Quote style: "preserve", "double", or "single".
+# style = "preserve"
+
+# Array-of-Tables Sort Rule example.
+# [sort]
+# [[sort.array_of_tables]]
+# File glob patterns (with `!` negation); empty matches all files.
+# files = []
+# JSONPath selector for the [[...]] array (required).
+# path = "$.dependencies"
+# Sort key: "first_key" or an explicit non-empty key name.
+# by = "first_key"
+# Sort direction: "ascending" or "descending".
+# order = "ascending"
+# Comparison method override: "lexicographic" or "version_sort".
+# method = "lexicographic"
+"#;
+
+pub fn run(
+    force: bool,
+    output: Option<&Path>,
+    stdout: &mut impl Write,
+) -> Result<Option<&'static str>, String> {
+    if output.is_some_and(|path| path == Path::new("-")) {
+        return match stdout.write_all(STARTER_CONFIG.as_bytes()) {
+            Ok(()) => Ok(None),
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(None),
+            Err(err) => Err(format!("stdout: {err}")),
+        };
+    }
+
+    let target = output.unwrap_or_else(|| Path::new(DEFAULT_TARGET));
+    match fs::symlink_metadata(target) {
+        Ok(_) if !force => {
+            return Err(format!(
+                "{}: already exists (use --force to overwrite)",
+                target.display()
+            ));
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("{}: {err}", target.display())),
+    }
+
+    if let Some(parent) = target.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|err| format!("{}: {err}", parent.display()))?;
+    }
+
+    write_file_atomically(target, STARTER_CONFIG.as_bytes())
+        .map_err(|err| format!("{}: {err}", target.display()))?;
+
+    let warning =
+        (output.is_none() && Path::new("toml-fmt.toml").is_file()).then_some(SHADOW_WARNING);
+    Ok(warning)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toml_fmt::config::parse_config_str;
+    use toml_fmt::{ArraySortBy, Config, PartialConfig, SortOrder};
+
+    fn uncomment_config_lines(source: &str) -> String {
+        source
+            .lines()
+            .filter_map(|line| {
+                let rest = line.strip_prefix("# ")?;
+                let trimmed = rest.trim_start();
+                let is_header = trimmed.starts_with('[') && trimmed.ends_with(']');
+                let is_assignment = trimmed.split_once(" = ").is_some_and(|(key, _)| {
+                    !key.is_empty() && key.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_')
+                });
+                (is_header || is_assignment).then(|| rest.to_owned())
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn starter_config_is_fully_commented_out_and_has_no_active_keys() {
+        assert!(!STARTER_CONFIG.contains("trim_trailing_whitespace"));
+        assert!(STARTER_CONFIG.lines().all(|line| {
+            let trimmed = line.trim();
+            trimmed.is_empty() || trimmed.starts_with('#')
+        }));
+        assert_eq!(
+            parse_config_str(STARTER_CONFIG, None).unwrap(),
+            PartialConfig::default()
+        );
+    }
+
+    #[test]
+    fn starter_config_lists_every_accepted_key_and_section() {
+        for key in [
+            "toml_version",
+            "indent_style",
+            "indent_width",
+            "line_width",
+            "end_of_line",
+            "insert_final_newline",
+            "array_trailing_comma",
+            "table_blank_lines",
+            "allowed_blank_lines",
+            "align_entries",
+            "align_comments",
+            "table_depth",
+            "expand_tables",
+            "collapse_tables",
+            "collapse_arrays_of_tables",
+            "collapse_empty_tables",
+            "skip_collapse_on_line_width",
+            "collapse_commented_only_tables",
+            "sort_keys",
+            "sort_tables",
+            "sort_arrays",
+            "sort_inline_tables",
+            "sort_method",
+            "keys",
+            "style",
+            "files",
+            "path",
+            "by",
+            "order",
+            "method",
+        ] {
+            let needle = format!("# {key} = ");
+            assert!(
+                STARTER_CONFIG
+                    .lines()
+                    .any(|line| line.trim_start().starts_with(&needle)),
+                "starter config is missing {key}"
+            );
+        }
+        for header in ["# [quote]", "# [sort]", "# [[sort.array_of_tables]]"] {
+            assert!(
+                STARTER_CONFIG.lines().any(|line| line.trim() == header),
+                "starter config is missing {header}"
+            );
+        }
+    }
+
+    #[test]
+    fn uncommented_starter_config_parses_with_documented_defaults() {
+        let parsed = parse_config_str(&uncomment_config_lines(STARTER_CONFIG), None).unwrap();
+        let defaults = Config::default();
+
+        assert_eq!(parsed.toml_version, Some(defaults.toml_version));
+        assert_eq!(parsed.indent_style, Some(defaults.indent_style));
+        assert_eq!(parsed.indent_width, Some(defaults.indent_width));
+        assert_eq!(parsed.line_width, Some(defaults.line_width));
+        assert_eq!(parsed.end_of_line, Some(defaults.end_of_line));
+        assert_eq!(
+            parsed.insert_final_newline,
+            Some(defaults.insert_final_newline)
+        );
+        assert_eq!(
+            parsed.array_trailing_comma,
+            Some(defaults.array_trailing_comma)
+        );
+        assert_eq!(parsed.table_blank_lines, Some(defaults.table_blank_lines));
+        assert_eq!(
+            parsed.allowed_blank_lines,
+            Some(defaults.allowed_blank_lines)
+        );
+        assert_eq!(parsed.align_entries, Some(defaults.align_entries));
+        assert_eq!(parsed.align_comments, Some(defaults.align_comments));
+        assert_eq!(parsed.table_depth, Some(2));
+        assert_eq!(parsed.expand_tables, Some(defaults.expand_tables));
+        assert_eq!(parsed.collapse_tables, Some(defaults.collapse_tables));
+        assert_eq!(
+            parsed.collapse_arrays_of_tables,
+            Some(defaults.collapse_arrays_of_tables)
+        );
+        assert_eq!(
+            parsed.collapse_empty_tables,
+            Some(defaults.collapse_empty_tables)
+        );
+        assert_eq!(
+            parsed.skip_collapse_on_line_width,
+            Some(defaults.skip_collapse_on_line_width)
+        );
+        assert_eq!(
+            parsed.collapse_commented_only_tables,
+            Some(defaults.collapse_commented_only_tables)
+        );
+        assert_eq!(parsed.sort_keys, Some(defaults.sort_keys));
+        assert_eq!(parsed.sort_tables, Some(defaults.sort_tables));
+        assert_eq!(parsed.sort_arrays, Some(defaults.sort_arrays));
+        assert_eq!(parsed.sort_inline_tables, Some(defaults.sort_inline_tables));
+        assert_eq!(parsed.sort_method, Some(defaults.sort_method));
+        assert_eq!(parsed.quote_keys, Some(defaults.quote.keys));
+        assert_eq!(parsed.quote_style, Some(defaults.quote.style));
+
+        let rules = parsed.sort_array_of_tables.unwrap();
+        assert_eq!(rules.len(), 1);
+        assert!(rules[0].files.is_empty());
+        assert_eq!(rules[0].path, "$.dependencies");
+        assert_eq!(rules[0].by, ArraySortBy::FirstKey);
+        assert_eq!(rules[0].order, SortOrder::Ascending);
+        assert_eq!(rules[0].method, Some(defaults.sort_method));
+    }
+}

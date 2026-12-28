@@ -30,6 +30,26 @@ For stdin input, discovery starts from `cwd/_.toml`.
 Config parsing is strict: unknown keys, wrong types, empty key paths, and
 invalid enum values fail with exit code `3`.
 
+## JSON Schema
+
+The published Draft-07 JSON Schema is served at:
+
+```text
+https://mrdgh2821.github.io/toml-fmt/schema.json
+```
+
+Bind it at the top of `toml-fmt.toml`, `.config/toml-fmt.toml`, or your XDG
+user config with the `#:schema` comment directive (do not use a `"$schema"`
+TOML key):
+
+```toml
+#:schema https://mrdgh2821.github.io/toml-fmt/schema.json
+```
+
+The schema is generated from the Rust config structs via `schemars` and
+committed at `docs/public/schema.json`. Run `UPDATE_SCHEMA=1 cargo test` to
+regenerate it; `cargo test --locked` fails if the committed file drifts.
+
 ## Core keys
 
 All config keys use `snake_case`.

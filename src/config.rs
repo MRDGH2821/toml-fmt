@@ -2,22 +2,28 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use toml_edit::{DocumentMut, Item, Key, Value};
+use serde::Deserialize;
+use toml_edit::Key;
 
 use crate::editorconfig::resolve_editorconfig;
 
 /// Target TOML specification version for parsing and formatting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub enum TomlVersion {
     /// Strict TOML v1.0.0 syntax (never emits multiline inline tables or trailing commas in inline tables).
+    #[serde(rename = "v1.0.0")]
     V1_0_0,
     /// TOML v1.1.0 syntax (default).
     #[default]
+    #[serde(rename = "v1.1.0")]
     V1_1_0,
 }
 
 /// Indentation character style.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum IndentStyle {
     /// Spaces (default).
     #[default]
@@ -27,7 +33,9 @@ pub enum IndentStyle {
 }
 
 /// Output line ending style.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum EndOfLine {
     /// Detect from input; LF on tie or new/single-line input (default).
     #[default]
@@ -39,7 +47,9 @@ pub enum EndOfLine {
 }
 
 /// Comparison method used for string sorting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum SortMethod {
     /// Unicode case-sensitive lexicographic order (default).
     #[default]
@@ -49,7 +59,9 @@ pub enum SortMethod {
 }
 
 /// Key unquoting policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum KeyQuote {
     /// Keep existing key quoting as written (default).
     #[default]
@@ -59,7 +71,9 @@ pub enum KeyQuote {
 }
 
 /// Quote style normalization policy for string values and non-bare keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum QuoteStyle {
     /// Keep existing quote styles as written (default).
     #[default]
@@ -80,7 +94,9 @@ pub struct QuoteConfig {
 }
 
 /// Sort direction for an Array-of-Tables Sort Rule.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum SortOrder {
     /// Ascending order (default).
     #[default]
@@ -518,379 +534,425 @@ pub fn load_config_file(path: &Path) -> Result<PartialConfig, ConfigError> {
 
 /// Strictly parse a `toml-fmt` configuration document, rejecting unknown keys and invalid values.
 pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialConfig, ConfigError> {
-    let doc: DocumentMut = input.parse().map_err(|err: toml_edit::TomlError| {
-        config_error(source, &format!("invalid TOML config: {err}"))
-    })?;
-
-    let mut cfg = PartialConfig::default();
-
-    for (key, item) in doc.as_table().iter() {
-        match key {
-            "toml_version" => {
-                let s = expect_str(source, key, item)?;
-                cfg.toml_version = Some(match s {
-                    "v1.0.0" => TomlVersion::V1_0_0,
-                    "v1.1.0" => TomlVersion::V1_1_0,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{key}': expected \"v1.0.0\" or \"v1.1.0\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            "indent_style" => {
-                let s = expect_str(source, key, item)?;
-                cfg.indent_style = Some(match s {
-                    "space" => IndentStyle::Space,
-                    "tab" => IndentStyle::Tab,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{key}': expected \"space\" or \"tab\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            "indent_width" => {
-                cfg.indent_width = Some(expect_positive_usize(source, key, item)?);
-            }
-            "line_width" => {
-                cfg.line_width = Some(expect_positive_usize(source, key, item)?);
-            }
-            "end_of_line" => {
-                let s = expect_str(source, key, item)?;
-                cfg.end_of_line = Some(match s {
-                    "auto" => EndOfLine::Auto,
-                    "lf" => EndOfLine::Lf,
-                    "crlf" => EndOfLine::Crlf,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{key}': expected \"auto\", \"lf\", or \"crlf\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            "insert_final_newline" => {
-                cfg.insert_final_newline = Some(expect_bool(source, key, item)?);
-            }
-            "array_trailing_comma" => {
-                cfg.array_trailing_comma = Some(expect_bool(source, key, item)?);
-            }
-            "table_blank_lines" => {
-                cfg.table_blank_lines = Some(expect_usize(source, key, item)?);
-            }
-            "allowed_blank_lines" => {
-                cfg.allowed_blank_lines = Some(expect_usize(source, key, item)?);
-            }
-            "align_entries" => {
-                cfg.align_entries = Some(expect_bool(source, key, item)?);
-            }
-            "align_comments" => {
-                cfg.align_comments = Some(expect_bool(source, key, item)?);
-            }
-            "table_depth" => {
-                cfg.table_depth = Some(expect_usize(source, key, item)?);
-            }
-            "expand_tables" => {
-                cfg.expand_tables = Some(expect_key_path_array(source, key, item)?);
-            }
-            "collapse_tables" => {
-                cfg.collapse_tables = Some(expect_key_path_array(source, key, item)?);
-            }
-            "collapse_arrays_of_tables" => {
-                cfg.collapse_arrays_of_tables = Some(expect_bool(source, key, item)?);
-            }
-            "collapse_empty_tables" => {
-                cfg.collapse_empty_tables = Some(expect_bool(source, key, item)?);
-            }
-            "skip_collapse_on_line_width" => {
-                cfg.skip_collapse_on_line_width = Some(expect_bool(source, key, item)?);
-            }
-            "collapse_commented_only_tables" => {
-                cfg.collapse_commented_only_tables = Some(expect_bool(source, key, item)?);
-            }
-            "sort_keys" => {
-                cfg.sort_keys = Some(expect_bool(source, key, item)?);
-            }
-            "sort_tables" => {
-                cfg.sort_tables = Some(expect_bool(source, key, item)?);
-            }
-            "sort_arrays" => {
-                cfg.sort_arrays = Some(expect_bool(source, key, item)?);
-            }
-            "sort_inline_tables" => {
-                cfg.sort_inline_tables = Some(expect_bool(source, key, item)?);
-            }
-            "sort_method" => {
-                let s = expect_str(source, key, item)?;
-                cfg.sort_method = Some(match s {
-                    "lexicographic" => SortMethod::Lexicographic,
-                    "version_sort" => SortMethod::VersionSort,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{key}': expected \"lexicographic\" or \"version_sort\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            "quote" => {
-                parse_quote_section(source, item, &mut cfg)?;
-            }
-            "sort" => {
-                parse_sort_section(source, item, &mut cfg)?;
-            }
-            other => {
-                return Err(config_error(
-                    source,
-                    &format!("unknown config key '{other}'"),
-                ));
-            }
-        }
-    }
-
-    Ok(cfg)
+    let raw: RawConfig = toml_edit::de::from_str(input)
+        .map_err(|err| config_error(source, &format!("invalid TOML config: {err}")))?;
+    raw.into_partial(source)
 }
 
-fn parse_quote_section(
-    source: Option<&Path>,
-    item: &Item,
-    cfg: &mut PartialConfig,
-) -> Result<(), ConfigError> {
-    let table = item
-        .as_table_like()
-        .ok_or_else(|| config_error(source, "invalid value for 'quote': expected a table"))?;
-
-    for (sub_key, sub_item) in table.iter() {
-        let full_key = format!("quote.{sub_key}");
-        match sub_key {
-            "keys" => {
-                let s = expect_str(source, &full_key, sub_item)?;
-                cfg.quote_keys = Some(match s {
-                    "preserve" => KeyQuote::Preserve,
-                    "remove" => KeyQuote::Remove,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': expected \"preserve\" or \"remove\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            "style" => {
-                let s = expect_str(source, &full_key, sub_item)?;
-                cfg.quote_style = Some(match s {
-                    "preserve" => QuoteStyle::Preserve,
-                    "double" => QuoteStyle::Double,
-                    "single" => QuoteStyle::Single,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': expected \"preserve\", \"double\", or \"single\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            _ => {
-                return Err(config_error(
-                    source,
-                    &format!("unknown config key '{full_key}'"),
-                ));
-            }
-        }
-    }
-
-    Ok(())
+/// Configuration file schema for `toml-fmt` (`.config/toml-fmt.toml` or `toml-fmt.toml`).
+#[derive(Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, schemars(title = "toml-fmt configuration"))]
+#[serde(deny_unknown_fields)]
+struct RawConfig {
+    /// TOML specification version to accept and emit.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "TomlVersion", extend("default" = "v1.1.0"))
+    )]
+    toml_version: Option<TomlVersion>,
+    /// Indentation character (`space` or `tab`).
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "IndentStyle", extend("default" = "space"))
+    )]
+    indent_style: Option<IndentStyle>,
+    /// Columns per indentation level (spaces when `indent_style = "space"`, tab width otherwise).
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "usize", range(min = 1), extend("default" = 2))
+    )]
+    indent_width: Option<usize>,
+    /// Target maximum line width before arrays and inline tables expand.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "usize", range(min = 1), extend("default" = 80))
+    )]
+    line_width: Option<usize>,
+    /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "EndOfLine", extend("default" = "auto"))
+    )]
+    end_of_line: Option<EndOfLine>,
+    /// Whether non-empty output ends with a single newline.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    insert_final_newline: Option<bool>,
+    /// Whether multiline arrays include a trailing comma on the last element.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    array_trailing_comma: Option<bool>,
+    /// Number of blank lines between table blocks.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "usize", range(min = 0), extend("default" = 1))
+    )]
+    table_blank_lines: Option<usize>,
+    /// Maximum consecutive blank lines retained elsewhere.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "usize", range(min = 0), extend("default" = 2))
+    )]
+    allowed_blank_lines: Option<usize>,
+    /// Align `=` across consecutive key-value entries in the same group.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    align_entries: Option<bool>,
+    /// Align trailing `#` comments across consecutive lines in the same group.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    align_comments: Option<bool>,
+    /// Target table depth for collapse/expansion (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
+    )]
+    table_depth: Option<usize>,
+    /// Table key paths always emitted with explicit `[table]` headers.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [], "examples" = [["a.b", "a.\"c.d\""]])
+        )
+    )]
+    expand_tables: Option<Vec<String>>,
+    /// Table key paths always collapsed into dotted keys.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [], "examples" = [["x.y"]])
+        )
+    )]
+    collapse_tables: Option<Vec<String>>,
+    /// Whether `[[array_of_tables]]` deeper than `table_depth` collapse into inline-table arrays.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    collapse_arrays_of_tables: Option<bool>,
+    /// Whether empty leaf tables deeper than `table_depth` collapse into `name = {}`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    collapse_empty_tables: Option<bool>,
+    /// Whether to skip collapsing a table if any collapsed dotted key would exceed `line_width`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    skip_collapse_on_line_width: Option<bool>,
+    /// Whether tables containing only comments (no active keys) may collapse.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    collapse_commented_only_tables: Option<bool>,
+    /// Sort keys inside tables (including dotted keys and nested tables).
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    sort_keys: Option<bool>,
+    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    sort_tables: Option<bool>,
+    /// Sort elements inside arrays.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    sort_arrays: Option<bool>,
+    /// Sort keys inside inline tables.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    sort_inline_tables: Option<bool>,
+    /// String comparison method used for sorting.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "SortMethod", extend("default" = "lexicographic"))
+    )]
+    sort_method: Option<SortMethod>,
+    /// Key unquoting and quote-style normalization options (`[quote]`).
+    #[serde(default, deserialize_with = "deserialize_quote")]
+    #[cfg_attr(test, schemars(with = "RawQuoteConfig"))]
+    quote: Option<RawQuoteConfig>,
+    /// Targeted sorting options (`[sort]`).
+    #[serde(default, deserialize_with = "deserialize_sort")]
+    #[cfg_attr(test, schemars(with = "RawSortConfig"))]
+    sort: Option<RawSortConfig>,
 }
 
-fn parse_sort_section(
-    source: Option<&Path>,
-    item: &Item,
-    cfg: &mut PartialConfig,
-) -> Result<(), ConfigError> {
-    let table = item
-        .as_table_like()
-        .ok_or_else(|| config_error(source, "invalid value for 'sort': expected a table"))?;
-
-    for (sub_key, sub_item) in table.iter() {
-        let full_key = format!("sort.{sub_key}");
-        match sub_key {
-            "array_of_tables" => {
-                let rules = parse_array_of_tables_rules(source, sub_item)?;
-                cfg.sort_array_of_tables = Some(rules);
-            }
-            _ => {
-                return Err(config_error(
-                    source,
-                    &format!("unknown config key '{full_key}'"),
-                ));
-            }
-        }
-    }
-
-    Ok(())
+/// Key unquoting and quote-style normalization options (`[quote]`).
+#[derive(Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+struct RawQuoteConfig {
+    /// Whether to strip quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "KeyQuote", extend("default" = "preserve"))
+    )]
+    keys: Option<KeyQuote>,
+    /// Quote style preference for string values and non-bare keys.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "QuoteStyle", extend("default" = "preserve"))
+    )]
+    style: Option<QuoteStyle>,
 }
 
-fn parse_array_of_tables_rules(
-    source: Option<&Path>,
-    item: &Item,
-) -> Result<Vec<ArrayOfTablesRule>, ConfigError> {
-    let base_dir = source.and_then(config_base_dir);
-    let mut rules = Vec::new();
-
-    match item {
-        Item::ArrayOfTables(aot) => {
-            for table in aot.iter() {
-                rules.push(parse_single_aot_rule(source, table, base_dir.clone())?);
-            }
-        }
-        Item::Value(Value::Array(arr)) => {
-            for elem in arr.iter() {
-                let tbl = elem.as_inline_table().ok_or_else(|| {
-                    config_error(
-                        source,
-                        "invalid value for 'sort.array_of_tables': expected an array of tables",
-                    )
-                })?;
-                rules.push(parse_single_aot_rule(source, tbl, base_dir.clone())?);
-            }
-        }
-        _ => {
-            return Err(config_error(
-                source,
-                "invalid value for 'sort.array_of_tables': expected an array of tables",
-            ));
-        }
-    }
-
-    Ok(rules)
+/// Targeted sorting options (`[sort]`).
+#[derive(Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+struct RawSortConfig {
+    /// Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.
+    #[serde(default, deserialize_with = "deserialize_aot_rules")]
+    #[cfg_attr(
+        test,
+        schemars(with = "Vec<RawArrayOfTablesRule>", extend("default" = []))
+    )]
+    array_of_tables: Option<Vec<RawArrayOfTablesRule>>,
 }
 
-fn parse_single_aot_rule(
-    source: Option<&Path>,
-    table: &dyn toml_edit::TableLike,
-    base_dir: Option<PathBuf>,
-) -> Result<ArrayOfTablesRule, ConfigError> {
-    let mut files: Vec<String> = Vec::new();
-    let mut path: Option<String> = None;
-    let mut by = ArraySortBy::FirstKey;
-    let mut order = SortOrder::Ascending;
-    let mut method: Option<SortMethod> = None;
+/// A single targeted array-of-tables sort rule (`[[sort.array_of_tables]]`).
+#[derive(Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+struct RawArrayOfTablesRule {
+    /// File glob patterns relative to the config directory (or parent of `.config/`), supporting `!` negation. Empty matches all files, including stdin.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [], "examples" = [["Cargo.toml", "!target/**"]])
+        )
+    )]
+    files: Option<Vec<String>>,
+    /// JSONPath subset selector (`$`, `.name`, `['name']`, `[*]`, `.*`).
+    #[cfg_attr(
+        test,
+        schemars(
+            regex(pattern = r"^\$(\.([A-Za-z0-9_-]+|\*)|\[\*\]|\['([^'\\]|\\['\\])*'\])*$"),
+            extend("examples" = ["$.dependencies", "$.services.*.routes[*].headers", "$['items']"])
+        )
+    )]
+    path: String,
+    /// Sort key selector (`"first_key"` default, or an explicit non-empty key name).
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "array_sort_by_schema",
+            extend("default" = "first_key", "examples" = ["first_key", "name"])
+        )
+    )]
+    by: Option<String>,
+    /// Sort direction (`ascending` default, or `descending`).
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "SortOrder", extend("default" = "ascending"))
+    )]
+    order: Option<SortOrder>,
+    /// Optional per-rule comparison method override (inherits global `sort_method` when unset).
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "SortMethod"))]
+    method: Option<SortMethod>,
+}
 
-    for (key, item) in table.iter() {
-        let full_key = format!("sort.array_of_tables.{key}");
-        match key {
-            "files" => {
-                let arr = item.as_value().and_then(Value::as_array).ok_or_else(|| {
-                    config_error(
-                        source,
-                        &format!("invalid value for '{full_key}': expected an array of strings"),
-                    )
-                })?;
-                for elem in arr.iter() {
-                    let s = elem.as_str().ok_or_else(|| {
-                        config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': expected an array of strings"
-                            ),
-                        )
-                    })?;
-                    if s.is_empty() {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': glob pattern must not be empty"
-                            ),
-                        ));
-                    }
-                    files.push(s.to_owned());
-                }
-            }
-            "path" => {
-                let s = expect_str(source, &full_key, item)?;
-                crate::array_table_sort::parse_json_path(s)
-                    .map_err(|msg| config_error(source, &format!("invalid '{full_key}': {msg}")))?;
-                path = Some(s.to_owned());
-            }
-            "by" => {
-                let s = expect_str(source, &full_key, item)?;
-                if s.is_empty() {
-                    return Err(config_error(
-                        source,
-                        &format!("invalid value for '{full_key}': key name must not be empty"),
-                    ));
-                }
-                by = if s == "first_key" {
-                    ArraySortBy::FirstKey
-                } else {
-                    ArraySortBy::Key(s.to_owned())
-                };
-            }
-            "order" => {
-                let s = expect_str(source, &full_key, item)?;
-                order = match s {
-                    "ascending" => SortOrder::Ascending,
-                    "descending" => SortOrder::Descending,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': expected \"ascending\" or \"descending\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                };
-            }
-            "method" => {
-                let s = expect_str(source, &full_key, item)?;
-                method = Some(match s {
-                    "lexicographic" => SortMethod::Lexicographic,
-                    "version_sort" => SortMethod::VersionSort,
-                    other => {
-                        return Err(config_error(
-                            source,
-                            &format!(
-                                "invalid value for '{full_key}': expected \"lexicographic\" or \"version_sort\", got \"{other}\""
-                            ),
-                        ));
-                    }
-                });
-            }
-            _ => {
-                return Err(config_error(
-                    source,
-                    &format!("unknown config key '{full_key}'"),
-                ));
-            }
+#[cfg(test)]
+fn non_empty_string_array_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "array",
+        "items": {
+            "type": "string",
+            "minLength": 1
         }
-    }
-
-    let path = path
-        .ok_or_else(|| config_error(source, "missing required key 'sort.array_of_tables.path'"))?;
-
-    Ok(ArrayOfTablesRule {
-        files,
-        base_dir,
-        path,
-        by,
-        order,
-        method,
     })
+}
+
+#[cfg(test)]
+fn array_sort_by_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "oneOf": [
+            { "const": "first_key" },
+            { "type": "string", "minLength": 1 }
+        ]
+    })
+}
+
+fn deserialize_quote<'de, D>(deserializer: D) -> Result<Option<RawQuoteConfig>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prefixed(deserializer, "quote")
+}
+
+fn deserialize_sort<'de, D>(deserializer: D) -> Result<Option<RawSortConfig>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prefixed(deserializer, "sort")
+}
+
+fn deserialize_aot_rules<'de, D>(
+    deserializer: D,
+) -> Result<Option<Vec<RawArrayOfTablesRule>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prefixed(deserializer, "sort.array_of_tables")
+}
+
+fn deserialize_prefixed<'de, D, T>(deserializer: D, prefix: &str) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+        .map_err(|err| serde::de::Error::custom(prefix_error_keys(&err.to_string(), prefix)))
+}
+
+fn prefix_error_keys(msg: &str, prefix: &str) -> String {
+    let prefix_dot = format!("{prefix}.");
+    for label in ["unknown field `", "missing field `"] {
+        if let Some(rest) = msg.strip_prefix(label) {
+            if rest.starts_with(&prefix_dot) {
+                return msg.to_owned();
+            }
+            return format!("{label}{prefix}.{rest}");
+        }
+    }
+    if let Some((head, tail)) = msg.rsplit_once("\nin `") {
+        if tail.starts_with(&prefix_dot) {
+            return msg.to_owned();
+        }
+        return format!("{head}\nin `{prefix}.{tail}");
+    }
+    if msg.starts_with(&prefix_dot) || msg.starts_with(&format!("{prefix}: ")) {
+        return msg.to_owned();
+    }
+    format!("{prefix}: {msg}")
+}
+
+impl RawConfig {
+    fn into_partial(self, source: Option<&Path>) -> Result<PartialConfig, ConfigError> {
+        let indent_width = self
+            .indent_width
+            .map(|v| require_positive(source, "indent_width", v))
+            .transpose()?;
+        let line_width = self
+            .line_width
+            .map(|v| require_positive(source, "line_width", v))
+            .transpose()?;
+        let expand_tables = self
+            .expand_tables
+            .map(|paths| validate_key_paths(source, "expand_tables", paths))
+            .transpose()?;
+        let collapse_tables = self
+            .collapse_tables
+            .map(|paths| validate_key_paths(source, "collapse_tables", paths))
+            .transpose()?;
+        let (quote_keys, quote_style) = match self.quote {
+            Some(q) => (q.keys, q.style),
+            None => (None, None),
+        };
+        let sort_array_of_tables = match self.sort.and_then(|s| s.array_of_tables) {
+            Some(raw_rules) => {
+                let base_dir = source.and_then(config_base_dir);
+                let mut rules = Vec::with_capacity(raw_rules.len());
+                for raw_rule in raw_rules {
+                    rules.push(raw_rule.into_rule(source, base_dir.clone())?);
+                }
+                Some(rules)
+            }
+            None => None,
+        };
+
+        Ok(PartialConfig {
+            toml_version: self.toml_version,
+            indent_style: self.indent_style,
+            indent_width,
+            line_width,
+            end_of_line: self.end_of_line,
+            insert_final_newline: self.insert_final_newline,
+            array_trailing_comma: self.array_trailing_comma,
+            table_blank_lines: self.table_blank_lines,
+            allowed_blank_lines: self.allowed_blank_lines,
+            align_entries: self.align_entries,
+            align_comments: self.align_comments,
+            sort_keys: self.sort_keys,
+            sort_tables: self.sort_tables,
+            sort_arrays: self.sort_arrays,
+            sort_inline_tables: self.sort_inline_tables,
+            sort_method: self.sort_method,
+            trim_trailing_whitespace: None,
+            quote_keys,
+            quote_style,
+            sort_array_of_tables,
+            table_depth: self.table_depth,
+            expand_tables,
+            collapse_tables,
+            collapse_arrays_of_tables: self.collapse_arrays_of_tables,
+            collapse_empty_tables: self.collapse_empty_tables,
+            skip_collapse_on_line_width: self.skip_collapse_on_line_width,
+            collapse_commented_only_tables: self.collapse_commented_only_tables,
+        })
+    }
+}
+
+impl RawArrayOfTablesRule {
+    fn into_rule(
+        self,
+        source: Option<&Path>,
+        base_dir: Option<PathBuf>,
+    ) -> Result<ArrayOfTablesRule, ConfigError> {
+        let files = self.files.unwrap_or_default();
+        for pat in &files {
+            if pat.is_empty() {
+                return Err(config_error(
+                    source,
+                    "invalid value for 'sort.array_of_tables.files': glob pattern must not be empty",
+                ));
+            }
+        }
+
+        crate::array_table_sort::parse_json_path(&self.path).map_err(|msg| {
+            config_error(
+                source,
+                &format!("invalid 'sort.array_of_tables.path': {msg}"),
+            )
+        })?;
+
+        let by = match self.by {
+            None => ArraySortBy::FirstKey,
+            Some(s) if s.is_empty() => {
+                return Err(config_error(
+                    source,
+                    "invalid value for 'sort.array_of_tables.by': key name must not be empty",
+                ));
+            }
+            Some(s) if s == "first_key" => ArraySortBy::FirstKey,
+            Some(s) => ArraySortBy::Key(s),
+        };
+
+        Ok(ArrayOfTablesRule {
+            files,
+            base_dir,
+            path: self.path,
+            by,
+            order: self.order.unwrap_or(SortOrder::Ascending),
+            method: self.method,
+        })
+    }
 }
 
 fn config_base_dir(path: &Path) -> Option<PathBuf> {
@@ -923,62 +985,7 @@ fn config_error(source: Option<&Path>, msg: &str) -> ConfigError {
     ConfigError { message }
 }
 
-fn expect_str<'a>(
-    source: Option<&Path>,
-    key: &str,
-    item: &'a Item,
-) -> Result<&'a str, ConfigError> {
-    match item.as_value() {
-        Some(Value::String(s)) => Ok(s.value().as_str()),
-        _ => Err(config_error(
-            source,
-            &format!("invalid value for '{key}': expected a string"),
-        )),
-    }
-}
-
-fn expect_bool(source: Option<&Path>, key: &str, item: &Item) -> Result<bool, ConfigError> {
-    match item.as_value() {
-        Some(Value::Boolean(b)) => Ok(*b.value()),
-        _ => Err(config_error(
-            source,
-            &format!("invalid value for '{key}': expected a boolean"),
-        )),
-    }
-}
-
-fn expect_usize(source: Option<&Path>, key: &str, item: &Item) -> Result<usize, ConfigError> {
-    match item.as_value() {
-        Some(Value::Integer(n)) => {
-            let val = *n.value();
-            if val < 0 {
-                return Err(config_error(
-                    source,
-                    &format!(
-                        "invalid value for '{key}': expected a non-negative integer, got {val}"
-                    ),
-                ));
-            }
-            usize::try_from(val).map_err(|_| {
-                config_error(
-                    source,
-                    &format!("invalid value for '{key}': integer {val} is out of range"),
-                )
-            })
-        }
-        _ => Err(config_error(
-            source,
-            &format!("invalid value for '{key}': expected a non-negative integer"),
-        )),
-    }
-}
-
-fn expect_positive_usize(
-    source: Option<&Path>,
-    key: &str,
-    item: &Item,
-) -> Result<usize, ConfigError> {
-    let val = expect_usize(source, key, item)?;
+fn require_positive(source: Option<&Path>, key: &str, val: usize) -> Result<usize, ConfigError> {
     if val == 0 {
         return Err(config_error(
             source,
@@ -988,29 +995,14 @@ fn expect_positive_usize(
     Ok(val)
 }
 
-fn expect_key_path_array(
+fn validate_key_paths(
     source: Option<&Path>,
     key: &str,
-    item: &Item,
+    paths: Vec<String>,
 ) -> Result<Vec<String>, ConfigError> {
-    let Some(Value::Array(arr)) = item.as_value() else {
-        return Err(config_error(
-            source,
-            &format!("invalid value for '{key}': expected an array of TOML key paths"),
-        ));
-    };
-    let mut paths = Vec::with_capacity(arr.len());
-    for elem in arr.iter() {
-        let Value::String(s) = elem else {
-            return Err(config_error(
-                source,
-                &format!("invalid value for '{key}': expected an array of TOML key paths"),
-            ));
-        };
-        let raw = s.value().as_str();
+    for raw in &paths {
         parse_key_path(raw)
             .map_err(|msg| config_error(source, &format!("invalid value for '{key}': {msg}")))?;
-        paths.push(raw.to_owned());
     }
     Ok(paths)
 }
@@ -1026,4 +1018,373 @@ pub(crate) fn parse_key_path(raw: &str) -> Result<Vec<String>, String> {
         return Err(format!("invalid TOML key path \"{raw}\""));
     }
     Ok(keys.into_iter().map(|k| k.get().to_owned()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use schemars::generate::SchemaSettings;
+    use serde_json::{Value, json};
+
+    const SCHEMA_ID: &str = "https://mrdgh2821.github.io/toml-fmt/schema.json";
+    const SCHEMA_REL_PATH: &str = "docs/public/schema.json";
+    const DRAFT07_META_SCHEMA: &str = "http://json-schema.org/draft-07/schema#";
+
+    fn generate_schema_value() -> Value {
+        let mut settings = SchemaSettings::draft07();
+        settings.inline_subschemas = true;
+        let mut schema = settings
+            .into_generator()
+            .into_root_schema_for::<RawConfig>();
+        schema.insert("$id".to_owned(), Value::String(SCHEMA_ID.to_owned()));
+        let mut value = schema.to_value();
+        clean_draft07_schema(&mut value);
+        value
+    }
+
+    fn clean_draft07_schema(val: &mut Value) {
+        match val {
+            Value::Object(map) => {
+                if map.get("type").and_then(Value::as_str) == Some("integer")
+                    && map.get("format").and_then(Value::as_str) == Some("uint")
+                {
+                    map.remove("format");
+                }
+                if map.get("default").is_some_and(Value::is_null) {
+                    map.remove("default");
+                }
+                for child in map.values_mut() {
+                    clean_draft07_schema(child);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    clean_draft07_schema(child);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn contains_json_null(val: &Value) -> bool {
+        match val {
+            Value::Null => true,
+            Value::Object(map) => map.values().any(contains_json_null),
+            Value::Array(items) => items.iter().any(contains_json_null),
+            _ => false,
+        }
+    }
+
+    fn schema_file_path() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(SCHEMA_REL_PATH)
+    }
+
+    #[test]
+    fn schema_matches_committed_file() {
+        let generated_value = generate_schema_value();
+        let path = schema_file_path();
+
+        if std::env::var_os("UPDATE_SCHEMA").is_some_and(|v| v == "1") {
+            let mut rendered =
+                serde_json::to_string_pretty(&generated_value).expect("serialize schema");
+            rendered.push('\n');
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).expect("create docs/public directory");
+            }
+            fs::write(&path, rendered).expect("write docs/public/schema.json");
+            return;
+        }
+
+        let committed = fs::read_to_string(&path).unwrap_or_else(|err| {
+            panic!(
+                "failed to read {}: {err}; run `UPDATE_SCHEMA=1 cargo test` to generate it",
+                path.display()
+            )
+        });
+        let committed_value: Value = serde_json::from_str(&committed).unwrap_or_else(|err| {
+            panic!(
+                "failed to parse {}: {err}; run `UPDATE_SCHEMA=1 cargo test` to regenerate it",
+                path.display()
+            )
+        });
+        assert_eq!(
+            committed_value, generated_value,
+            "{SCHEMA_REL_PATH} is out of date; run `UPDATE_SCHEMA=1 cargo test` to regenerate it"
+        );
+    }
+
+    #[test]
+    fn schema_satisfies_draft07_and_contract_invariants() {
+        let schema = generate_schema_value();
+        assert_eq!(schema["$schema"], json!(DRAFT07_META_SCHEMA));
+        assert_eq!(schema["$id"], json!(SCHEMA_ID));
+        assert_eq!(schema["title"], json!("toml-fmt configuration"));
+        assert_eq!(schema["type"], json!("object"));
+        assert_eq!(schema["additionalProperties"], json!(false));
+        assert!(schema.get("required").is_none());
+
+        let one_of_consts = |v: &Value| -> Vec<String> {
+            v["oneOf"]
+                .as_array()
+                .expect("expected oneOf enum")
+                .iter()
+                .map(|entry| {
+                    entry["const"]
+                        .as_str()
+                        .expect("expected string const")
+                        .to_owned()
+                })
+                .collect()
+        };
+
+        assert!(
+            !contains_json_null(&schema),
+            "schema must not contain JSON null"
+        );
+        let serialized = serde_json::to_string(&schema).unwrap();
+        for forbidden in [
+            "markdownDescription",
+            "deprecationMessage",
+            "defaultSnippets",
+            "x-taplo",
+            "x-tombi-",
+            "\"null\"",
+            "$defs",
+            "$ref",
+        ] {
+            assert!(
+                !serialized.contains(forbidden),
+                "schema must not contain {forbidden}"
+            );
+        }
+
+        let props = schema["properties"]
+            .as_object()
+            .expect("root properties object");
+        let expected_top_level = [
+            "toml_version",
+            "indent_style",
+            "indent_width",
+            "line_width",
+            "end_of_line",
+            "insert_final_newline",
+            "array_trailing_comma",
+            "table_blank_lines",
+            "allowed_blank_lines",
+            "align_entries",
+            "align_comments",
+            "table_depth",
+            "expand_tables",
+            "collapse_tables",
+            "collapse_arrays_of_tables",
+            "collapse_empty_tables",
+            "skip_collapse_on_line_width",
+            "collapse_commented_only_tables",
+            "sort_keys",
+            "sort_tables",
+            "sort_arrays",
+            "sort_inline_tables",
+            "sort_method",
+            "quote",
+            "sort",
+        ];
+        assert_eq!(props.len(), expected_top_level.len());
+        for key in expected_top_level {
+            assert!(props.contains_key(key), "missing top-level key {key}");
+            assert!(
+                props[key]["description"]
+                    .as_str()
+                    .is_some_and(|s| !s.is_empty()),
+                "missing description on {key}"
+            );
+        }
+        assert!(!props.contains_key("trim_trailing_whitespace"));
+        assert!(!props.contains_key("cli_overrides"));
+
+        // Verify defaults match Config::default()
+        let defaults = Config::default();
+        assert_eq!(props["toml_version"]["default"], json!("v1.1.0"));
+        assert_eq!(defaults.toml_version, TomlVersion::V1_1_0);
+        assert_eq!(props["indent_style"]["default"], json!("space"));
+        assert_eq!(defaults.indent_style, IndentStyle::Space);
+        assert_eq!(
+            props["indent_width"]["default"],
+            json!(defaults.indent_width)
+        );
+        assert_eq!(props["indent_width"]["minimum"], json!(1));
+        assert_eq!(props["line_width"]["default"], json!(defaults.line_width));
+        assert_eq!(props["line_width"]["minimum"], json!(1));
+        assert_eq!(props["end_of_line"]["default"], json!("auto"));
+        assert_eq!(defaults.end_of_line, EndOfLine::Auto);
+        assert_eq!(
+            props["insert_final_newline"]["default"],
+            json!(defaults.insert_final_newline)
+        );
+        assert_eq!(
+            props["array_trailing_comma"]["default"],
+            json!(defaults.array_trailing_comma)
+        );
+        assert_eq!(
+            props["table_blank_lines"]["default"],
+            json!(defaults.table_blank_lines)
+        );
+        assert_eq!(props["table_blank_lines"]["minimum"], json!(0));
+        assert_eq!(
+            props["allowed_blank_lines"]["default"],
+            json!(defaults.allowed_blank_lines)
+        );
+        assert_eq!(props["allowed_blank_lines"]["minimum"], json!(0));
+        assert_eq!(
+            props["align_entries"]["default"],
+            json!(defaults.align_entries)
+        );
+        assert_eq!(
+            props["align_comments"]["default"],
+            json!(defaults.align_comments)
+        );
+        assert_eq!(defaults.table_depth, None);
+        assert!(props["table_depth"].get("default").is_none());
+        assert_eq!(props["table_depth"]["minimum"], json!(0));
+        assert_eq!(props["expand_tables"]["items"]["minLength"], json!(1));
+        assert_eq!(props["collapse_tables"]["items"]["minLength"], json!(1));
+        assert_eq!(
+            props["collapse_arrays_of_tables"]["default"],
+            json!(defaults.collapse_arrays_of_tables)
+        );
+        assert_eq!(
+            props["collapse_empty_tables"]["default"],
+            json!(defaults.collapse_empty_tables)
+        );
+        assert_eq!(
+            props["skip_collapse_on_line_width"]["default"],
+            json!(defaults.skip_collapse_on_line_width)
+        );
+        assert_eq!(
+            props["collapse_commented_only_tables"]["default"],
+            json!(defaults.collapse_commented_only_tables)
+        );
+        assert_eq!(props["sort_keys"]["default"], json!(defaults.sort_keys));
+        assert_eq!(props["sort_tables"]["default"], json!(defaults.sort_tables));
+        assert_eq!(props["sort_arrays"]["default"], json!(defaults.sort_arrays));
+        assert_eq!(
+            props["sort_inline_tables"]["default"],
+            json!(defaults.sort_inline_tables)
+        );
+        assert_eq!(props["sort_method"]["default"], json!("lexicographic"));
+        assert_eq!(defaults.sort_method, SortMethod::Lexicographic);
+
+        // Verify enum values match serde representation
+        assert_eq!(
+            one_of_consts(&props["toml_version"]),
+            vec!["v1.0.0", "v1.1.0"]
+        );
+        assert_eq!(one_of_consts(&props["indent_style"]), vec!["space", "tab"]);
+        assert_eq!(
+            one_of_consts(&props["end_of_line"]),
+            vec!["auto", "lf", "crlf"]
+        );
+        assert_eq!(
+            one_of_consts(&props["sort_method"]),
+            vec!["lexicographic", "version_sort"]
+        );
+
+        // [quote]
+        let quote = &props["quote"];
+        assert_eq!(quote["additionalProperties"], json!(false));
+        assert!(quote.get("required").is_none());
+        assert_eq!(
+            one_of_consts(&quote["properties"]["keys"]),
+            vec!["preserve", "remove"]
+        );
+        assert_eq!(quote["properties"]["keys"]["default"], json!("preserve"));
+        assert_eq!(
+            one_of_consts(&quote["properties"]["style"]),
+            vec!["preserve", "double", "single"]
+        );
+        assert_eq!(quote["properties"]["style"]["default"], json!("preserve"));
+
+        // [sort] and [[sort.array_of_tables]]
+        let sort = &props["sort"];
+        assert_eq!(sort["additionalProperties"], json!(false));
+        assert!(sort.get("required").is_none());
+        let aot_array = &sort["properties"]["array_of_tables"];
+        assert_eq!(aot_array["default"], json!([]));
+        let rule = &aot_array["items"];
+        assert_eq!(rule["additionalProperties"], json!(false));
+        assert_eq!(rule["required"], json!(["path"]));
+        let rule_props = rule["properties"].as_object().expect("rule properties");
+        assert_eq!(rule_props.len(), 5);
+        assert_eq!(rule_props["files"]["items"]["minLength"], json!(1));
+        assert_eq!(rule_props["files"]["default"], json!([]));
+        assert_eq!(rule_props["path"]["type"], json!("string"));
+        assert!(
+            rule_props["path"]["pattern"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("^\\$"))
+        );
+        assert_eq!(
+            rule_props["by"]["oneOf"],
+            json!([
+                { "const": "first_key" },
+                { "type": "string", "minLength": 1 }
+            ])
+        );
+        assert_eq!(rule_props["by"]["default"], json!("first_key"));
+        assert_eq!(
+            one_of_consts(&rule_props["order"]),
+            vec!["ascending", "descending"]
+        );
+        assert_eq!(rule_props["order"]["default"], json!("ascending"));
+        assert_eq!(
+            one_of_consts(&rule_props["method"]),
+            vec!["lexicographic", "version_sort"]
+        );
+        assert!(rule_props["method"].get("default").is_none());
+    }
+
+    #[test]
+    fn rejects_editorconfig_only_trim_trailing_whitespace_and_preserves_nested_keys() {
+        let err = parse_config_str("trim_trailing_whitespace = true\n", None).unwrap_err();
+        assert!(
+            err.to_string().contains("trim_trailing_whitespace"),
+            "unexpected error: {err}"
+        );
+
+        let neg_cases = [
+            ("indent_width = -1\n", "indent_width"),
+            ("line_width = -1\n", "line_width"),
+            ("[quote]\nunknown = true\n", "quote.unknown"),
+            ("[quote]\nkeys = \"bad\"\n", "quote.keys"),
+            ("[quote]\nstyle = \"bad\"\n", "quote.style"),
+            ("[sort]\nunknown = true\n", "sort.unknown"),
+            (
+                "[[sort.array_of_tables]]\nby = \"name\"\n",
+                "sort.array_of_tables.path",
+            ),
+            (
+                "[[sort.array_of_tables]]\npath = \"$.items\"\nextra = 1\n",
+                "sort.array_of_tables.extra",
+            ),
+            (
+                "[[sort.array_of_tables]]\npath = \"$.items\"\norder = \"sideways\"\n",
+                "sort.array_of_tables.order",
+            ),
+        ];
+        for (input, expected_key) in neg_cases {
+            let err = parse_config_str(input, None).unwrap_err();
+            assert!(
+                err.to_string().contains(expected_key),
+                "expected {expected_key} in error for {input:?}, got: {err}"
+            );
+        }
+
+        let parsed = parse_config_str(
+            "[[sort.array_of_tables]]\npath = \"$.a\"\nby = \"first_key\"\n\n[[sort.array_of_tables]]\npath = \"$.b\"\nby = \"name\"\n",
+            None,
+        )
+        .unwrap();
+        let rules = parsed.sort_array_of_tables.unwrap();
+        assert_eq!(rules[0].by, ArraySortBy::FirstKey);
+        assert_eq!(rules[1].by, ArraySortBy::Key("name".to_owned()));
+    }
 }
