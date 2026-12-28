@@ -26,8 +26,10 @@ discovery.
 the strict `args_conflicts_with_subcommands = true` setting so formatting,
 mode, and `--config` flags fail with exit `2` instead of being silently
 ignored. Literal files named `init` remain formattable via `./init` and
-`-- init`. The starter config omits `#:schema` for now because the published
-schema URL depends on #21 and GitHub Pages deployment.
+`-- init`. The starter config still omits `#:schema`. It was originally deferred while
+the published schema URL depended on #21 and GitHub Pages deployment; the
+schema is now committed at `docs/public/schema.json` and documented in the
+Configuration reference.
 
 Invoking `toml-fmt` with no positional paths from an interactive terminal now
 prints a concise usage hint pointing to `toml-fmt --help` and `toml-fmt init`
