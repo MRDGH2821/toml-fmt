@@ -4,9 +4,9 @@ version = "0.1.2"
 edition = "2024"
 
 [dependencies]
-clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 toml_edit = { version = "0.25.22", features = ["serde"] }
+usage-rs = { version = "7.8.0", features = ["completions"] }
 
 [dev-dependencies]
 schemars = "1"

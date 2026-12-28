@@ -2,16 +2,18 @@ mod atomic;
 mod diff;
 mod walk;
 
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, ValueEnum};
 use toml_fmt::{
     EndOfLine, FileContext, IndentStyle, KeyQuote, PartialConfig, QuoteStyle, SortMethod,
     TomlVersion, format, resolve_config,
 };
+use usage_rs::completion::Completion;
+use usage_rs::{Cli as UsageCli, Subcommands, ValueEnum};
 
 const EXIT_SUCCESS: u8 = 0;
 const EXIT_NEEDS_FORMAT: u8 = 1;
@@ -24,9 +26,9 @@ const ANSI_BOLD_YELLOW: &str = "\x1b[1;33m";
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliTomlVersion {
-    #[value(name = "v1.0.0")]
+    #[usage(name = "v1.0.0")]
     V1_0_0,
-    #[value(name = "v1.1.0")]
+    #[usage(name = "v1.1.0")]
     V1_1_0,
 }
 
@@ -41,9 +43,9 @@ impl From<CliTomlVersion> for TomlVersion {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliIndentStyle {
-    #[value(name = "space")]
+    #[usage(name = "space")]
     Space,
-    #[value(name = "tab")]
+    #[usage(name = "tab")]
     Tab,
 }
 
@@ -58,11 +60,11 @@ impl From<CliIndentStyle> for IndentStyle {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliEndOfLine {
-    #[value(name = "auto")]
+    #[usage(name = "auto")]
     Auto,
-    #[value(name = "lf")]
+    #[usage(name = "lf")]
     Lf,
-    #[value(name = "crlf")]
+    #[usage(name = "crlf")]
     Crlf,
 }
 
@@ -78,9 +80,9 @@ impl From<CliEndOfLine> for EndOfLine {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliSortMethod {
-    #[value(name = "lexicographic")]
+    #[usage(name = "lexicographic")]
     Lexicographic,
-    #[value(name = "version_sort")]
+    #[usage(name = "version_sort")]
     VersionSort,
 }
 
@@ -95,9 +97,9 @@ impl From<CliSortMethod> for SortMethod {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliKeyQuote {
-    #[value(name = "preserve")]
+    #[usage(name = "preserve")]
     Preserve,
-    #[value(name = "remove")]
+    #[usage(name = "remove")]
     Remove,
 }
 
@@ -112,11 +114,11 @@ impl From<CliKeyQuote> for KeyQuote {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliQuoteStyle {
-    #[value(name = "preserve")]
+    #[usage(name = "preserve")]
     Preserve,
-    #[value(name = "double")]
+    #[usage(name = "double")]
     Double,
-    #[value(name = "single")]
+    #[usage(name = "single")]
     Single,
 }
 
@@ -130,11 +132,21 @@ impl From<CliQuoteStyle> for QuoteStyle {
     }
 }
 
-#[derive(Debug, Parser)]
-#[command(
-    name = "toml-fmt",
-    version,
+#[derive(Debug, Subcommands)]
+enum Commands {
+    /// Generate or install shell completion scripts.
+    Completion(Completion),
+}
+
+#[derive(Debug, UsageCli)]
+#[usage(
+    bin = "toml-fmt",
+    version = env!("CARGO_PKG_VERSION"),
     about = "Format TOML files to stdout without modifying them on disk.",
+    args_override_self = false,
+    args_conflicts_with_subcommands = true,
+    unknown_flags = "error",
+    completion,
     after_help = "\
 Examples:
   toml-fmt config.toml
@@ -145,200 +157,132 @@ Examples:
   toml-fmt --diff config.toml
   toml-fmt --config custom.toml config.toml
   toml-fmt --toml-version v1.0.0 config.toml
+  toml-fmt completion zsh
   toml-fmt -- -dash-prefixed.toml"
 )]
 struct Cli {
     /// Rewrite files atomically in place instead of writing to stdout.
-    #[arg(short = 'i', long, conflicts_with_all = ["check", "diff"])]
+    #[usage(short = 'i', long, conflicts("--check", "--diff"))]
     in_place: bool,
 
     /// Exit with code 1 if any input needs formatting, without modifying files.
-    #[arg(long)]
+    #[usage(long)]
     check: bool,
 
     /// Print a unified diff for inputs needing formatting and exit 1 if changes exist.
-    #[arg(long)]
+    #[usage(long)]
     diff: bool,
 
     /// Path to an explicit configuration file (skips XDG and project config discovery).
-    #[arg(long, value_name = "PATH")]
+    #[usage(long, value_name = "PATH")]
     config: Option<PathBuf>,
 
     /// Target TOML specification version (default: v1.1.0).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     toml_version: Option<CliTomlVersion>,
 
     /// Indentation character style (default: space).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     indent_style: Option<CliIndentStyle>,
 
     /// Indentation width in columns (default: 2).
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    #[usage(long, value_name = "N")]
     indent_width: Option<usize>,
 
     /// Maximum line width before arrays and inline tables expand (default: 80).
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    #[usage(long, value_name = "N")]
     line_width: Option<usize>,
 
     /// Output line ending style (default: auto).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     end_of_line: Option<CliEndOfLine>,
 
     /// Ensure non-empty output ends with a single newline (default: true).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     insert_final_newline: Option<bool>,
 
     /// Include trailing commas on multiline arrays (default: true).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     array_trailing_comma: Option<bool>,
 
     /// Number of blank lines between table blocks (default: 1).
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    #[usage(long, value_name = "N")]
     table_blank_lines: Option<usize>,
 
     /// Maximum consecutive blank lines kept elsewhere (default: 2).
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    #[usage(long, value_name = "N")]
     allowed_blank_lines: Option<usize>,
 
     /// Align `=` across consecutive key-value entries (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     align_entries: Option<bool>,
 
     /// Align trailing `#` comments across consecutive lines (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     align_comments: Option<bool>,
 
     /// Target Table Depth for collapse/expansion (unset preserves source shape).
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(usize))]
+    #[usage(long, value_name = "N")]
     table_depth: Option<usize>,
 
     /// Table key paths always written with explicit `[table]` headers (repeatable or comma-separated).
-    #[arg(long, value_name = "PATH")]
+    #[usage(long, value_name = "PATH", var)]
     expand_tables: Option<Vec<String>>,
 
     /// Table key paths always collapsed into dotted keys (repeatable or comma-separated).
-    #[arg(long, value_name = "PATH")]
+    #[usage(long, value_name = "PATH", var)]
     collapse_tables: Option<Vec<String>>,
 
     /// Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_arrays_of_tables: Option<bool>,
 
     /// Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_empty_tables: Option<bool>,
 
     /// Skip collapsing a table if any collapsed dotted key would exceed `--line-width` (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     skip_collapse_on_line_width: Option<bool>,
 
     /// Allow collapsing tables containing only comments (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_commented_only_tables: Option<bool>,
 
     /// Sort keys inside tables (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     sort_keys: Option<bool>,
 
     /// Sort `[table]` and `[[array_of_tables]]` sections by header name (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     sort_tables: Option<bool>,
 
     /// Sort elements inside arrays (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     sort_arrays: Option<bool>,
 
     /// Sort keys inside inline tables (default: false).
-    #[arg(
-        long,
-        value_name = "BOOL",
-        require_equals = true,
-        num_args = 0..=1,
-        default_missing_value = "true"
-    )]
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     sort_inline_tables: Option<bool>,
 
     /// String comparison method used for sorting (default: lexicographic).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     sort_method: Option<CliSortMethod>,
 
     /// Key unquoting policy (default: preserve).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     quote_keys: Option<CliKeyQuote>,
 
     /// Quote style for string values and non-bare keys (default: preserve).
-    #[arg(long, value_enum)]
+    #[usage(long, value_enum)]
     quote_style: Option<CliQuoteStyle>,
 
     /// TOML file or directory paths to format (use `-` or omit to read from stdin).
-    #[arg(value_name = "PATH")]
+    #[usage(value_name = "PATH")]
     files: Vec<PathBuf>,
+
+    #[usage(subcommand)]
+    command: Option<Commands>,
 }
 
 impl Cli {
@@ -476,17 +420,24 @@ fn main() -> ExitCode {
     let stderr_color = diff::stderr_color_enabled();
     let stdout_color = diff::stdout_color_enabled();
 
-    let cli = match Cli::try_parse() {
+    let raw_args: Vec<OsString> = std::env::args_os().collect();
+    let arg_refs: Vec<&OsStr> = raw_args.iter().map(OsString::as_os_str).collect();
+    if arg_refs.get(1) == Some(&OsStr::new("__complete_word__")) {
+        let _ = Cli::parse();
+        return ExitCode::from(EXIT_SUCCESS);
+    }
+
+    let cli = match Cli::try_parse_from(&arg_refs) {
         Ok(cli) => cli,
         Err(err) => {
             if matches!(
-                err.kind(),
-                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+                err,
+                usage_rs::Error::Help { .. } | usage_rs::Error::Version { .. }
             ) {
-                let _ = err.print();
+                let _ = Cli::parse();
                 return ExitCode::from(EXIT_SUCCESS);
             }
-            let rendered = err.render().to_string();
+            let rendered = usage_rs::render_failure_plain(Cli::spec(), &arg_refs, &err);
             let detail = rendered.strip_prefix("error: ").unwrap_or(&rendered);
             if stderr_color {
                 let _ = write!(
@@ -499,6 +450,16 @@ fn main() -> ExitCode {
             return ExitCode::from(EXIT_USAGE);
         }
     };
+
+    if let Some(Commands::Completion(completion)) = cli.command {
+        let mut stdout = io::stdout().lock();
+        let mut stderr = io::stderr().lock();
+        if let Err(err) = completion.run_split("toml-fmt", &mut stdout, &mut stderr) {
+            write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err.to_string());
+            return ExitCode::from(EXIT_IO_OR_PARSE);
+        }
+        return ExitCode::from(EXIT_SUCCESS);
+    }
 
     if cli.indent_width == Some(0) {
         write_stderr_prefix(
@@ -664,5 +625,116 @@ fn main() -> ExitCode {
         ExitCode::from(EXIT_NEEDS_FORMAT)
     } else {
         ExitCode::from(EXIT_SUCCESS)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usage_spec_matches_committed_kdl() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/public/toml-fmt.usage.kdl");
+        let generated = Cli::to_kdl();
+        if std::env::var_os("UPDATE_USAGE_SPEC").is_some_and(|v| v == "1") {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            fs::write(&path, &generated).unwrap();
+            return;
+        }
+        let existing = fs::read_to_string(&path)
+            .unwrap_or_else(|err| {
+                panic!(
+                    "failed to read {}: {err} (run UPDATE_USAGE_SPEC=1 cargo test)",
+                    path.display()
+                )
+            })
+            .replace("\r\n", "\n");
+        assert_eq!(
+            existing,
+            generated.replace("\r\n", "\n"),
+            "docs/public/toml-fmt.usage.kdl is out of date; run UPDATE_USAGE_SPEC=1 cargo test"
+        );
+    }
+
+    #[test]
+    fn cli_reference_covers_all_visible_flags_and_choices() {
+        fn is_ident_char(ch: char) -> bool {
+            ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
+        }
+
+        fn contains_token(haystack: &str, needle: &str) -> bool {
+            haystack.match_indices(needle).any(|(start, _)| {
+                let end = start + needle.len();
+                let before_ok = haystack[..start]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|ch| !is_ident_char(ch));
+                let after_ok = haystack[end..]
+                    .chars()
+                    .next()
+                    .is_none_or(|ch| !is_ident_char(ch));
+                before_ok && after_ok
+            })
+        }
+
+        fn check_cmd(
+            cmd: &usage_rs::spec::CommandMeta<'_>,
+            cli_md: &str,
+            missing: &mut Vec<String>,
+        ) {
+            for flag in cmd.flags {
+                if flag.hide {
+                    continue;
+                }
+                for long in flag.flag.longs {
+                    let needle = format!("--{long}");
+                    if !contains_token(cli_md, &needle) {
+                        missing.push(needle);
+                    }
+                }
+                for &short in flag.flag.shorts {
+                    let needle = format!("-{}", char::from(short));
+                    if !contains_token(cli_md, &needle) {
+                        missing.push(needle);
+                    }
+                }
+                for choice in flag.choices {
+                    if !contains_token(cli_md, choice) {
+                        missing.push((*choice).to_owned());
+                    }
+                }
+            }
+            for arg in cmd.args {
+                for choice in arg.choices {
+                    if !contains_token(cli_md, choice) {
+                        missing.push((*choice).to_owned());
+                    }
+                }
+            }
+            for sub in cmd.subcommands {
+                if sub.hide {
+                    continue;
+                }
+                if !contains_token(cli_md, sub.cmd.name) {
+                    missing.push(format!("subcommand {}", sub.cmd.name));
+                }
+                check_cmd(sub, cli_md, missing);
+            }
+        }
+
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("docs/content/docs/reference/cli.md");
+        let cli_md = fs::read_to_string(&path).unwrap();
+        let mut missing = Vec::new();
+        check_cmd(Cli::spec().root, &cli_md, &mut missing);
+        missing.sort();
+        missing.dedup();
+        assert!(
+            missing.is_empty(),
+            "docs/content/docs/reference/cli.md is missing CLI items: {missing:?}"
+        );
     }
 }

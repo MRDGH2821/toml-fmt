@@ -1075,27 +1075,23 @@ mod tests {
         }
     }
 
-    fn generate_schema_json() -> String {
-        let mut rendered =
-            serde_json::to_string_pretty(&generate_schema_value()).expect("serialize schema");
-        rendered.push('\n');
-        rendered
-    }
-
     fn schema_file_path() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(SCHEMA_REL_PATH)
     }
 
     #[test]
     fn schema_matches_committed_file() {
-        let generated = generate_schema_json();
+        let generated_value = generate_schema_value();
         let path = schema_file_path();
 
         if std::env::var_os("UPDATE_SCHEMA").is_some_and(|v| v == "1") {
+            let mut rendered =
+                serde_json::to_string_pretty(&generated_value).expect("serialize schema");
+            rendered.push('\n');
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent).expect("create docs/public directory");
             }
-            fs::write(&path, &generated).expect("write docs/public/schema.json");
+            fs::write(&path, rendered).expect("write docs/public/schema.json");
             return;
         }
 
@@ -1105,8 +1101,14 @@ mod tests {
                 path.display()
             )
         });
+        let committed_value: Value = serde_json::from_str(&committed).unwrap_or_else(|err| {
+            panic!(
+                "failed to parse {}: {err}; run `UPDATE_SCHEMA=1 cargo test` to regenerate it",
+                path.display()
+            )
+        });
         assert_eq!(
-            committed, generated,
+            committed_value, generated_value,
             "{SCHEMA_REL_PATH} is out of date; run `UPDATE_SCHEMA=1 cargo test` to regenerate it"
         );
     }
