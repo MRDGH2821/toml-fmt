@@ -301,6 +301,14 @@ fn collect_visible_tables_in_order(
     }
 }
 
+fn visible_tables(doc: &DocumentMut) -> Vec<VisibleTableRef> {
+    let mut visible = Vec::new();
+    let mut path = Vec::new();
+    let mut scope_path = Vec::new();
+    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut scope_path, &mut visible);
+    visible
+}
+
 /// Split leading comment lines (before any blank line) from `raw`.
 /// Returns `(body_comment, remainder)` if `raw` begins with a comment line.
 fn split_leading_body_comment(raw: &str) -> Option<(String, String)> {
@@ -347,10 +355,7 @@ fn detach_empty_table_body_comments(
     doc: &mut DocumentMut,
     directives: &DocumentDirectives,
 ) -> HashMap<Vec<String>, String> {
-    let mut visible = Vec::new();
-    let mut path = Vec::new();
-    let mut scope_path = Vec::new();
-    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut scope_path, &mut visible);
+    let visible = visible_tables(doc);
 
     let mut detached = HashMap::new();
     for i in 0..visible.len() {
@@ -390,10 +395,7 @@ fn reattach_body_comments(
     body_comments: &HashMap<Vec<String>, String>,
     directives: &DocumentDirectives,
 ) {
-    let mut visible = Vec::new();
-    let mut path = Vec::new();
-    let mut scope_path = Vec::new();
-    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut scope_path, &mut visible);
+    let visible = visible_tables(doc);
 
     for (i, entry) in visible.iter().enumerate() {
         let Some(body) = body_comments.get(&entry.path) else {
@@ -917,14 +919,14 @@ fn expand_children(
     let mut newly_expanded: Vec<String> = Vec::new();
 
     for (key_str, is_dotted) in existing_keys {
+        table_path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
+        if directives.is_all_disabled(scope_path) {
+            table_path.pop();
+            scope_path.pop();
+            continue;
+        }
         if !is_dotted {
-            table_path.push(key_str.clone());
-            scope_path.push(ScopeStep::Key(key_str.clone()));
-            if directives.is_all_disabled(scope_path) {
-                table_path.pop();
-                scope_path.pop();
-                continue;
-            }
             match table.get_mut(&key_str) {
                 Some(Item::Table(sub)) => {
                     expand_children(
@@ -963,13 +965,6 @@ fn expand_children(
             continue;
         }
 
-        table_path.push(key_str.clone());
-        scope_path.push(ScopeStep::Key(key_str.clone()));
-        if directives.is_all_disabled(scope_path) {
-            table_path.pop();
-            scope_path.pop();
-            continue;
-        }
         let decision =
             rules.should_collapse(table_path, scope_path, directives, &config.cli_overrides);
         if decision == Some(false) {

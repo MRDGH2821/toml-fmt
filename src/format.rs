@@ -743,6 +743,13 @@ fn existing_container_indent(raw_trailing: &str) -> Option<String> {
     existing_indent_from_prefix(raw_trailing)
 }
 
+fn mask_skips_container_format(mask: DisableMask, extra: Option<FormatterOption>) -> bool {
+    mask.contains(FormatterOption::IndentStyle)
+        && mask.contains(FormatterOption::IndentWidth)
+        && mask.contains(FormatterOption::LineWidth)
+        && extra.is_none_or(|option| mask.contains(option))
+}
+
 fn format_array(
     arr: &mut Array,
     line_prefix_width: usize,
@@ -751,11 +758,7 @@ fn format_array(
     unit: &str,
     mask: DisableMask,
 ) {
-    if mask.contains(FormatterOption::IndentStyle)
-        && mask.contains(FormatterOption::IndentWidth)
-        && mask.contains(FormatterOption::LineWidth)
-        && mask.contains(FormatterOption::ArrayTrailingComma)
-    {
+    if mask_skips_container_format(mask, Some(FormatterOption::ArrayTrailingComma)) {
         return;
     }
     if arr.is_empty() {
@@ -903,10 +906,7 @@ fn format_inline_table(
     unit: &str,
     mask: DisableMask,
 ) {
-    if mask.contains(FormatterOption::IndentStyle)
-        && mask.contains(FormatterOption::IndentWidth)
-        && mask.contains(FormatterOption::LineWidth)
-    {
+    if mask_skips_container_format(mask, None) {
         return;
     }
     if tbl.is_empty() {

@@ -1,6 +1,6 @@
 mod common;
 
-use common::{TempDir, fmt_with, run_isolated, run_stdin_isolated};
+use common::{TempDir, aot_name_sort_config, fmt_with, run_isolated, run_stdin_isolated};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{
     ArrayOfTablesRule, ArraySortBy, Config, FileContext, SortConfig, SortMethod, SortOrder, format,
@@ -924,20 +924,6 @@ name = \"item1\"
     assert!(stderr.starts_with("toml-fmt:"), "got stderr: {stderr:?}");
 }
 
-fn name_sort_rule() -> Config {
-    Config {
-        sort: SortConfig {
-            array_of_tables: vec![ArrayOfTablesRule {
-                path: "$.items".to_owned(),
-                by: ArraySortBy::Key("name".to_owned()),
-                order: SortOrder::Ascending,
-                ..ArrayOfTablesRule::default()
-            }],
-        },
-        ..Config::default()
-    }
-}
-
 #[test]
 fn disabled_aot_element_stays_fixed_while_rule_sorts_enabled_elements() {
     let input = "\
@@ -962,7 +948,7 @@ name = \"a\"
 [[items]]
 name = \"z\"
 ";
-    assert_eq!(fmt_with(input, &name_sort_rule()), expected);
+    assert_eq!(fmt_with(input, &aot_name_sort_config()), expected);
 }
 
 #[test]
@@ -976,5 +962,5 @@ name = \"z\"
 [[items]]
 name = \"a\"
 ";
-    assert_eq!(fmt_with(input, &name_sort_rule()), input);
+    assert_eq!(fmt_with(input, &aot_name_sort_config()), input);
 }
