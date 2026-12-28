@@ -1428,3 +1428,119 @@ z = 1
 ";
     assert_eq!(assert_idempotent(input, &cfg), expected);
 }
+
+#[test]
+fn schema_header_stays_anchored_when_aot_rule_sorts() {
+    let input = "\
+#:schema https://example.com/schema.json
+[[items]]
+name = \"b\"
+
+[[items]]
+name = \"a\"
+";
+    let cfg = Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+#:schema https://example.com/schema.json
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"b\"
+"
+    );
+}
+
+#[test]
+fn aot_rule_keeps_element_scoped_directive_with_its_element() {
+    let input = "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: quote.style = \"single\"
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"c\"
+";
+    let cfg = Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                order: SortOrder::Ascending,
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+[[items]]
+name = \"c\"
+
+# toml-fmt: quote.style = \"single\"
+[[items]]
+name = 'a'
+
+[[items]]
+name = \"z\"
+"
+    );
+}
+
+#[test]
+fn aot_rule_keeps_disable_next_node_attached_to_its_element() {
+    let input = "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: disable-next-node = [\"quote.style\"]
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"c\"
+";
+    let cfg = Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                order: SortOrder::Ascending,
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        quote: QuoteConfig {
+            keys: KeyQuote::Preserve,
+            style: QuoteStyle::Single,
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+[[items]]
+name = 'c'
+
+# toml-fmt: disable-next-node = [\"quote.style\"]
+[[items]]
+name = \"a\"
+
+[[items]]
+name = 'z'
+"
+    );
+}

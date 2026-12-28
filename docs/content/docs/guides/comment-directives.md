@@ -25,9 +25,7 @@ header. `disable` is document-level only and is rejected directly above a node.
 with no separating blank line.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
-the file across key and table sorting and table reshaping. Separate a leading
-`#:` comment from the first `[[...]]` header with a blank line to keep it
-anchored when Array-of-Tables Sort Rules reorder that group.
+the file across sorting and table reshaping.
 
 ## Sort a single `[[...]]` array
 
@@ -49,10 +47,9 @@ An ordinary formatting directive placed directly above a later element
 `disable-next-node` never applies to the group: above any `[[...]]` element it
 covers only that element.
 
-Element-scoped directive comments stay in their original position when
-Array-of-Tables Sort Rules reorder a group, so an element-level directive can
-end up above a different element on a later run. Avoid element-level directives
-in groups that are reordered.
+An element with an element-scoped directive stays in its original position
+while Array-of-Tables Sort Rules reorder the other elements. This keeps the
+directive attached to its element across runs.
 
 ## Override a table or key
 
