@@ -256,7 +256,7 @@ Inspected [cli.md](file:///home/mr-fw16/Projects/Source-Codes/toml-fmt/docs/cont
   - <https://usage.jdx.dev>
 - `jdx/mise` usage integration:
   - <https://github.com/jdx/mise>
-  - <https://github.com/jdx/mise/blob/main/src/mise.usage.kdl>
+  - <https://github.com/jdx/mise/blob/main/mise.usage.kdl>
 - `clap` ecosystem crates:
   - <https://crates.io/crates/clap_complete> (`4.6.12`)
   - <https://crates.io/crates/clap_complete_nushell> (`4.6.3`)

@@ -106,7 +106,7 @@ From `src/config.rs`, `tests/cli_config.rs`, `tests/array_table_sort.rs`, and `t
 - **Architecture:** Starting in `toml 0.9`, the `toml` crate was rewritten away from `toml_edit` onto `toml_parser` + `winnow` for performance and `no_std` support.
 - **Features:** Default features are `["display", "parse", "serde", "std"]`. Also provides `preserve_order` (`IndexMap`), `fast_hash`, `debug`, and `unbounded`.
 - **Error API:** `toml::de::Error` exposes `.message() -> &str` and `.span() -> Option<Range<usize>>`; `toml::Spanned<T>` captures per-field byte ranges.
-  Sources: [`docs.rs/toml`](https://docs.rs/toml/), [`lib.rs/crates/toml`](https://lib.rs/crates/toml).
+  Sources: [`docs.rs/toml`](https://docs.rs/toml/).
 - **When to prefer `toml` vs. `toml_edit/serde`:** `toml-rs` recommends `toml` for pure config-file
   deserialization and `toml_edit` when you also need format-preserving edits. Since `toml-fmt` already
   requires `toml_edit` for formatting and only parses small config files per invocation, **`toml_edit/serde`
@@ -194,7 +194,7 @@ For `toml-fmt` today, `[dev-dependencies]` + a committed `toml-fmt.schema.json` 
 
 - `toml_edit` `0.25.22+spec-1.1.0` crate docs & `de` module: <https://docs.rs/toml_edit/0.25.22+spec-1.1.0>, <https://docs.rs/toml_edit/0.25.22+spec-1.1.0/toml_edit/de/>, <https://docs.rs/crate/toml_edit/0.25.22+spec-1.1.0/features>
 - `toml-rs/toml` repository: <https://github.com/toml-rs/toml>
-- `toml` crate docs & features: <https://docs.rs/toml/>, <https://lib.rs/crates/toml>
+- `toml` crate docs & features: <https://docs.rs/toml/>
 - `schemars` docs & repository (v1.x, Draft 2020-12): <https://docs.rs/schemars/latest/schemars/>, <https://github.com/GREsau/schemars>
 - `toml_datetime` features (`serde_core` optional dep): <https://docs.rs/toml_datetime/latest/toml_datetime/>
 - `owenlamont/ryl`: <https://github.com/owenlamont/ryl>
