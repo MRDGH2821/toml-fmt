@@ -186,14 +186,11 @@ Override config files per document or scope using **Comment Directives**
   subtree, and above a `[[...]]` element it covers only that element (never the
   group), with no blank line between them.
 
-Element-scoped directive comments stay in their original position when
-Array-of-Tables Sort Rules reorder a group, so avoid element-level directives
-in groups that may be reordered.
+An element with an element-scoped directive stays in its original position
+while Array-of-Tables Sort Rules reorder the other elements.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
-the file across key and table sorting and table reshaping. Separate a leading
-`#:` comment from the first `[[...]]` header with a blank line to keep it
-anchored when Array-of-Tables Sort Rules reorder that group.
+the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,

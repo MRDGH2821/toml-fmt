@@ -56,6 +56,8 @@ Key behaviors:
   that element's alphabetically first key.
 - Elements whose selected sort value is not a scalar, or that have no selected
   value (such as empty tables), stay at the end in source order.
+- Elements with an element-scoped Comment Directive stay fixed while other
+  elements sort around them.
 - When multiple rules match the same array, the first matching rule wins.
 
 See the [JSONPath subset](/toml-fmt/reference/configuration/#jsonpath-subset)

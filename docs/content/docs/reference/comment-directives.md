@@ -17,11 +17,8 @@ Whitespace between `#` and `toml-fmt:` is optional.
 Invalid syntax, unknown keys, empty directive bodies, invalid formatter option names,
 and misplaced `disable` or `disable-next-node` fail with exit code `3`. Leading `#:`
 header comments (such as `#:schema`, `#:tombi`, or `#:taplo`) are not parsed as
-`toml-fmt` directives and stay anchored at the top of the file across key and
-table sorting and table reshaping. Exception: a leading `#:` line directly
-above the first `[[...]]` element with no blank line moves with that element
-when Array-of-Tables Sort Rules reorder the group; add a blank line after the
-`#:` line to keep it anchored at the top.
+`toml-fmt` directives and stay anchored at the top of the file across sorting and
+table reshaping.
 
 ## Supported keys
 
@@ -50,10 +47,10 @@ when Array-of-Tables Sort Rules reorder the group; add a blank line after the
     to that element.
   - `disable-next-node` is the exception: above a `[[...]]` element it applies
     only to that element, never the whole group.
-- Directive comments stay in their original position when an Array-of-Tables
-  Sort Rule reorders a group, so an element-scoped directive can end up above a
-  different element on a later run. Avoid element-level directives in groups
-  that are reordered.
+- An element with an element-scoped directive (`disable-next-node` or an
+  ordinary directive above element index `> 0`) stays in its original position
+  while an Array-of-Tables Sort Rule reorders the other elements. This keeps the
+  directive attached to its element across runs.
 - Explicit CLI flags override Comment Directive formatting settings, except
   options listed in a Disable Mask. Because CLI defaults are not recorded as
   overrides, passing `--table-depth 1` overrides a directive, while omitting

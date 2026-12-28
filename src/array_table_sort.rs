@@ -3,7 +3,9 @@ use std::cmp::Ordering;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder, abs_path};
-use crate::directives::{DocumentDirectives, FormatterOption, ScopeStep, is_value_directive_line};
+use crate::directives::{
+    DocumentDirectives, FormatterOption, ScopeStep, is_foreign_header_line, is_value_directive_line,
+};
 use crate::editorconfig::match_glob;
 use crate::format::{FileContext, collect_child_table_order};
 use crate::sort::compare_value;
@@ -31,7 +33,7 @@ pub(crate) struct AotSnapshot {
     order: SortOrder,
     method: SortMethod,
     keys: Vec<SortKey>,
-    disabled_slots: Vec<bool>,
+    fixed_slots: Vec<bool>,
 }
 
 struct CompiledRule<'a> {
@@ -200,14 +202,18 @@ fn collect_table_snapshots(
                         path.pop();
                         continue;
                     }
-                    let disabled_slots: Vec<bool> = (0..aot.len())
+                    // Element-scoped directive comments are slot-stationary;
+                    // pin their elements so the directive stays attached and
+                    // keeps its element scope after reordering.
+                    let fixed_slots: Vec<bool> = (0..aot.len())
                         .map(|idx| {
                             let mut elem_path = scope_path.clone();
                             elem_path.push(ScopeStep::Index(idx));
-                            directives.subtree_disables_option(
-                                &elem_path,
-                                FormatterOption::ArrayTablesOrder,
-                            )
+                            directives.tables.contains_key(&elem_path)
+                                || directives.subtree_disables_option(
+                                    &elem_path,
+                                    FormatterOption::ArrayTablesOrder,
+                                )
                         })
                         .collect();
 
@@ -227,7 +233,7 @@ fn collect_table_snapshots(
                             order,
                             method,
                             keys,
-                            disabled_slots: disabled_slots.clone(),
+                            fixed_slots: fixed_slots.clone(),
                         });
                     } else if let Some(order) = aot_dir.array_tables_order {
                         let method = cli
@@ -243,7 +249,7 @@ fn collect_table_snapshots(
                             order,
                             method,
                             keys,
-                            disabled_slots,
+                            fixed_slots,
                         });
                     }
                 }
@@ -333,7 +339,7 @@ pub(crate) fn apply_sorted_arrays(doc: &mut DocumentMut, snapshots: Vec<AotSnaps
             sort_aot_with_keys(
                 aot,
                 &snapshot.keys,
-                &snapshot.disabled_slots,
+                &snapshot.fixed_slots,
                 snapshot.order,
                 snapshot.method,
             );
@@ -379,12 +385,12 @@ fn get_aot_mut<'a>(root: &'a mut Table, path: &[NodeStep]) -> Option<&'a mut Arr
 fn sort_aot_with_keys(
     aot: &mut ArrayOfTables,
     keys: &[SortKey],
-    disabled_slots: &[bool],
+    fixed_slots: &[bool],
     order: SortOrder,
     method: SortMethod,
 ) {
     let len = aot.len();
-    if len <= 1 || len != keys.len() || len != disabled_slots.len() {
+    if len <= 1 || len != keys.len() || len != fixed_slots.len() {
         return;
     }
 
@@ -401,11 +407,11 @@ fn sort_aot_with_keys(
         attached_comments.push(attached);
     }
 
-    let mut enabled_indices: Vec<usize> = (0..len).filter(|&i| !disabled_slots[i]).collect();
+    let mut enabled_indices: Vec<usize> = (0..len).filter(|&i| !fixed_slots[i]).collect();
     enabled_indices.sort_by(|&a, &b| compare_sort_keys(&keys[a], &keys[b], order, method));
     let mut enabled_iter = enabled_indices.into_iter();
-    for (slot, &disabled) in disabled_slots.iter().enumerate().take(len) {
-        if disabled {
+    for (slot, &fixed) in fixed_slots.iter().enumerate().take(len) {
+        if fixed {
             indices.push(slot);
         } else if let Some(orig) = enabled_iter.next() {
             indices.push(orig);
@@ -557,8 +563,8 @@ fn compare_sort_keys(a: &SortKey, b: &SortKey, order: SortOrder, method: SortMet
 }
 
 /// Split a `[[...]]` table header's leading prefix into:
-/// - `stationary`: blank-line-separated section comments, leading blank lines, and `# toml-fmt:`
-///   directive lines that stay anchored at the slot.
+/// - `stationary`: blank-line-separated section comments, leading blank lines, `#:` header
+///   lines, and `# toml-fmt:` directive lines that stay anchored at the slot.
 /// - `attached`: non-directive comment lines directly above the header (no separating blank line)
 ///   that travel with the block.
 fn split_header_prefix(raw: &str) -> (String, String) {
@@ -575,7 +581,8 @@ fn split_header_prefix(raw: &str) -> (String, String) {
     let mut stationary: String = lines[..split_at].concat();
     let mut attached = String::new();
     for line in &lines[split_at..] {
-        if is_value_directive_line(line.trim_start()) {
+        let trimmed = line.trim_start();
+        if is_value_directive_line(trimmed) || is_foreign_header_line(trimmed) {
             stationary.push_str(line);
         } else {
             attached.push_str(line);
