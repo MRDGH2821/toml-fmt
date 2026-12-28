@@ -1087,7 +1087,7 @@ name = \"a\"
 [[items]]
 name = \"c\"
 ";
-    let sorted_out = format(disable_second, &cfg, &FileContext::default()).unwrap();
+    let sorted_out = assert_idempotent(disable_second, &cfg);
     assert_eq!(
         sorted_out,
         "\

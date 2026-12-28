@@ -1,5 +1,11 @@
+mod common;
+
+use common::fmt_with;
 use std::path::PathBuf;
-use toml_fmt::{Config, FileContext, TomlVersion, format};
+use toml_fmt::{
+    ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, QuoteConfig, QuoteStyle,
+    SortConfig, SortMethod, SortOrder, TomlVersion, format,
+};
 
 #[test]
 fn formats_v1_1_multiline_inline_table_with_trailing_comma_and_comments() {
@@ -11,7 +17,7 @@ inline = {
 }
 ";
 
-    let output = format(input, &Config::default(), &FileContext::default()).unwrap();
+    let output = fmt_with(input, &Config::default());
 
     assert_eq!(output, input);
 }
@@ -29,7 +35,7 @@ inline = {
 }
 ";
 
-    let output = format(input, &Config::default(), &FileContext::default()).unwrap();
+    let output = fmt_with(input, &Config::default());
     assert_eq!(output, input);
 }
 
@@ -92,7 +98,7 @@ ldt = 1979-05-27T07:32:00
 date = 1979-05-27
 ";
 
-    let output = format(input, &config, &FileContext::default()).unwrap();
+    let output = fmt_with(input, &config);
     assert_eq!(output, input);
 }
 
@@ -123,5 +129,151 @@ fn formatting_is_idempotent() {
         let once = format(fixture, &Config::default(), &FileContext::default()).unwrap();
         let twice = format(&once, &Config::default(), &FileContext::default()).unwrap();
         assert_eq!(once, twice, "not idempotent for:\n{fixture}");
+    }
+}
+
+#[test]
+fn formatting_matrix_is_idempotent_and_preserves_headers() {
+    let aot_rule = Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                order: SortOrder::Ascending,
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    };
+    let all_sorts_and_reshape = Config {
+        sort_keys: true,
+        sort_tables: true,
+        sort_arrays: true,
+        sort_inline_tables: true,
+        sort_method: SortMethod::VersionSort,
+        table_depth: Some(1),
+        sort: aot_rule.sort.clone(),
+        ..Config::default()
+    };
+    let quote_single = Config {
+        quote: QuoteConfig {
+            keys: KeyQuote::Preserve,
+            style: QuoteStyle::Single,
+        },
+        ..aot_rule.clone()
+    };
+    let configs = [
+        ("default", Config::default()),
+        ("aot_rule", aot_rule),
+        ("all_sorts_and_reshape", all_sorts_and_reshape),
+        ("quote_single", quote_single),
+    ];
+    let fixtures = [
+        (
+            "adjacent schema header",
+            "\
+#:schema https://example.com/schema.json
+[[items]]
+name = \"z\"
+
+[[items]]
+name = \"a\"
+",
+            Some("#:schema https://example.com/schema.json"),
+        ),
+        (
+            "schema header and document directive",
+            "\
+#:schema https://example.com/schema.json
+
+# toml-fmt: table_depth = 1, sort_method = \"version_sort\"
+
+[server.tls]
+enabled = true
+",
+            Some("#:schema https://example.com/schema.json"),
+        ),
+        (
+            "group directive on array of tables",
+            "\
+# toml-fmt: array_tables_order = \"ascending\"
+[[items]]
+name = \"z\"
+
+[[items]]
+name = \"a\"
+",
+            Some("# toml-fmt: array_tables_order = \"ascending\""),
+        ),
+        (
+            "element-scoped ordinary directive",
+            "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: quote.style = \"single\"
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"c\"
+",
+            None,
+        ),
+        (
+            "element-scoped disable-next-node",
+            "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: disable-next-node = [\"quote.style\"]
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"c\"
+",
+            None,
+        ),
+        (
+            "document disable mask",
+            "\
+# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
+
+[items]
+z = 1
+a = 2
+",
+            Some("# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]"),
+        ),
+    ];
+
+    for (config_name, config) in &configs {
+        for (fixture_name, input, expected_first_line) in fixtures {
+            let output = fmt_with(input, config);
+            if let Some(expected) = expected_first_line {
+                assert_eq!(
+                    output.lines().next(),
+                    Some(expected),
+                    "{fixture_name} under {config_name} moved its leading comment"
+                );
+            }
+            for comment in input.lines().filter(|line| {
+                line.trim_start().starts_with("#:") || line.trim_start().starts_with("# toml-fmt:")
+            }) {
+                let expected_count = input
+                    .lines()
+                    .filter(|line| line.trim_start() == comment.trim_start())
+                    .count();
+                let actual_count = output
+                    .lines()
+                    .filter(|line| line.trim_start() == comment.trim_start())
+                    .count();
+                assert_eq!(
+                    actual_count, expected_count,
+                    "{fixture_name} under {config_name} changed the count of {comment:?}"
+                );
+            }
+        }
     }
 }
