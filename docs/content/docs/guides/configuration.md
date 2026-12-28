@@ -13,6 +13,7 @@ Place project settings in `.config/toml-fmt.toml` (preferred) or
 input file's directory until it finds one.
 
 ```toml
+#:schema https://mrdgh2821.github.io/toml-fmt/schema.json
 # .config/toml-fmt.toml
 toml_version = "v1.1.0"
 indent_style = "space"
@@ -29,6 +30,18 @@ align_comments = false
 
 If both `.config/toml-fmt.toml` and `toml-fmt.toml` exist in the same
 directory, `.config/toml-fmt.toml` wins.
+
+## Enable editor validation and autocomplete
+
+Add the `#:schema` comment directive as the first line of your config file:
+
+```toml
+#:schema https://mrdgh2821.github.io/toml-fmt/schema.json
+```
+
+Editors backed by Taplo, Even Better TOML, or Tombi use this schema for
+autocompletion, hover docs, and unknown-key diagnostics. Do not set a `"$schema"`
+TOML key inside the file.
 
 ## Set personal defaults with XDG config
 
