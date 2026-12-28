@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 
 use crate::config::{Config, PartialConfig, TomlVersion, parse_key_path};
-use crate::directives::{DocumentDirectives, ScopeStep};
+use crate::directives::{DocumentDirectives, FormatterOption, ScopeStep};
 use crate::format::{
     collect_child_table_order, prepend_decor_prefix, strip_decor_from_rendered_value,
     value_single_line_repr, visual_width,
@@ -66,53 +66,80 @@ impl ReshapeRules {
         cli: &PartialConfig,
     ) -> Option<bool> {
         let dir = directives.effective_table_directive(scope_path);
+        let collapse_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables);
+        let expand_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables);
+        let depth_ok = !directives.subtree_disables_option(scope_path, FormatterOption::TableDepth);
 
         // 1. CLI layer: explicit expand/collapse lists (nearest ancestor, collapse wins ties),
         // then explicit --table-depth (overrides directive lists and table_depth).
-        let cli_collapse = cli.collapse_tables.as_deref().unwrap_or(&[]);
-        let cli_expand = cli.expand_tables.as_deref().unwrap_or(&[]);
+        let cli_collapse = if collapse_ok {
+            cli.collapse_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        let cli_expand = if expand_ok {
+            cli.expand_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
         if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
             return Some(decision);
         }
-        if let Some(target) = cli.table_depth {
+        if depth_ok && let Some(target) = cli.table_depth {
             return Some(path.len() > target);
         }
 
-        if dir.disabled == Some(true) {
-            return None;
-        }
-
         // 2. Directive layer: nearest ancestor wins, collapse wins same-depth ties.
-        let dir_collapse = dir.collapse_tables.as_deref().unwrap_or(&[]);
-        let dir_expand = dir.expand_tables.as_deref().unwrap_or(&[]);
+        let dir_collapse = if collapse_ok {
+            dir.collapse_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        let dir_expand = if expand_ok {
+            dir.expand_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
         if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
             return Some(decision);
         }
-        if let Some(target) = dir.table_depth {
+        if depth_ok && let Some(target) = dir.table_depth {
             return Some(path.len() > target);
         }
 
         // 3. Config layer: nearest ancestor wins, collapse wins same-depth ties.
-        for depth in (1..=path.len()).rev() {
-            let prefix = &path[..depth];
-            if self.collapse_tables.iter().any(|p| p.as_slice() == prefix) {
-                return Some(true);
-            }
-            if self.expand_tables.iter().any(|p| p.as_slice() == prefix) {
-                return Some(false);
+        if collapse_ok || expand_ok {
+            for depth in (1..=path.len()).rev() {
+                let prefix = &path[..depth];
+                if collapse_ok && self.collapse_tables.iter().any(|p| p.as_slice() == prefix) {
+                    return Some(true);
+                }
+                if expand_ok && self.expand_tables.iter().any(|p| p.as_slice() == prefix) {
+                    return Some(false);
+                }
             }
         }
 
-        self.table_depth.map(|target| path.len() > target)
+        if depth_ok {
+            self.table_depth.map(|target| path.len() > target)
+        } else {
+            None
+        }
     }
 
     /// Return true if any active `expand_tables` entry is a strict descendant of `path`.
     fn has_expand_descendant(
         &self,
         path: &[String],
+        scope_path: &[ScopeStep],
         directives: &DocumentDirectives,
         cli: &PartialConfig,
     ) -> bool {
+        if directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables) {
+            return false;
+        }
         if self
             .expand_tables
             .iter()
@@ -121,11 +148,10 @@ impl ReshapeRules {
             return true;
         }
         if cli.table_depth.is_none() && cli.expand_tables.is_none() {
-            for dir in directives
-                .tables
-                .values()
-                .chain(directives.entries.values())
-            {
+            for (dir_path, dir) in directives.tables.iter().chain(directives.entries.iter()) {
+                if directives.option_disabled(dir_path, FormatterOption::ExpandTables) {
+                    continue;
+                }
                 if let Some(ref list) = dir.expand_tables
                     && list
                         .iter()
@@ -181,7 +207,7 @@ pub(crate) fn reshape_document(
 
     // Detach body comments belonging to empty leaf tables before collapsing neighbors
     // (toml_edit attaches comments after an empty header to the next header's prefix or doc.trailing).
-    let mut body_comments = detach_empty_table_body_comments(doc);
+    let mut body_comments = detach_empty_table_body_comments(doc, directives);
 
     let mut path = Vec::new();
     let mut display_path = Vec::new();
@@ -222,33 +248,39 @@ pub(crate) fn reshape_document(
 
     // Re-attach any body comments left on commented-only tables that were not collapsed.
     if !body_comments.is_empty() {
-        reattach_body_comments(doc, &body_comments);
+        reattach_body_comments(doc, &body_comments, directives);
     }
 }
 
 #[derive(Clone)]
 struct VisibleTableRef {
     path: Vec<String>,
+    scope_path: Vec<ScopeStep>,
     is_empty_leaf: bool,
 }
 
 fn collect_visible_tables_in_order(
     table: &Table,
     path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
     out: &mut Vec<VisibleTableRef>,
 ) {
     let keys = collect_child_table_order(table, false);
 
     for (_, key_str, is_aot) in keys {
         path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
         if is_aot {
             if let Some(Item::ArrayOfTables(aot)) = table.get(&key_str) {
-                for elem in aot.iter() {
+                for (idx, elem) in aot.iter().enumerate() {
+                    scope_path.push(ScopeStep::Index(idx));
                     out.push(VisibleTableRef {
                         path: path.clone(),
+                        scope_path: scope_path.clone(),
                         is_empty_leaf: false,
                     });
-                    collect_visible_tables_in_order(elem, path, out);
+                    collect_visible_tables_in_order(elem, path, scope_path, out);
+                    scope_path.pop();
                 }
             }
         } else if let Some(Item::Table(sub)) = table.get(&key_str) {
@@ -258,11 +290,13 @@ fn collect_visible_tables_in_order(
             if is_visible {
                 out.push(VisibleTableRef {
                     path: path.clone(),
+                    scope_path: scope_path.clone(),
                     is_empty_leaf: !has_values && !has_children,
                 });
             }
-            collect_visible_tables_in_order(sub, path, out);
+            collect_visible_tables_in_order(sub, path, scope_path, out);
         }
+        scope_path.pop();
         path.pop();
     }
 }
@@ -309,18 +343,25 @@ fn get_table_mut<'a>(root: &'a mut Table, path: &[String]) -> Option<&'a mut Tab
     Some(cur)
 }
 
-fn detach_empty_table_body_comments(doc: &mut DocumentMut) -> HashMap<Vec<String>, String> {
+fn detach_empty_table_body_comments(
+    doc: &mut DocumentMut,
+    directives: &DocumentDirectives,
+) -> HashMap<Vec<String>, String> {
     let mut visible = Vec::new();
     let mut path = Vec::new();
-    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut visible);
+    let mut scope_path = Vec::new();
+    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut scope_path, &mut visible);
 
     let mut detached = HashMap::new();
     for i in 0..visible.len() {
-        if !visible[i].is_empty_leaf {
+        if !visible[i].is_empty_leaf || directives.is_all_disabled(&visible[i].scope_path) {
             continue;
         }
         let table_path = visible[i].path.clone();
         if i + 1 < visible.len() {
+            if directives.is_all_disabled(&visible[i + 1].scope_path) {
+                continue;
+            }
             let next_path = visible[i + 1].path.clone();
             let raw_prefix = get_table_mut(doc.as_table_mut(), &next_path)
                 .and_then(|t| t.decor().prefix())
@@ -344,16 +385,27 @@ fn detach_empty_table_body_comments(doc: &mut DocumentMut) -> HashMap<Vec<String
     detached
 }
 
-fn reattach_body_comments(doc: &mut DocumentMut, body_comments: &HashMap<Vec<String>, String>) {
+fn reattach_body_comments(
+    doc: &mut DocumentMut,
+    body_comments: &HashMap<Vec<String>, String>,
+    directives: &DocumentDirectives,
+) {
     let mut visible = Vec::new();
     let mut path = Vec::new();
-    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut visible);
+    let mut scope_path = Vec::new();
+    collect_visible_tables_in_order(doc.as_table(), &mut path, &mut scope_path, &mut visible);
 
     for (i, entry) in visible.iter().enumerate() {
         let Some(body) = body_comments.get(&entry.path) else {
             continue;
         };
+        if directives.is_all_disabled(&entry.scope_path) {
+            continue;
+        }
         if i + 1 < visible.len() {
+            if directives.is_all_disabled(&visible[i + 1].scope_path) {
+                continue;
+            }
             let next_path = &visible[i + 1].path;
             if let Some(next_tbl) = get_table_mut(doc.as_table_mut(), next_path) {
                 let existing = next_tbl
@@ -448,22 +500,31 @@ fn collapse_children(
         display_path.push(display_key);
         scope_path.push(ScopeStep::Key(key_str.clone()));
 
+        if directives.is_all_disabled(scope_path) {
+            parent_path.pop();
+            display_path.pop();
+            scope_path.pop();
+            continue;
+        }
+
         if is_aot {
             if let Some(Item::ArrayOfTables(aot)) = parent.get_mut(&key_str) {
                 let repeated = aot.len() > 1;
                 for (idx, elem) in aot.iter_mut().enumerate() {
                     scope_path.push(ScopeStep::Index(idx));
-                    collapse_children(
-                        elem,
-                        parent_path,
-                        display_path,
-                        scope_path,
-                        rules,
-                        config,
-                        directives,
-                        repeated,
-                        body_comments,
-                    );
+                    if !directives.is_all_disabled(scope_path) {
+                        collapse_children(
+                            elem,
+                            parent_path,
+                            display_path,
+                            scope_path,
+                            rules,
+                            config,
+                            directives,
+                            repeated,
+                            body_comments,
+                        );
+                    }
                     scope_path.pop();
                 }
             }
@@ -477,11 +538,20 @@ fn collapse_children(
                 directives,
             );
 
-            if parent_is_repeated || !config.collapse_arrays_of_tables || decision != Some(true) {
+            if parent_is_repeated
+                || !config.collapse_arrays_of_tables
+                || directives
+                    .subtree_disables_option(scope_path, FormatterOption::CollapseArraysOfTables)
+                || decision != Some(true)
+            {
                 continue;
             }
 
-            collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix);
+            let skip_line_width = config.skip_collapse_on_line_width
+                && !directives
+                    .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+                && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+            collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix, skip_line_width);
             continue;
         }
 
@@ -533,14 +603,23 @@ fn collapse_children(
             }
             let body_comment = body_comments.get(&child_path).cloned();
             if body_comment.is_some() {
-                if !config.collapse_commented_only_tables {
+                if !config.collapse_commented_only_tables
+                    || directives
+                        .option_disabled(scope_path, FormatterOption::CollapseCommentedOnlyTables)
+                {
                     continue;
                 }
-            } else if !config.collapse_empty_tables {
+            } else if !config.collapse_empty_tables
+                || directives.option_disabled(scope_path, FormatterOption::CollapseEmptyTables)
+            {
                 continue;
             }
 
-            if config.skip_collapse_on_line_width
+            let skip_line_width = config.skip_collapse_on_line_width
+                && !directives
+                    .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+                && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+            if skip_line_width
                 && visual_width(&format!("{collapsed_prefix} = {{}}"), config.indent_width)
                     > config.line_width
             {
@@ -574,9 +653,11 @@ fn collapse_children(
             continue;
         }
 
-        if config.skip_collapse_on_line_width
-            && entries_exceed_line_width(sub, &collapsed_prefix, config)
-        {
+        let skip_line_width = config.skip_collapse_on_line_width
+            && !directives
+                .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+            && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+        if skip_line_width && entries_exceed_line_width(sub, &collapsed_prefix, config) {
             continue;
         }
 
@@ -599,6 +680,7 @@ fn collapse_array_of_tables(
     key_str: &str,
     config: &Config,
     collapsed_prefix: &str,
+    skip_line_width: bool,
 ) {
     let Some(Item::ArrayOfTables(aot)) = parent.get(key_str) else {
         return;
@@ -619,7 +701,7 @@ fn collapse_array_of_tables(
         arr.push_formatted(val);
     }
 
-    if config.skip_collapse_on_line_width {
+    if skip_line_width {
         let width = value_single_line_repr(&Value::Array(arr.clone()))
             .map(|s| {
                 visual_width(collapsed_prefix, config.indent_width)
@@ -838,6 +920,11 @@ fn expand_children(
         if !is_dotted {
             table_path.push(key_str.clone());
             scope_path.push(ScopeStep::Key(key_str.clone()));
+            if directives.is_all_disabled(scope_path) {
+                table_path.pop();
+                scope_path.pop();
+                continue;
+            }
             match table.get_mut(&key_str) {
                 Some(Item::Table(sub)) => {
                     expand_children(
@@ -854,16 +941,18 @@ fn expand_children(
                 Some(Item::ArrayOfTables(aot)) => {
                     for (idx, elem) in aot.iter_mut().enumerate() {
                         scope_path.push(ScopeStep::Index(idx));
-                        expand_children(
-                            elem,
-                            table_path,
-                            scope_path,
-                            rules,
-                            config,
-                            directives,
-                            false,
-                            expanded_paths,
-                        );
+                        if !directives.is_all_disabled(scope_path) {
+                            expand_children(
+                                elem,
+                                table_path,
+                                scope_path,
+                                rules,
+                                config,
+                                directives,
+                                false,
+                                expanded_paths,
+                            );
+                        }
                         scope_path.pop();
                     }
                 }
@@ -876,6 +965,11 @@ fn expand_children(
 
         table_path.push(key_str.clone());
         scope_path.push(ScopeStep::Key(key_str.clone()));
+        if directives.is_all_disabled(scope_path) {
+            table_path.pop();
+            scope_path.pop();
+            continue;
+        }
         let decision =
             rules.should_collapse(table_path, scope_path, directives, &config.cli_overrides);
         if decision == Some(false) {
@@ -899,8 +993,12 @@ fn expand_children(
                 );
                 newly_expanded.push(key_str.clone());
             }
-        } else if rules.has_expand_descendant(table_path, directives, &config.cli_overrides)
-            && let Some(Item::Table(sub)) = table.get_mut(&key_str)
+        } else if rules.has_expand_descendant(
+            table_path,
+            scope_path,
+            directives,
+            &config.cli_overrides,
+        ) && let Some(Item::Table(sub)) = table.get_mut(&key_str)
         {
             // A descendant overrides this dotted parent with expand_tables:
             // promote the intermediate parent to non-dotted implicit so `[a.b]` can emit.

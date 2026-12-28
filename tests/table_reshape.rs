@@ -1014,3 +1014,140 @@ sub.longkey = \"123456\"
 "
     );
 }
+
+#[test]
+fn disabled_entry_blocks_collapse_of_containing_table() {
+    let cfg = Config {
+        table_depth: Some(0),
+        ..Config::default()
+    };
+    let input = "\
+[a]
+k = 1
+# toml-fmt: disable-next-node = [\"table_depth\"]
+raw  =  2
+
+[b]
+k = 3
+";
+    let expected = "\
+b.k = 3
+
+[a]
+k = 1
+# toml-fmt: disable-next-node = [\"table_depth\"]
+raw  =  2
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn disabled_entry_blocks_dotted_expansion() {
+    let cfg = Config {
+        table_depth: Some(2),
+        ..Config::default()
+    };
+    let input = "\
+a.b = 1
+# toml-fmt: disable-next-node = [\"table_depth\"]
+a.c  =  2
+";
+    assert_eq!(fmt_with(input, &cfg), input);
+}
+
+#[test]
+fn document_disabled_collapse_arrays_of_tables_is_not_collapsed() {
+    let cfg = Config {
+        table_depth: Some(0),
+        collapse_arrays_of_tables: true,
+        ..Config::default()
+    };
+    let input = "\
+# toml-fmt: disable = [\"collapse_arrays_of_tables\"]
+
+[[items]]
+name = \"b\"
+
+[[items]]
+name = \"a\"
+";
+    assert_eq!(fmt_with(input, &cfg), input);
+}
+
+#[test]
+fn disabled_aot_element_blocks_group_collapse() {
+    let cfg = Config {
+        table_depth: Some(0),
+        collapse_arrays_of_tables: true,
+        ..Config::default()
+    };
+    let input = "\
+[[items]]
+name = \"b\"
+# toml-fmt: disable-next-node = [\"collapse_arrays_of_tables\"]
+[[items]]
+name = \"a\"
+";
+    let expected = "\
+[[items]]
+name = \"b\"
+
+# toml-fmt: disable-next-node = [\"collapse_arrays_of_tables\"]
+[[items]]
+name = \"a\"
+";
+    assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+#[test]
+fn document_disabled_table_depth_ignores_cli_table_depth() {
+    let cfg = Config {
+        table_depth: Some(0),
+        cli_overrides: PartialConfig {
+            table_depth: Some(0),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let input = "\
+# toml-fmt: disable = [\"table_depth\"]
+
+[a.b]
+x = 1
+";
+    assert_eq!(fmt_with(input, &cfg), input);
+}
+
+#[test]
+fn document_disabled_explicit_table_lists_ignore_cli_and_config() {
+    let collapse_cfg = Config {
+        collapse_tables: vec!["a.b".to_owned()],
+        cli_overrides: PartialConfig {
+            collapse_tables: Some(vec!["a.b".to_owned()]),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let collapse_input = "\
+# toml-fmt: disable = [\"collapse_tables\"]
+
+[a.b]
+x = 1
+";
+    assert_eq!(fmt_with(collapse_input, &collapse_cfg), collapse_input);
+
+    let expand_cfg = Config {
+        expand_tables: vec!["a.b".to_owned()],
+        cli_overrides: PartialConfig {
+            expand_tables: Some(vec!["a.b".to_owned()]),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    let expand_input = "\
+# toml-fmt: disable = [\"expand_tables\"]
+
+a.b = 1
+";
+    assert_eq!(fmt_with(expand_input, &expand_cfg), expand_input);
+}

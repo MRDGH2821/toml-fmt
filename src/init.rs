@@ -10,8 +10,9 @@ pub const SHADOW_WARNING: &str =
 
 pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 #
-# Every setting is commented out with its default value so this file does not
-# override .editorconfig or XDG user settings. Uncomment the keys you want.
+# Every setting is commented out with its default value, except the table_depth
+# example, so this file does not override .editorconfig or XDG user settings.
+# Uncomment the keys you want.
 
 # TOML specification version to accept and emit.
 # toml_version = "v1.1.0"

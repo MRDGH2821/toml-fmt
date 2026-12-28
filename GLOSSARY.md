@@ -21,5 +21,13 @@ A configuration rule matching files and a path selector that orders the elements
 _Avoid_: Table sort rule, custom order
 
 **Comment Directive**:
-A `# toml-fmt:` comment that overrides config-file formatting and sorting settings for a document (when in the leading comment block separated by a blank line) or for the immediately following key, table, array, or `[[...]]` header.
+A `# toml-fmt:` comment that overrides config-file formatting and sorting settings for a document (when in the leading comment block separated by a blank line) or for the immediately following key, table, array, or `[[...]]` header. Explicit CLI flags override Comment Directive settings, except options listed in a Disable Mask.
 _Avoid_: Pragma, magic comment
+
+**Disable Mask**:
+An array of formatter option names attached to `disable` or `disable-next-node`. `all` disables every formatter option, and an empty array disables nothing.
+_Avoid_: Rule list, ignore list
+
+**Disabled Scope**:
+A document or node with a Disable Mask. The formatter skips the listed options for that scope and does not let CLI flags re-enable them.
+_Avoid_: Frozen scope, ignored file, off switch

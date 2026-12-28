@@ -40,10 +40,11 @@ toml-fmt --sort-keys=false config.toml
 Omitting `=<BOOL>` sets the flag to `true` and treats the next argument as a
 path.
 
-## Exit code 3: `unknown config key 'trim_trailing_whitespace'`
+## Exit code 3: `unknown field 'trim_trailing_whitespace'`
 
 **Symptom:** Putting `trim_trailing_whitespace = true` in `toml-fmt.toml` fails
-with exit code `3`.
+with exit code `3` and an `invalid TOML config` diagnostic naming the unknown
+field.
 
 **Fix:** Remove it from `toml-fmt.toml` and set it in `.editorconfig` instead:
 
@@ -52,10 +53,11 @@ with exit code `3`.
 trim_trailing_whitespace = true
 ```
 
-## Exit code 3: `unknown config key` or invalid config value
+## Exit code 3: `invalid TOML config` with an unknown field or invalid value
 
-**Symptom:** `toml-fmt` fails with exit code `3` citing a key in
-`toml-fmt.toml` or `$XDG_CONFIG_HOME/toml-fmt/config.toml`.
+**Symptom:** `toml-fmt` fails with exit code `3` and prints `invalid TOML
+config` followed by a diagnostic for a key in `toml-fmt.toml` or
+`$XDG_CONFIG_HOME/toml-fmt/config.toml`.
 
 **Fix:** Check spelling and types against the
 [Configuration reference](/toml-fmt/reference/configuration/). Config parsing

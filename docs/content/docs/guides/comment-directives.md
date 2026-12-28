@@ -57,32 +57,47 @@ zeta = []
 
 ## Disable formatting for a file or scope
 
-To skip formatting a generated or hand-aligned file:
+To skip all formatting for a generated or hand-aligned file:
 
 ```toml
-# toml-fmt: disabled = true
+# toml-fmt: disable = ["all"]
 
 a=1
 b   =   2
 ```
 
-When no formatting flags are passed on the CLI, `toml-fmt` returns the file
-unchanged after validating TOML syntax (and v1.0.0 rules if requested) and
-directive syntax.
+`toml-fmt` returns the file unchanged after validating TOML syntax (and v1.0.0
+rules if requested) and directive syntax. CLI formatting flags do not override
+the Disable Mask.
 
-To disable config-file rules for one table only:
+To disable only selected formatter options for a file:
 
 ```toml
-# toml-fmt: disabled = true
+# toml-fmt: disable = ["sort_keys", "quote.style"]
+
+z = 1
+a = 2
+```
+
+To disable formatting for one table or element only, place
+`disable-next-node` directly above it:
+
+```toml
+# toml-fmt: disable-next-node = ["all"]
 [raw_data]
 "keep_me" = "as-is"
 ```
 
+Above a `[table]`, `disable-next-node` covers the whole table subtree. Above a
+`[[...]]` element, it covers only that element, not the rest of the group. Use
+`all` to disable every formatter option, or list individual option names.
+
 ## Override directives from the CLI
 
-Explicit CLI flags always beat Comment Directives. For example,
+Explicit CLI flags override Comment Directive formatting settings. For example,
 `toml-fmt --table-depth 2 file.toml` overrides a `# toml-fmt: table_depth = 1`
-directive in `file.toml`.
+directive in `file.toml`. Options listed in a `disable` or `disable-next-node`
+mask are the exception: CLI flags cannot re-enable them.
 
 See the [Comment Directives reference](/toml-fmt/reference/comment-directives/)
 for every supported key and scoping rule.

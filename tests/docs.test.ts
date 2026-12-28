@@ -77,4 +77,16 @@ describe("Starlight docs", () => {
       }
     }
   });
+
+  test("getting-started version matches Cargo.toml", () => {
+    const cargo = readFileSync("Cargo.toml", "utf8");
+    const version = cargo.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+    expect(version).toBeTruthy();
+
+    const tutorial = readFileSync(
+      join(DOCS_DIR, "tutorials", "getting-started.md"),
+      "utf8"
+    );
+    expect(tutorial).toContain(`toml-fmt ${version}`);
+  });
 });

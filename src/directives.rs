@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 use crate::config::{
-    Config, KeyQuote, PartialConfig, QuoteConfig, QuoteStyle, SortMethod, SortOrder, merge_opt,
-    parse_key_path,
+    Config, KeyQuote, QuoteStyle, SortMethod, SortOrder, merge_opt, parse_key_path,
 };
 use crate::format::{FileContext, advance_repeated_delim, step_literal_byte};
 
@@ -13,6 +12,150 @@ use crate::format::{FileContext, advance_repeated_delim, step_literal_byte};
 pub(crate) enum ScopeStep {
     Key(String),
     Index(usize),
+}
+
+/// One formatter behavior that a **Disabled Scope** can turn off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum FormatterOption {
+    IndentStyle,
+    IndentWidth,
+    LineWidth,
+    EndOfLine,
+    InsertFinalNewline,
+    ArrayTrailingComma,
+    TableBlankLines,
+    AllowedBlankLines,
+    AlignEntries,
+    AlignComments,
+    TableDepth,
+    ExpandTables,
+    CollapseTables,
+    CollapseArraysOfTables,
+    CollapseEmptyTables,
+    SkipCollapseOnLineWidth,
+    CollapseCommentedOnlyTables,
+    SortKeys,
+    SortTables,
+    SortArrays,
+    SortInlineTables,
+    QuoteKeys,
+    QuoteStyle,
+    ArrayTablesOrder,
+    TrimTrailingWhitespace,
+}
+
+impl FormatterOption {
+    const COUNT: u32 = 25;
+
+    const ALL: [FormatterOption; Self::COUNT as usize] = [
+        Self::IndentStyle,
+        Self::IndentWidth,
+        Self::LineWidth,
+        Self::EndOfLine,
+        Self::InsertFinalNewline,
+        Self::ArrayTrailingComma,
+        Self::TableBlankLines,
+        Self::AllowedBlankLines,
+        Self::AlignEntries,
+        Self::AlignComments,
+        Self::TableDepth,
+        Self::ExpandTables,
+        Self::CollapseTables,
+        Self::CollapseArraysOfTables,
+        Self::CollapseEmptyTables,
+        Self::SkipCollapseOnLineWidth,
+        Self::CollapseCommentedOnlyTables,
+        Self::SortKeys,
+        Self::SortTables,
+        Self::SortArrays,
+        Self::SortInlineTables,
+        Self::QuoteKeys,
+        Self::QuoteStyle,
+        Self::ArrayTablesOrder,
+        Self::TrimTrailingWhitespace,
+    ];
+
+    fn bit(self) -> u32 {
+        1u32 << (self as u32)
+    }
+
+    pub(crate) fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "indent_style" => Self::IndentStyle,
+            "indent_width" => Self::IndentWidth,
+            "line_width" => Self::LineWidth,
+            "end_of_line" => Self::EndOfLine,
+            "insert_final_newline" => Self::InsertFinalNewline,
+            "array_trailing_comma" => Self::ArrayTrailingComma,
+            "table_blank_lines" => Self::TableBlankLines,
+            "allowed_blank_lines" => Self::AllowedBlankLines,
+            "align_entries" => Self::AlignEntries,
+            "align_comments" => Self::AlignComments,
+            "table_depth" => Self::TableDepth,
+            "expand_tables" => Self::ExpandTables,
+            "collapse_tables" => Self::CollapseTables,
+            "collapse_arrays_of_tables" => Self::CollapseArraysOfTables,
+            "collapse_empty_tables" => Self::CollapseEmptyTables,
+            "skip_collapse_on_line_width" => Self::SkipCollapseOnLineWidth,
+            "collapse_commented_only_tables" => Self::CollapseCommentedOnlyTables,
+            "sort_keys" => Self::SortKeys,
+            "sort_tables" => Self::SortTables,
+            "sort_arrays" => Self::SortArrays,
+            "sort_inline_tables" => Self::SortInlineTables,
+            "quote.keys" => Self::QuoteKeys,
+            "quote.style" => Self::QuoteStyle,
+            "array_tables_order" => Self::ArrayTablesOrder,
+            "trim_trailing_whitespace" => Self::TrimTrailingWhitespace,
+            _ => return None,
+        })
+    }
+
+    fn is_document_only(self) -> bool {
+        matches!(
+            self,
+            Self::EndOfLine | Self::InsertFinalNewline | Self::TrimTrailingWhitespace
+        )
+    }
+}
+
+/// Set of formatter options disabled for one scope.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct DisableMask(u32);
+
+impl DisableMask {
+    pub(crate) fn all() -> Self {
+        let mut mask = Self::default();
+        for opt in FormatterOption::ALL {
+            mask = mask.union(Self::from_option(opt));
+        }
+        mask
+    }
+
+    fn from_option(opt: FormatterOption) -> Self {
+        Self(opt.bit())
+    }
+
+    pub(crate) fn contains(self, opt: FormatterOption) -> bool {
+        self.0 & opt.bit() != 0
+    }
+
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    pub(crate) fn is_all(self) -> bool {
+        let mut all_bits = 0u32;
+        for opt in FormatterOption::ALL {
+            all_bits |= opt.bit();
+        }
+        self.0 == all_bits
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirectiveScope {
+    Document,
+    Attached,
 }
 
 /// Parsed settings from one or more `# toml-fmt:` **Comment Directives**.
@@ -26,7 +169,7 @@ pub(crate) struct Directive {
     pub collapse_tables: Option<Vec<String>>,
     pub quote_keys: Option<KeyQuote>,
     pub quote_style: Option<QuoteStyle>,
-    pub disabled: Option<bool>,
+    pub disabled: Option<DisableMask>,
 }
 
 impl Directive {
@@ -47,7 +190,9 @@ impl Directive {
         ] {
             merge_opt(dst, src);
         }
-        merge_opt(&mut self.disabled, &other.disabled);
+        if let Some(src) = other.disabled {
+            self.disabled = Some(self.disabled.map_or(src, |dst| dst.union(src)));
+        }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -65,32 +210,65 @@ pub(crate) struct DocumentDirectives {
 }
 
 impl DocumentDirectives {
-    pub(crate) fn is_doc_fully_disabled(&self, config: &Config) -> bool {
-        self.doc.disabled == Some(true) && !has_any_cli_override(&config.cli_overrides)
+    pub(crate) fn document_disabled_mask(&self) -> DisableMask {
+        self.doc.disabled.unwrap_or_default()
+    }
+
+    /// True when every formatter option is disabled at document level.
+    pub(crate) fn is_document_disabled(&self) -> bool {
+        self.document_disabled_mask().is_all()
+    }
+
+    /// Union of the disabled option masks for `path` and its ancestors.
+    pub(crate) fn disabled_options(&self, path: &[ScopeStep]) -> DisableMask {
+        let mut mask = self.document_disabled_mask();
+        for len in 1..=path.len() {
+            let prefix = &path[..len];
+            if matches!(prefix.last(), Some(ScopeStep::Key(_)))
+                && let Some(mask_here) = self.aot_groups.get(prefix).and_then(|d| d.disabled)
+            {
+                mask = mask.union(mask_here);
+            }
+            if let Some(mask_here) = self.tables.get(prefix).and_then(|d| d.disabled) {
+                mask = mask.union(mask_here);
+            }
+        }
+        if let Some(mask_here) = self.entries.get(path).and_then(|d| d.disabled) {
+            mask = mask.union(mask_here);
+        }
+        mask
+    }
+
+    pub(crate) fn option_disabled(&self, path: &[ScopeStep], opt: FormatterOption) -> bool {
+        self.disabled_options(path).contains(opt)
+    }
+
+    pub(crate) fn is_all_disabled(&self, path: &[ScopeStep]) -> bool {
+        self.disabled_options(path).is_all()
+    }
+
+    /// True when `path` or any descendant disables `opt`.
+    pub(crate) fn subtree_disables_option(&self, path: &[ScopeStep], opt: FormatterOption) -> bool {
+        if self.disabled_options(path).contains(opt) {
+            return true;
+        }
+        let has_option = |d: &Directive| d.disabled.is_some_and(|m| m.contains(opt));
+        self.tables
+            .iter()
+            .any(|(k, d)| k.starts_with(path) && has_option(d))
+            || self
+                .entries
+                .iter()
+                .any(|(k, d)| k.starts_with(path) && has_option(d))
+            || self
+                .aot_groups
+                .iter()
+                .any(|(k, d)| k.starts_with(path) && has_option(d))
     }
 
     pub(crate) fn effective_doc_config(&self, config: &Config) -> Config {
         let mut effective = config.clone();
         let cli = &config.cli_overrides;
-
-        if self.doc.disabled == Some(true) {
-            effective.table_depth = cli.table_depth;
-            effective.expand_tables = cli.expand_tables.clone().unwrap_or_default();
-            effective.collapse_tables = cli.collapse_tables.clone().unwrap_or_default();
-            effective.quote = QuoteConfig {
-                keys: cli.quote_keys.unwrap_or(KeyQuote::Preserve),
-                style: cli.quote_style.unwrap_or(QuoteStyle::Preserve),
-            };
-            effective.align_entries = cli.align_entries.unwrap_or(false);
-            effective.align_comments = cli.align_comments.unwrap_or(false);
-            effective.trim_trailing_whitespace = cli.trim_trailing_whitespace.unwrap_or(false);
-            effective.sort_keys = cli.sort_keys.unwrap_or(false);
-            effective.sort_tables = cli.sort_tables.unwrap_or(false);
-            effective.sort_arrays = cli.sort_arrays.unwrap_or(false);
-            effective.sort_inline_tables = cli.sort_inline_tables.unwrap_or(false);
-            effective.sort.array_of_tables.clear();
-            return effective;
-        }
 
         if let Some(depth) = self.doc.table_depth
             && cli.table_depth.is_none()
@@ -174,10 +352,6 @@ impl DocumentDirectives {
     }
 }
 
-pub(crate) fn has_any_cli_override(cli: &PartialConfig) -> bool {
-    *cli != PartialConfig::default()
-}
-
 /// Return true if a trimmed comment line is a `#:` document header line
 /// (such as `#:schema`, `#:tombi`, or `#:taplo`).
 pub(crate) fn is_foreign_header_line(trimmed: &str) -> bool {
@@ -248,9 +422,6 @@ pub(crate) fn parse_directives(
                 "empty comment directive '# toml-fmt:'",
             ));
         }
-        let parsed = parse_directive_body(body)
-            .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
-
         let is_doc_scope = comment.before_any_content
             && match first_content_line {
                 Some(content_line) => raw_lines
@@ -258,8 +429,24 @@ pub(crate) fn parse_directives(
                     .is_some_and(|between| between.iter().any(|l| l.trim().is_empty())),
                 None => true,
             };
+        let scope = if is_doc_scope {
+            DirectiveScope::Document
+        } else {
+            DirectiveScope::Attached
+        };
+        let parsed = parse_directive_body(body, scope)
+            .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
+
         if is_doc_scope {
             out.doc.merge_from(&parsed);
+        } else if parsed.disabled.is_some()
+            && !comment_attaches_to_next_node(&raw_lines, comment.line_no)
+        {
+            return Err(directive_error(
+                file_context,
+                comment.line_no,
+                "invalid directive 'disable-next-node': must be directly above a TOML node",
+            ));
         }
     }
 
@@ -279,6 +466,22 @@ fn scan_first_content_line(input: &str) -> Option<usize> {
         return Some(idx + 1);
     }
     None
+}
+
+fn comment_attaches_to_next_node(raw_lines: &[&str], line_no: usize) -> bool {
+    let mut idx = line_no;
+    while idx < raw_lines.len() {
+        let trimmed = raw_lines[idx].trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        if trimmed.starts_with('#') {
+            idx += 1;
+            continue;
+        }
+        return true;
+    }
+    false
 }
 
 fn value_directive_body(trimmed: &str) -> Option<&str> {
@@ -317,16 +520,25 @@ fn collect_ast_directives(table: &Table, path: &mut Vec<ScopeStep>, out: &mut Do
             Item::ArrayOfTables(aot) => {
                 for (idx, sub) in aot.iter().enumerate() {
                     if let Some(raw) = sub.decor().prefix().and_then(|r| r.as_str()) {
-                        let dir = parse_attached_directives(raw);
+                        let mut dir = parse_attached_directives(raw);
                         if !dir.is_empty() {
                             if idx == 0 {
-                                out.aot_groups
-                                    .entry(path.clone())
-                                    .or_default()
-                                    .merge_from(&dir);
+                                if let Some(mask) = dir.disabled.take() {
+                                    let mut elem_path = path.clone();
+                                    elem_path.push(ScopeStep::Index(0));
+                                    out.tables.entry(elem_path).or_default().disabled = Some(mask);
+                                }
+                                if !dir.is_empty() {
+                                    register_reshape_path_hints(&dir, out);
+                                    out.aot_groups
+                                        .entry(path.clone())
+                                        .or_default()
+                                        .merge_from(&dir);
+                                }
                             } else {
                                 let mut elem_path = path.clone();
                                 elem_path.push(ScopeStep::Index(idx));
+                                register_reshape_path_hints(&dir, out);
                                 out.tables.entry(elem_path).or_default().merge_from(&dir);
                             }
                         }
@@ -420,7 +632,7 @@ fn parse_attached_directives(raw_prefix: &str) -> Directive {
     for line in lines {
         if let Some(body) = value_directive_body(line)
             && !body.is_empty()
-            && let Ok(parsed) = parse_directive_body(body)
+            && let Ok(parsed) = parse_directive_body(body, DirectiveScope::Attached)
         {
             combined.merge_from(&parsed);
         }
@@ -429,7 +641,7 @@ fn parse_attached_directives(raw_prefix: &str) -> Directive {
 }
 
 /// Parse the key-value payload of a single directive line as a TOML inline table body.
-fn parse_directive_body(body: &str) -> Result<Directive, String> {
+fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, String> {
     let wrapped = format!("__d = {{ {body} }}");
     let doc: DocumentMut = wrapped
         .parse()
@@ -501,11 +713,23 @@ fn parse_directive_body(body: &str) -> Result<Directive, String> {
                     }
                 }
             }
-            "disabled" => {
-                let b = value.as_bool().ok_or_else(|| {
-                    "invalid value for directive 'disabled': expected a boolean".to_owned()
-                })?;
-                dir.disabled = Some(b);
+            "disable" => {
+                if scope != DirectiveScope::Document {
+                    return Err(
+                        "invalid directive 'disable': applies to the whole document; use 'disable-next-node' for a single node"
+                            .to_owned(),
+                    );
+                }
+                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
+            }
+            "disable-next-node" => {
+                if scope != DirectiveScope::Attached {
+                    return Err(
+                        "invalid directive 'disable-next-node': must be directly above a TOML node"
+                            .to_owned(),
+                    );
+                }
+                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
             }
             other => {
                 return Err(format!("unknown directive key '{other}'"));
@@ -514,6 +738,42 @@ fn parse_directive_body(body: &str) -> Result<Directive, String> {
     }
 
     Ok(dir)
+}
+
+fn parse_disable_mask(
+    key: &str,
+    value: &Value,
+    scope: DirectiveScope,
+) -> Result<DisableMask, String> {
+    let Some(arr) = value.as_array() else {
+        return Err(format!(
+            "invalid value for directive '{key}': expected an array of formatter option names"
+        ));
+    };
+    let mut mask = DisableMask::default();
+    for elem in arr.iter() {
+        let Some(name) = elem.as_str() else {
+            return Err(format!(
+                "invalid value for directive '{key}': expected an array of formatter option names"
+            ));
+        };
+        if name == "all" {
+            mask = DisableMask::all();
+            continue;
+        }
+        let Some(opt) = FormatterOption::parse(name) else {
+            return Err(format!(
+                "invalid value for directive '{key}': unknown formatter option '{name}'"
+            ));
+        };
+        if scope == DirectiveScope::Attached && opt.is_document_only() {
+            return Err(format!(
+                "invalid value for directive '{key}': formatter option '{name}' applies to the whole document and cannot be used with 'disable-next-node'"
+            ));
+        }
+        mask = mask.union(DisableMask::from_option(opt));
+    }
+    Ok(mask)
 }
 
 fn expect_str<'a>(key: &str, value: &'a Value) -> Result<&'a str, String> {

@@ -921,3 +921,58 @@ name = \"item1\"
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.starts_with("toml-fmt:"), "got stderr: {stderr:?}");
 }
+
+fn name_sort_rule() -> Config {
+    Config {
+        sort: SortConfig {
+            array_of_tables: vec![ArrayOfTablesRule {
+                path: "$.items".to_owned(),
+                by: ArraySortBy::Key("name".to_owned()),
+                order: SortOrder::Ascending,
+                ..ArrayOfTablesRule::default()
+            }],
+        },
+        ..Config::default()
+    }
+}
+
+#[test]
+fn disabled_aot_element_stays_fixed_while_rule_sorts_enabled_elements() {
+    let input = "\
+[[items]]
+name = \"z\"
+
+# toml-fmt: disable-next-node = [\"array_tables_order\"]
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"c\"
+";
+    let expected = "\
+[[items]]
+name = \"c\"
+
+# toml-fmt: disable-next-node = [\"array_tables_order\"]
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"z\"
+";
+    assert_eq!(fmt_with(input, &name_sort_rule()), expected);
+}
+
+#[test]
+fn document_disabled_array_tables_order_skips_sorting_rule() {
+    let input = "\
+# toml-fmt: disable = [\"array_tables_order\"]
+
+[[items]]
+name = \"z\"
+
+[[items]]
+name = \"a\"
+";
+    assert_eq!(fmt_with(input, &name_sort_rule()), input);
+}

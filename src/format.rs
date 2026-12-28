@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use toml_edit::{Array, Decor, DocumentMut, InlineTable, Item, Key, KeyMut, Table, Value};
 
 use crate::config::{Config, EndOfLine, IndentStyle, TomlVersion};
+use crate::directives::{DisableMask, FormatterOption};
 
 /// Metadata about the input being formatted.
 #[derive(Debug, Clone, Default)]
@@ -48,11 +49,11 @@ pub fn format(
 
     let directives = crate::directives::parse_directives(&normalized, &doc, file_context)
         .map_err(|msg| FormatError { message: msg })?;
-    if directives.is_doc_fully_disabled(config) {
+    if directives.is_document_disabled() {
         return Ok(input.to_owned());
     }
-    let doc_disabled = directives.doc.disabled == Some(true);
-    let eol = if doc_disabled && config.cli_overrides.end_of_line.is_none() {
+    let doc_mask = directives.document_disabled_mask();
+    let eol = if doc_mask.contains(FormatterOption::EndOfLine) {
         resolve_line_ending(input, EndOfLine::Auto)
     } else {
         resolve_line_ending(input, config.end_of_line)
@@ -73,14 +74,17 @@ pub fn format(
     format_document(&mut doc, &effective_config, &directives);
 
     let mut output = doc.to_string();
-    if effective_config.trim_trailing_whitespace {
+    if effective_config.trim_trailing_whitespace
+        && !doc_mask.contains(FormatterOption::TrimTrailingWhitespace)
+    {
         output = trim_trailing_ws_outside_multiline_strings(&output);
     }
-    if !doc_disabled || config.cli_overrides.insert_final_newline.is_some() {
-        output = apply_final_newline(output, effective_config.insert_final_newline);
-    } else if !normalized.is_empty() && !normalized.ends_with('\n') && output.ends_with('\n') {
-        output.pop();
-    }
+    let insert_final_newline = if doc_mask.contains(FormatterOption::InsertFinalNewline) {
+        input.ends_with('\n')
+    } else {
+        effective_config.insert_final_newline
+    };
+    output = apply_final_newline(output, insert_final_newline);
     if eol == "\r\n" {
         output = output.replace('\n', "\r\n");
     }
@@ -140,45 +144,18 @@ pub(crate) fn visual_width(s: &str, tab_width: usize) -> usize {
     width
 }
 
-#[derive(Clone, Copy)]
-struct FormatGates {
-    format_values: bool,
-    table_blank_lines: bool,
-    allowed_blank_lines: bool,
-    align_entries: bool,
-    align_comments: bool,
-}
-
-impl FormatGates {
-    fn for_scope(disabled: bool, config: &Config) -> Self {
-        let cli = &config.cli_overrides;
-        let cli_values = cli.line_width.is_some()
-            || cli.indent_style.is_some()
-            || cli.indent_width.is_some()
-            || cli.array_trailing_comma.is_some();
-        Self {
-            format_values: !disabled || cli_values,
-            table_blank_lines: !disabled || cli.table_blank_lines.is_some(),
-            allowed_blank_lines: !disabled || cli.allowed_blank_lines.is_some(),
-            align_entries: config.align_entries && (!disabled || cli.align_entries == Some(true)),
-            align_comments: config.align_comments
-                && (!disabled || cli.align_comments == Some(true)),
-        }
-    }
-}
-
 fn format_document(
     doc: &mut DocumentMut,
     config: &Config,
     directives: &crate::directives::DocumentDirectives,
 ) {
     let unit = indent_unit(config);
-    let doc_gates = FormatGates::for_scope(directives.doc.disabled == Some(true), config);
+    let doc_mask = directives.document_disabled_mask();
 
     // Format root table entries.
     let root_has_entries = !doc.as_table().get_values().is_empty();
     let root_trailing = doc.trailing().as_str().unwrap_or("").to_owned();
-    if doc_gates.allowed_blank_lines && root_trailing.contains('\n') {
+    if !doc_mask.contains(FormatterOption::AllowedBlankLines) && root_trailing.contains('\n') {
         doc.set_trailing(cap_blank_lines_in_text(
             &root_trailing,
             config.allowed_blank_lines,
@@ -371,6 +348,10 @@ fn normalize_nested_tables(
     scope_path: &mut Vec<crate::directives::ScopeStep>,
     saw_content: &mut bool,
 ) {
+    if directives.is_all_disabled(scope_path) {
+        return;
+    }
+
     // We need tables sorted by their effective `position()` just like `DocumentMut::fmt`
     // to normalize `table_blank_lines` accurately (implicit parents have position = None).
     let keys = collect_child_table_order(table, false);
@@ -411,11 +392,12 @@ fn format_visible_table_body(
     scope_path: &mut Vec<crate::directives::ScopeStep>,
     saw_content: &mut bool,
 ) {
-    let tbl_gates = FormatGates::for_scope(
-        directives.effective_table_directive(scope_path).disabled == Some(true),
-        config,
-    );
-    normalize_table_header_prefix(sub, config, *saw_content, tbl_gates);
+    let mask = directives.disabled_options(scope_path);
+    if mask.is_all() {
+        *saw_content = true;
+        return;
+    }
+    normalize_table_header_prefix(sub, config, *saw_content, mask);
     format_table_entries(sub, config, unit, directives, scope_path);
     *saw_content = true;
     normalize_nested_tables(sub, config, unit, directives, scope_path, saw_content);
@@ -425,9 +407,11 @@ fn normalize_table_header_prefix(
     table: &mut Table,
     config: &Config,
     saw_content: bool,
-    gates: FormatGates,
+    mask: DisableMask,
 ) {
-    if !gates.table_blank_lines && !gates.allowed_blank_lines {
+    let keep_leading = mask.contains(FormatterOption::TableBlankLines);
+    let keep_comment_blanks = mask.contains(FormatterOption::AllowedBlankLines);
+    if keep_leading && keep_comment_blanks {
         return;
     }
 
@@ -453,11 +437,13 @@ fn normalize_table_header_prefix(
         rest = after;
     }
 
-    let desired_leading = if !gates.table_blank_lines {
+    let desired_leading = if keep_leading {
         leading_newlines
     } else if !saw_content {
         if rest.is_empty() {
             0
+        } else if keep_comment_blanks {
+            leading_newlines
         } else {
             leading_newlines.min(config.allowed_blank_lines)
         }
@@ -467,11 +453,11 @@ fn normalize_table_header_prefix(
 
     let mut new_prefix = "\n".repeat(desired_leading);
     if !rest.is_empty() {
-        if gates.allowed_blank_lines {
+        if keep_comment_blanks {
+            new_prefix.push_str(rest);
+        } else {
             let capped_rest = cap_blank_lines_in_text(rest, config.allowed_blank_lines);
             new_prefix.push_str(&capped_rest);
-        } else {
-            new_prefix.push_str(rest);
         }
     }
 
@@ -485,54 +471,49 @@ fn format_table_entries(
     directives: &crate::directives::DocumentDirectives,
     scope_path: &[crate::directives::ScopeStep],
 ) {
-    let table_disabled = if scope_path.is_empty() {
-        directives.doc.disabled == Some(true)
-    } else {
-        directives.effective_table_directive(scope_path).disabled == Some(true)
-    };
-    let table_gates = FormatGates::for_scope(table_disabled, config);
-
     let mut collected: Vec<EntryInfo> = Vec::new();
     collect_entry_infos(table, &mut Vec::new(), &mut collected);
 
-    // Apply per-entry blank-line normalization and value formatting, honoring `disabled = true`.
+    // Apply per-entry blank-line normalization and value formatting.
     let mut align_active: Vec<EntryInfo> = Vec::new();
-    for info in collected {
+    let align_configured = config.align_entries || config.align_comments;
+    for mut info in collected {
         let mut full = scope_path.to_vec();
         for seg in &info.path {
             full.push(crate::directives::ScopeStep::Key(seg.clone()));
         }
-        let entry_disabled = directives.effective_entry_directive(&full).disabled == Some(true);
-        let gates = FormatGates::for_scope(entry_disabled, config);
+        let mask = directives.disabled_options(&full);
+        info.align_entries = config.align_entries && !mask.contains(FormatterOption::AlignEntries);
+        info.align_comments =
+            config.align_comments && !mask.contains(FormatterOption::AlignComments);
 
-        let key_width = visual_width(&info.display_key, config.indent_width);
-        let value_prefix_width = key_width + 3; // `key = `
-
-        if let Some((mut key, val)) = get_entry_mut(table, &info.path) {
-            if gates.allowed_blank_lines
-                && let Some(p) = key.leaf_decor().prefix().and_then(|r| r.as_str())
-            {
-                let capped = cap_entry_prefix_blank_lines(p, config.allowed_blank_lines);
-                key.leaf_decor_mut().set_prefix(capped);
-            }
-            if gates.format_values {
-                format_value(val, value_prefix_width, 0, config, unit);
+        if !mask.is_all() {
+            let key_width = visual_width(&info.display_key, config.indent_width);
+            let value_prefix_width = key_width + 3; // `key = `
+            if let Some((mut key, val)) = get_entry_mut(table, &info.path) {
+                if !mask.contains(FormatterOption::AllowedBlankLines)
+                    && let Some(p) = key.leaf_decor().prefix().and_then(|r| r.as_str())
+                {
+                    let capped = cap_entry_prefix_blank_lines(p, config.allowed_blank_lines);
+                    key.leaf_decor_mut().set_prefix(capped);
+                }
+                format_value(val, value_prefix_width, 0, config, unit, mask);
             }
         }
 
-        if gates.align_entries || gates.align_comments {
+        if align_configured {
             align_active.push(info);
         }
     }
 
     // Align `=` and/or trailing `#` comments within consecutive groups.
-    if (table_gates.align_entries || table_gates.align_comments) && !align_active.is_empty() {
+    if align_configured && !align_active.is_empty() {
         align_entry_groups(
             table,
             &align_active,
             config,
-            table_gates.align_entries,
-            table_gates.align_comments,
+            config.align_entries,
+            config.align_comments,
         );
     }
 }
@@ -540,6 +521,8 @@ fn format_table_entries(
 struct EntryInfo {
     path: Vec<String>,
     display_key: String,
+    align_entries: bool,
+    align_comments: bool,
 }
 
 fn collect_entry_infos(table: &Table, prefix: &mut Vec<String>, out: &mut Vec<EntryInfo>) {
@@ -554,6 +537,8 @@ fn collect_entry_infos(table: &Table, prefix: &mut Vec<String>, out: &mut Vec<En
                 out.push(EntryInfo {
                     path: prefix.clone(),
                     display_key,
+                    align_entries: false,
+                    align_comments: false,
                 });
             }
             _ => {}
@@ -607,6 +592,8 @@ fn align_entry_groups(
         is_multiline: bool,
         val_width: usize,
         comment_text: Option<String>,
+        align_entries: bool,
+        align_comments: bool,
     }
 
     let mut live = Vec::with_capacity(entries.len());
@@ -635,22 +622,28 @@ fn align_entry_groups(
             is_multiline,
             val_width: visual_width(&code_val, config.indent_width),
             comment_text,
+            align_entries: info.align_entries,
+            align_comments: info.align_comments,
         });
     }
 
-    // Split into contiguous groups broken by blank lines or standalone comments.
-    let mut start = 0usize;
-    while start < live.len() {
-        let mut end = start + 1;
-        while end < live.len() && !live[end].breaks_group {
-            end += 1;
-        }
-        let group = &live[start..end];
+    let mut padded_key_widths: Vec<usize> = live.iter().map(|e| e.key_width).collect();
 
-        let max_key_width = group.iter().map(|e| e.key_width).max().unwrap_or(0);
-
-        if align_entries {
-            for e in group {
+    if align_entries {
+        let mut start = 0usize;
+        while start < live.len() {
+            if !live[start].align_entries {
+                start += 1;
+                continue;
+            }
+            let mut end = start + 1;
+            while end < live.len() && !live[end].breaks_group && live[end].align_entries {
+                end += 1;
+            }
+            let group = &live[start..end];
+            let max_key_width = group.iter().map(|e| e.key_width).max().unwrap_or(0);
+            for (offset, e) in group.iter().enumerate() {
+                padded_key_widths[start + offset] = max_key_width;
                 if let Some((mut key, val)) = get_entry_mut(table, &e.path) {
                     let pad = max_key_width.saturating_sub(e.key_width);
                     key.leaf_decor_mut().set_suffix(" ".repeat(pad + 1));
@@ -660,36 +653,39 @@ fn align_entry_groups(
                     }
                 }
             }
+            start = end;
         }
+    }
 
-        if align_comments {
-            let max_code_width = group
-                .iter()
-                .filter(|e| !e.is_multiline && e.comment_text.is_some())
-                .map(|e| {
-                    let kw = if align_entries {
-                        max_key_width
-                    } else {
-                        e.key_width
-                    };
-                    kw + 3 + e.val_width
+    if align_comments {
+        let mut start = 0usize;
+        while start < live.len() {
+            if !live[start].align_comments {
+                start += 1;
+                continue;
+            }
+            let mut end = start + 1;
+            while end < live.len() && !live[end].breaks_group && live[end].align_comments {
+                end += 1;
+            }
+            let max_code_width = (start..end)
+                .filter_map(|idx| {
+                    let e = &live[idx];
+                    (!e.is_multiline && e.comment_text.is_some())
+                        .then(|| padded_key_widths[idx] + 3 + e.val_width)
                 })
                 .max();
 
             if let Some(max_code_width) = max_code_width {
-                for e in group {
+                for idx in start..end {
+                    let e = &live[idx];
                     if e.is_multiline {
                         continue;
                     }
                     let Some(comment) = &e.comment_text else {
                         continue;
                     };
-                    let kw = if align_entries {
-                        max_key_width
-                    } else {
-                        e.key_width
-                    };
-                    let code_width = kw + 3 + e.val_width;
+                    let code_width = padded_key_widths[idx] + 3 + e.val_width;
                     let pad = max_code_width.saturating_sub(code_width);
                     if let Some((_, val)) = get_entry_mut(table, &e.path) {
                         val.decor_mut()
@@ -697,9 +693,8 @@ fn align_entry_groups(
                     }
                 }
             }
+            start = end;
         }
-
-        start = end;
     }
 }
 
@@ -715,12 +710,37 @@ fn format_value(
     depth: usize,
     config: &Config,
     unit: &str,
+    mask: DisableMask,
 ) {
     match val {
-        Value::Array(arr) => format_array(arr, line_prefix_width, depth, config, unit),
-        Value::InlineTable(tbl) => format_inline_table(tbl, line_prefix_width, depth, config, unit),
+        Value::Array(arr) => format_array(arr, line_prefix_width, depth, config, unit, mask),
+        Value::InlineTable(tbl) => {
+            format_inline_table(tbl, line_prefix_width, depth, config, unit, mask)
+        }
         _ => {}
     }
+}
+
+fn existing_indent_from_prefix(prefix: &str) -> Option<String> {
+    let (_, last) = prefix.rsplit_once('\n')?;
+    Some(
+        last.chars()
+            .take_while(|ch| *ch == ' ' || *ch == '\t')
+            .collect(),
+    )
+}
+
+fn existing_array_indent(arr: &Array) -> Option<String> {
+    arr.iter().find_map(|elem| {
+        elem.decor()
+            .prefix()
+            .and_then(|r| r.as_str())
+            .and_then(existing_indent_from_prefix)
+    })
+}
+
+fn existing_container_indent(raw_trailing: &str) -> Option<String> {
+    existing_indent_from_prefix(raw_trailing)
 }
 
 fn format_array(
@@ -729,19 +749,37 @@ fn format_array(
     depth: usize,
     config: &Config,
     unit: &str,
+    mask: DisableMask,
 ) {
+    if mask.contains(FormatterOption::IndentStyle)
+        && mask.contains(FormatterOption::IndentWidth)
+        && mask.contains(FormatterOption::LineWidth)
+        && mask.contains(FormatterOption::ArrayTrailingComma)
+    {
+        return;
+    }
     if arr.is_empty() {
         arr.set_trailing_comma(false);
         arr.set_trailing("");
         return;
     }
 
-    let parent_indent = unit.repeat(depth);
-    let child_indent = unit.repeat(depth + 1);
-    let child_indent_width = visual_width(&child_indent, config.indent_width);
-
     let had_trailing_comma = arr.trailing_comma();
     let raw_trailing = arr.trailing().as_str().unwrap_or("").to_owned();
+    let preserve_indent =
+        mask.contains(FormatterOption::IndentStyle) || mask.contains(FormatterOption::IndentWidth);
+    let parent_indent = if preserve_indent {
+        existing_container_indent(&raw_trailing).unwrap_or_else(|| unit.repeat(depth))
+    } else {
+        unit.repeat(depth)
+    };
+    let child_indent = if preserve_indent {
+        existing_array_indent(arr).unwrap_or_else(|| unit.repeat(depth + 1))
+    } else {
+        unit.repeat(depth + 1)
+    };
+    let child_indent_width = visual_width(&child_indent, config.indent_width);
+    let source_multiline = existing_array_indent(arr).is_some() || raw_trailing.contains('\n');
 
     // Extract comments attached to elements and trailing footer.
     let len = arr.len();
@@ -753,7 +791,7 @@ fn format_array(
 
     let mut has_multiline_child = false;
     for elem in arr.iter() {
-        if value_requires_multiline(elem, config) {
+        if value_requires_multiline(elem, config, mask) {
             has_multiline_child = true;
             break;
         }
@@ -765,14 +803,21 @@ fn format_array(
         line_prefix_width + measure_array_single_line(arr, config)
     };
 
+    let line_width_disabled = mask.contains(FormatterOption::LineWidth);
+    let trailing_comma = if mask.contains(FormatterOption::ArrayTrailingComma) {
+        had_trailing_comma
+    } else {
+        config.array_trailing_comma
+    };
     let multiline = has_comments
         || has_multiline_child
-        || single_line_width > config.line_width
-        || (config.array_trailing_comma && had_trailing_comma);
+        || (!line_width_disabled && single_line_width > config.line_width)
+        || (line_width_disabled && source_multiline)
+        || (trailing_comma && had_trailing_comma);
 
     if !multiline {
         for (i, elem) in arr.iter_mut().enumerate() {
-            format_value(elem, 0, depth, config, unit);
+            format_value(elem, 0, depth, config, unit, mask);
             let prefix = if i == 0 { "" } else { " " };
             elem.decor_mut().set_prefix(prefix);
             elem.decor_mut().set_suffix("");
@@ -784,7 +829,7 @@ fn format_array(
 
     // Format multiline array.
     for (i, elem) in arr.iter_mut().enumerate() {
-        format_value(elem, child_indent_width, depth + 1, config, unit);
+        format_value(elem, child_indent_width, depth + 1, config, unit, mask);
 
         let mut prefix = String::new();
         if i > 0
@@ -802,7 +847,7 @@ fn format_array(
         prefix.push_str(&child_indent);
 
         let is_last = i + 1 == len;
-        let suffix = if is_last && !config.array_trailing_comma {
+        let suffix = if is_last && !trailing_comma {
             match &elem_inline_comments[i] {
                 Some(c) => format!(" {c}"),
                 None => String::new(),
@@ -815,9 +860,9 @@ fn format_array(
         elem.decor_mut().set_suffix(suffix);
     }
 
-    arr.set_trailing_comma(config.array_trailing_comma);
+    arr.set_trailing_comma(trailing_comma);
 
-    let last_inline = if config.array_trailing_comma {
+    let last_inline = if trailing_comma {
         elem_inline_comments[len - 1].as_deref()
     } else {
         None
@@ -835,10 +880,11 @@ fn format_inline_table_single_line(
     depth: usize,
     config: &Config,
     unit: &str,
+    mask: DisableMask,
 ) {
     let len = tbl.len();
     for (i, (mut key, val)) in tbl.iter_mut().enumerate() {
-        format_value(val, 0, depth, config, unit);
+        format_value(val, 0, depth, config, unit, mask);
         key.leaf_decor_mut().set_prefix(" ");
         key.leaf_decor_mut().set_suffix(" ");
         let val_suffix = if i + 1 == len { " " } else { "" };
@@ -855,7 +901,14 @@ fn format_inline_table(
     depth: usize,
     config: &Config,
     unit: &str,
+    mask: DisableMask,
 ) {
+    if mask.contains(FormatterOption::IndentStyle)
+        && mask.contains(FormatterOption::IndentWidth)
+        && mask.contains(FormatterOption::LineWidth)
+    {
+        return;
+    }
     if tbl.is_empty() {
         tbl.set_trailing_comma(false);
         tbl.set_trailing("");
@@ -864,13 +917,9 @@ fn format_inline_table(
 
     // Strict TOML v1.0.0: never emit multiline inline tables or trailing commas.
     if config.toml_version == TomlVersion::V1_0_0 {
-        format_inline_table_single_line(tbl, depth, config, unit);
+        format_inline_table_single_line(tbl, depth, config, unit, mask);
         return;
     }
-
-    let parent_indent = unit.repeat(depth);
-    let child_indent = unit.repeat(depth + 1);
-    let child_indent_width = visual_width(&child_indent, config.indent_width);
 
     let had_trailing_comma = tbl.trailing_comma();
     let raw_trailing = tbl.trailing().as_str().unwrap_or("").to_owned();
@@ -893,6 +942,24 @@ fn format_inline_table(
             (key_prefix, val_suffix)
         })
         .collect();
+    let preserve_indent =
+        mask.contains(FormatterOption::IndentStyle) || mask.contains(FormatterOption::IndentWidth);
+    let source_multiline =
+        entries.iter().any(|(prefix, _)| prefix.contains('\n')) || raw_trailing.contains('\n');
+    let source_child_indent = entries
+        .iter()
+        .find_map(|(prefix, _)| existing_indent_from_prefix(prefix));
+    let parent_indent = if preserve_indent {
+        existing_container_indent(&raw_trailing).unwrap_or_else(|| unit.repeat(depth))
+    } else {
+        unit.repeat(depth)
+    };
+    let child_indent = if preserve_indent {
+        source_child_indent.unwrap_or_else(|| unit.repeat(depth + 1))
+    } else {
+        unit.repeat(depth + 1)
+    };
+    let child_indent_width = visual_width(&child_indent, config.indent_width);
     let len = entries.len();
     let comments = extract_item_comments(entries, &raw_trailing);
     let entry_inline_comments = comments.inline;
@@ -902,7 +969,7 @@ fn format_inline_table(
 
     let has_multiline_child = tbl
         .iter()
-        .any(|(_, val)| value_requires_multiline(val, config));
+        .any(|(_, val)| value_requires_multiline(val, config, mask));
 
     let single_line_width = if has_comments || has_multiline_child {
         usize::MAX
@@ -910,13 +977,15 @@ fn format_inline_table(
         line_prefix_width + measure_inline_table_single_line(tbl, config)
     };
 
+    let line_width_disabled = mask.contains(FormatterOption::LineWidth);
     let multiline = has_comments
         || has_multiline_child
         || had_trailing_comma
-        || single_line_width > config.line_width;
+        || (!line_width_disabled && single_line_width > config.line_width)
+        || (line_width_disabled && source_multiline);
 
     if !multiline {
-        format_inline_table_single_line(tbl, depth, config, unit);
+        format_inline_table_single_line(tbl, depth, config, unit, mask);
         return;
     }
 
@@ -928,6 +997,7 @@ fn format_inline_table(
             depth + 1,
             config,
             unit,
+            mask,
         );
 
         let mut prefix = String::new();
@@ -960,14 +1030,27 @@ fn format_inline_table(
     ));
 }
 
-fn value_requires_multiline(val: &Value, config: &Config) -> bool {
+fn value_requires_multiline(val: &Value, config: &Config, mask: DisableMask) -> bool {
     match val {
         Value::String(s) => {
             let repr = s.as_repr().and_then(|r| r.as_raw().as_str()).unwrap_or("");
             repr.contains('\n')
         }
         Value::Array(arr) => {
-            if arr.trailing_comma() && config.array_trailing_comma {
+            if mask.contains(FormatterOption::LineWidth)
+                && (arr.iter().any(|elem| {
+                    elem.decor()
+                        .prefix()
+                        .and_then(|r| r.as_str())
+                        .is_some_and(|s| s.contains('\n'))
+                }) || arr.trailing().as_str().is_some_and(|s| s.contains('\n')))
+            {
+                return true;
+            }
+            if arr.trailing_comma()
+                && (config.array_trailing_comma
+                    || mask.contains(FormatterOption::ArrayTrailingComma))
+            {
                 return true;
             }
             if arr.trailing().as_str().is_some_and(|s| s.contains('#')) {
@@ -983,12 +1066,22 @@ fn value_requires_multiline(val: &Value, config: &Config) -> bool {
                         .suffix()
                         .and_then(|r| r.as_str())
                         .is_some_and(|s| s.contains('#'))
-                    || value_requires_multiline(elem, config)
+                    || value_requires_multiline(elem, config, mask)
             })
         }
         Value::InlineTable(tbl) => {
             if config.toml_version == TomlVersion::V1_0_0 {
                 return false;
+            }
+            if mask.contains(FormatterOption::LineWidth)
+                && (tbl.iter().any(|(k, _)| {
+                    tbl.key(k)
+                        .and_then(|kk| kk.leaf_decor().prefix())
+                        .and_then(|r| r.as_str())
+                        .is_some_and(|s| s.contains('\n'))
+                }) || tbl.trailing().as_str().is_some_and(|s| s.contains('\n')))
+            {
+                return true;
             }
             if tbl.trailing_comma() {
                 return true;
@@ -1014,7 +1107,7 @@ fn value_requires_multiline(val: &Value, config: &Config) -> bool {
                         .suffix()
                         .and_then(|r| r.as_str())
                         .is_some_and(|s| s.contains('#'))
-                    || value_requires_multiline(v, config)
+                    || value_requires_multiline(v, config, mask)
             })
         }
         _ => false,

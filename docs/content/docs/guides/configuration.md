@@ -70,7 +70,8 @@ flags still override it.
 
 ## Override settings on the CLI
 
-Every TOML config key in `snake_case` maps to a `kebab-case` CLI flag:
+Every scalar TOML config key in `snake_case` maps to a `kebab-case` CLI flag.
+Array-of-Tables Sort Rules have no CLI flag:
 
 ```sh
 toml-fmt --line-width 100 --align-entries --sort-keys=false config.toml

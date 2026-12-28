@@ -21,11 +21,14 @@ toml-fmt --diff config.toml         # print unified diff and exit 1 if changed
 toml-fmt --config custom.toml .     # use an explicit config file
 toml-fmt --toml-version v1.0.0 .    # validate and emit strict TOML v1.0.0
 toml-fmt -- -dash-prefixed.toml     # option terminator for leading-dash paths
+toml-fmt init                       # write a commented starter config file
+toml-fmt completion zsh             # print a shell completion script
 ```
 
 Other standard flags: `-h` / `--help` and `-V` / `--version`. Boolean CLI
 flags accept `=true` / `=false` (e.g., `--collapse-empty-tables=false`); passing
-a boolean flag without `=<BOOL>` sets it to `true`.
+a boolean flag without `=<BOOL>` sets it to `true`. See the CLI reference for
+the `completion` and `init` subcommands.
 
 Diagnostics are written to stderr prefixed with `toml-fmt:` (respecting
 `NO_COLOR` and TTY detection).
@@ -56,12 +59,16 @@ Without `--config`, settings resolve from lowest to highest precedence:
 5. **Comment Directives** in the TOML file
 6. Explicit CLI flags
 
+Explicit CLI flags override Comment Directive settings, except options listed
+in a **Disable Mask** (`disable` or `disable-next-node`).
+
 When `--config <PATH>` is passed, XDG and project config discovery are skipped.
 Unknown keys and invalid values in config files fail with exit code `3`.
 
 ### Core Options and Defaults
 
-All TOML config keys use `snake_case`; matching CLI flags use `kebab-case`.
+All TOML config keys use `snake_case`; matching scalar CLI flags use `kebab-case`.
+Array-of-Tables Sort Rules have no CLI flag.
 
 | Config key             | CLI flag                 | Default    | Notes                                        |
 | ---------------------- | ------------------------ | ---------- | -------------------------------------------- |
@@ -93,7 +100,7 @@ shapes are preserved.
 | `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                     |
 | `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                       |
 | `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays          |
-| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables into `name = {}`                       |
+| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`  |
 | `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if full collapsed dotted key exceeds `line_width` |
 | `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments            |
 
@@ -119,8 +126,10 @@ case-sensitive text chunks.
 
 Cross-type values sort with a deterministic, strictly transitive order:
 `Boolean < Number (Integer/Float numerically, NaN last) < Datetime < String <
-Array < InlineTable`. Datetimes compare chronologically by value across space
-and `T` delimiters and timezone offsets.
+Array < InlineTable`. Within Datetime, kinds sort as Local Date < Local
+Date-Time < Offset Date-Time < Local Time. Values of the same kind compare
+chronologically across space/`T` delimiters, and timezone offsets compare as
+UTC.
 
 ### Array-of-Tables Sort Rules
 
@@ -135,8 +144,10 @@ order = "ascending" # default; or "descending"
 method = "version_sort" # optional; inherits global sort_method
 ```
 
-- `files`: optional glob patterns relative to the config directory (or basename
-  when a pattern has no `/`), supporting `!` negation.
+- `files`: optional glob patterns resolved from the config file's directory
+  (from the parent of `.config/` when the config is `.config/toml-fmt.toml`),
+  or matched against the basename when a pattern has no `/`; supports `!`
+  negation.
 - `path`: JSONPath subset supporting `$`, `.name`, `['name']`, `[*]`, and `.*`.
 - `by`: defaults to `"first_key"`, capturing each element's first key as
   written in source before `sort_keys` runs. Missing explicit keys fall back to
@@ -170,8 +181,18 @@ the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,
-`quote.style`, and `disabled`. Explicit CLI flags override directives;
-`disabled = true` leaves unrelated formatting passes skipped.
+`quote.style`, `disable`, and `disable-next-node`. Explicit CLI flags override
+every other directive setting.
+
+`disable = ["sort_keys", "quote.style"]` in the leading comment block separated
+from the first TOML node by a blank line applies a **Disable Mask** to the whole
+file. `disable-next-node = [...]` directly above a key, `[table]`, or `[[...]]`
+element applies the mask only to that node: one entry, a whole table subtree,
+or one element of an array-of-tables group. See the Comment Directives reference
+for the valid option names. `all` disables every formatter option. Masks
+combine by union down child scopes, and explicit CLI flags cannot re-enable a
+disabled option. TOML syntax, Comment Directive syntax, and the requested TOML
+version are still validated.
 
 ## Contributing
 

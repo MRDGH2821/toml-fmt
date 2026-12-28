@@ -59,6 +59,8 @@ Precedence order:
 defaults -> XDG config -> .editorconfig -> project config -> Comment Directives -> CLI flags
 ```
 
+Explicit CLI flags override Comment Directive settings except options in a Disable Mask (`disable` or `disable-next-node`).
+
 Important notes:
 
 - `trim_trailing_whitespace` defaults to `false` and is only configurable via
