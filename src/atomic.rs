@@ -172,7 +172,11 @@ pub fn write_file_atomically(target: &Path, content: &[u8]) -> io::Result<()> {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
     };
-    let perms = fs::metadata(target)?.permissions();
+    let perms = match fs::metadata(target) {
+        Ok(metadata) => Some(metadata.permissions()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => None,
+        Err(err) => return Err(err),
+    };
     let pid = std::process::id();
 
     let (mut file, guard) = loop {
@@ -199,7 +203,9 @@ pub fn write_file_atomically(target: &Path, content: &[u8]) -> io::Result<()> {
 
     file.write_all(content)?;
     file.sync_all()?;
-    file.set_permissions(perms)?;
+    if let Some(perms) = perms {
+        file.set_permissions(perms)?;
+    }
     drop(file);
 
     fs::rename(&guard.path, target)?;
@@ -232,6 +238,20 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .filter(|n| n.starts_with(".toml-fmt.") && n.ends_with(".tmp"))
             .collect()
+    }
+
+    #[test]
+    fn writes_new_file_atomically_without_leftover_temp_files() {
+        let _lock = SLOT_LOCK.lock().unwrap();
+        let dir = unique_temp_dir("create-new");
+        let target = dir.join("created.toml");
+        assert!(!target.exists());
+
+        write_file_atomically(&target, b"a = 1\n").unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "a = 1\n");
+        assert!(leftover_temps(&dir).is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

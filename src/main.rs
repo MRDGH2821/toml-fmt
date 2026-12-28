@@ -1,10 +1,11 @@
 mod atomic;
 mod diff;
+mod init;
 mod walk;
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -13,7 +14,7 @@ use toml_fmt::{
     TomlVersion, format, resolve_config,
 };
 use usage_rs::completion::Completion;
-use usage_rs::{Cli as UsageCli, Subcommands, ValueEnum};
+use usage_rs::{Args, Cli as UsageCli, Subcommands, ValueEnum};
 
 const EXIT_SUCCESS: u8 = 0;
 const EXIT_NEEDS_FORMAT: u8 = 1;
@@ -136,6 +137,19 @@ impl From<CliQuoteStyle> for QuoteStyle {
 enum Commands {
     /// Generate or install shell completion scripts.
     Completion(Completion),
+    /// Write a commented-out starter configuration file.
+    Init(InitArgs),
+}
+
+#[derive(Debug, Args)]
+struct InitArgs {
+    /// Overwrite an existing target file.
+    #[usage(long)]
+    force: bool,
+
+    /// Destination path (use `-` to write the starter config to stdout).
+    #[usage(short = 'o', long, value_name = "PATH")]
+    output: Option<PathBuf>,
 }
 
 #[derive(Debug, UsageCli)]
@@ -158,6 +172,7 @@ Examples:
   toml-fmt --config custom.toml config.toml
   toml-fmt --toml-version v1.0.0 config.toml
   toml-fmt completion zsh
+  toml-fmt init
   toml-fmt -- -dash-prefixed.toml"
 )]
 struct Cli {
@@ -414,6 +429,12 @@ fn write_stdout_chunk(
     Ok(())
 }
 
+fn tty_usage_hint(files_empty: bool, stdin_is_terminal: bool) -> Option<&'static str> {
+    (files_empty && stdin_is_terminal).then_some(
+        "no input provided; pass a PATH or pipe TOML. See `toml-fmt --help` or run `toml-fmt init`.",
+    )
+}
+
 fn main() -> ExitCode {
     atomic::install_signal_handlers();
 
@@ -451,14 +472,33 @@ fn main() -> ExitCode {
         }
     };
 
-    if let Some(Commands::Completion(completion)) = cli.command {
+    if let Some(command) = &cli.command {
         let mut stdout = io::stdout().lock();
-        let mut stderr = io::stderr().lock();
-        if let Err(err) = completion.run_split("toml-fmt", &mut stdout, &mut stderr) {
-            write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err.to_string());
-            return ExitCode::from(EXIT_IO_OR_PARSE);
+        match command {
+            Commands::Completion(completion) => {
+                let mut stderr = io::stderr().lock();
+                if let Err(err) = completion.run_split("toml-fmt", &mut stdout, &mut stderr) {
+                    write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err.to_string());
+                    return ExitCode::from(EXIT_IO_OR_PARSE);
+                }
+                return ExitCode::from(EXIT_SUCCESS);
+            }
+            Commands::Init(args) => {
+                let result = init::run(args.force, args.output.as_deref(), &mut stdout);
+                drop(stdout);
+                match result {
+                    Ok(Some(warning)) => {
+                        write_stderr_prefix(stderr_color, ANSI_BOLD_YELLOW, warning);
+                        return ExitCode::from(EXIT_SUCCESS);
+                    }
+                    Ok(None) => return ExitCode::from(EXIT_SUCCESS),
+                    Err(err) => {
+                        write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
+                        return ExitCode::from(EXIT_IO_OR_PARSE);
+                    }
+                }
+            }
         }
-        return ExitCode::from(EXIT_SUCCESS);
     }
 
     if cli.indent_width == Some(0) {
@@ -485,6 +525,10 @@ fn main() -> ExitCode {
             return ExitCode::from(EXIT_USAGE);
         }
     };
+    if let Some(hint) = tty_usage_hint(cli.files.is_empty(), io::stdin().is_terminal()) {
+        write_stderr_prefix(stderr_color, ANSI_BOLD_RED, hint);
+        return ExitCode::from(EXIT_USAGE);
+    }
     let explicit_config = cli.config.as_deref();
 
     let raw_inputs: Vec<PathBuf> = if cli.files.is_empty() {
@@ -736,5 +780,15 @@ mod tests {
             missing.is_empty(),
             "docs/content/docs/reference/cli.md is missing CLI items: {missing:?}"
         );
+    }
+
+    #[test]
+    fn tty_usage_hint_only_triggers_for_bare_interactive_invocation() {
+        let hint = tty_usage_hint(true, true).expect("bare TTY invocation should print a hint");
+        assert!(hint.contains("toml-fmt --help"));
+        assert!(hint.contains("toml-fmt init"));
+        assert!(tty_usage_hint(false, true).is_none());
+        assert!(tty_usage_hint(true, false).is_none());
+        assert!(tty_usage_hint(false, false).is_none());
     }
 }
