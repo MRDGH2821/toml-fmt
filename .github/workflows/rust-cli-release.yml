@@ -35,21 +35,6 @@ jobs:
           if-no-files-found: error
           name: packslip-bundle
           path: ${{ steps.packslip.outputs.bundle }}
-  plan:
-    name: Plan build matrix
-    outputs:
-      matrix: ${{ steps.anodizer.outputs.split-matrix }}
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: anodizer
-        uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
-        with:
-          install-only: true
   publish-packslip:
     name: Upload packslip
     needs: packslip
