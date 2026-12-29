@@ -2,9 +2,11 @@ mod common;
 
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-use common::{BIN, TempDir as SharedTempDir, assert_clean_ok, assert_err_exit, run_with_stdin};
+use common::{
+    TempDir as SharedTempDir, assert_clean_ok, assert_err_exit, cmd_isolated, run_with_stdin,
+};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-modes-test", name)
@@ -26,6 +28,7 @@ fn temp_artifacts_in(dir: &Path) -> Vec<String> {
 #[test]
 fn in_place_rewrites_unformatted_file_atomically_and_leaves_no_temp_files() {
     let dir = temp_dir("in-place-update");
+    let xdg = temp_dir("in-place-update-xdg");
     let path = dir.write("config.toml", "a = 1");
 
     #[cfg(unix)]
@@ -36,7 +39,12 @@ fn in_place_rewrites_unformatted_file_atomically_and_leaves_no_temp_files() {
 
     for flag in ["-i", "--in-place"] {
         fs::write(&path, "a = 1").unwrap();
-        let out = Command::new(BIN).args([flag]).arg(&path).output().unwrap();
+        let out = cmd_isolated(xdg.path())
+            .current_dir(dir.path())
+            .args([flag])
+            .arg(&path)
+            .output()
+            .unwrap();
         assert_eq!(out.status.code(), Some(0), "flag: {flag}");
         assert!(out.stdout.is_empty());
         assert!(out.stderr.is_empty());
@@ -55,6 +63,7 @@ fn in_place_rewrites_unformatted_file_atomically_and_leaves_no_temp_files() {
 #[test]
 fn in_place_skips_rewriting_unchanged_files() {
     let dir = temp_dir("in-place-skip");
+    let xdg = temp_dir("in-place-skip-xdg");
     let path = dir.write("clean.toml", "a = 1\n");
 
     #[cfg(unix)]
@@ -64,7 +73,12 @@ fn in_place_skips_rewriting_unchanged_files() {
     };
     let before_mtime = fs::metadata(&path).unwrap().modified().unwrap();
 
-    let out = Command::new(BIN).arg("-i").arg(&path).output().unwrap();
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg("-i")
+        .arg(&path)
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stdout.is_empty());
     assert!(out.stderr.is_empty());
@@ -82,6 +96,7 @@ fn in_place_skips_rewriting_unchanged_files() {
 #[test]
 fn in_place_with_stdin_or_conflicting_flags_exits_2() {
     let dir = temp_dir("in-place-conflicts");
+    let xdg = temp_dir("in-place-conflicts-xdg");
     let path = dir.write("sample.toml", "a = 1\n");
 
     for args in [
@@ -90,7 +105,11 @@ fn in_place_with_stdin_or_conflicting_flags_exits_2() {
         vec!["-i", "--check", path.to_str().unwrap()],
         vec!["--in-place", "--diff", path.to_str().unwrap()],
     ] {
-        let out = Command::new(BIN).args(&args).output().unwrap();
+        let out = cmd_isolated(xdg.path())
+            .current_dir(dir.path())
+            .args(&args)
+            .output()
+            .unwrap();
         assert_err_exit(&out, 2, None);
     }
 }
@@ -98,17 +117,20 @@ fn in_place_with_stdin_or_conflicting_flags_exits_2() {
 #[test]
 fn check_exits_0_when_clean_and_1_when_unformatted_without_writing() {
     let dir = temp_dir("check");
+    let xdg = temp_dir("check-xdg");
     let clean = dir.write("clean.toml", "a = 1\n");
     let dirty = dir.write("dirty.toml", "b = 2");
 
-    let ok = Command::new(BIN)
+    let ok = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .args(["--check"])
         .arg(&clean)
         .output()
         .unwrap();
     assert_clean_ok(&ok);
 
-    let fail = Command::new(BIN)
+    let fail = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .args(["--check"])
         .args([&clean, &dirty])
         .output()
@@ -137,17 +159,20 @@ fn check_exits_0_when_clean_and_1_when_unformatted_without_writing() {
 #[test]
 fn diff_prints_unified_diff_without_writing_and_respects_no_color() {
     let dir = temp_dir("diff");
+    let xdg = temp_dir("diff-xdg");
     let clean = dir.write("clean.toml", "a = 1\n");
     let dirty = dir.write("dirty.toml", "a = 1");
 
-    let ok = Command::new(BIN)
+    let ok = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .args(["--diff"])
         .arg(&clean)
         .output()
         .unwrap();
     assert_clean_ok(&ok);
 
-    let fail = Command::new(BIN)
+    let fail = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .env("NO_COLOR", "1")
         .args(["--diff"])
         .arg(&dirty)
@@ -187,6 +212,7 @@ fn diff_prints_unified_diff_without_writing_and_respects_no_color() {
 #[test]
 fn traverses_directories_recursively_in_deterministic_order() {
     let dir = temp_dir("walk");
+    let xdg = temp_dir("walk-xdg");
     dir.write("b.toml", "b = 2\n");
     dir.write("nested/a.toml", "a = 1\n");
     dir.write("nested/deeper/c.toml", "c = 3");
@@ -195,7 +221,12 @@ fn traverses_directories_recursively_in_deterministic_order() {
     let extra = dir.write("explicit.cfg", "d = 4");
 
     // Default stdout mode combines directory traversal + explicit file path.
-    let out = Command::new(BIN).arg(&dir.0).arg(&extra).output().unwrap();
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&dir.0)
+        .arg(&extra)
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stderr.is_empty());
     assert_eq!(
@@ -204,7 +235,8 @@ fn traverses_directories_recursively_in_deterministic_order() {
     );
 
     // Check mode finds nested/deeper/c.toml and explicit.cfg, ignores .git and ignored.txt.
-    let check = Command::new(BIN)
+    let check = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .args(["--check"])
         .arg(&dir.0)
         .arg(&extra)
@@ -218,7 +250,12 @@ fn traverses_directories_recursively_in_deterministic_order() {
     assert!(!stderr.contains(".git"), "got: {stderr:?}");
 
     // In-place updates discovered .toml files and skips .git / ignored.txt.
-    let in_place = Command::new(BIN).args(["-i"]).arg(&dir.0).output().unwrap();
+    let in_place = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["-i"])
+        .arg(&dir.0)
+        .output()
+        .unwrap();
     assert_eq!(in_place.status.code(), Some(0));
     assert_eq!(
         fs::read_to_string(dir.0.join("nested/deeper/c.toml")).unwrap(),
@@ -235,7 +272,8 @@ fn traverses_directories_recursively_in_deterministic_order() {
 
     // Empty directory exits 0.
     let empty = temp_dir("walk-empty");
-    let empty_out = Command::new(BIN)
+    let empty_out = cmd_isolated(xdg.path())
+        .current_dir(empty.path())
         .args(["--check"])
         .arg(&empty.0)
         .output()
@@ -248,10 +286,12 @@ fn traverses_directories_recursively_in_deterministic_order() {
 #[test]
 fn io_or_parse_error_exit_3_takes_precedence_over_check_exit_1() {
     let dir = temp_dir("precedence");
+    let xdg = temp_dir("precedence-xdg");
     let dirty = dir.write("dirty.toml", "a = 1");
     let missing = dir.0.join("missing.toml");
 
-    let out = Command::new(BIN)
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
         .args(["--check"])
         .args([&dirty, &missing])
         .output()

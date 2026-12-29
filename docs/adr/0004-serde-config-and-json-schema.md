@@ -6,6 +6,9 @@ Status: accepted
 `toml_edit::de::from_str` on private `#[serde(deny_unknown_fields)]` `Raw*`
 structs, and generates `docs/public/schema.json` using `schemars` v1.x in
 `[dev-dependencies]` via `#[cfg_attr(test, derive(schemars::JsonSchema))]`.
+Because `serde` does not allow combining `#[serde(deny_unknown_fields)]` with
+`#[serde(flatten)]`, `Raw*` structs spell out shared fields explicitly instead
+of flattening common structs.
 
 Using a hand-written `toml_edit::DocumentMut` parser alongside a separate
 test-only schema DTO would duplicate the config surface and rely on parity

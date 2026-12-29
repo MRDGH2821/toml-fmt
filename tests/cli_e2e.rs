@@ -2,9 +2,12 @@ mod common;
 
 use std::fs;
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-use common::{BIN, TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, run_with_stdin};
+use common::{
+    TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_args,
+    run_with_stdin,
+};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-cli-test", name)
@@ -65,22 +68,32 @@ fn assert_stdout_unchanged_file(out: &std::process::Output, path: &std::path::Pa
 #[test]
 fn formats_file_to_stdout_without_modifying_disk() {
     let dir = temp_dir("file-stdout");
+    let xdg = temp_dir("file-stdout-xdg");
     let content = "# keep me\n[pkg]\nname = \"toml-fmt\"\n";
     let path = dir.write("sample.toml", content);
 
-    let out = Command::new(BIN).arg(&path).output().unwrap();
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&path)
+        .output()
+        .unwrap();
     assert_stdout_unchanged_file(&out, &path, content);
 }
 
 #[test]
 fn formats_multiple_files_in_order() {
     let dir = temp_dir("multi-file");
+    let xdg = temp_dir("multi-file-xdg");
     let first = "a = 1\n";
     let second = "b = 2\n";
     let p1 = dir.write("first.toml", first);
     let p2 = dir.write("second.toml", second);
 
-    let out = Command::new(BIN).args([&p1, &p2]).output().unwrap();
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args([&p1, &p2])
+        .output()
+        .unwrap();
 
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
@@ -106,7 +119,7 @@ fn toml_version_v1_0_0_rejects_v1_1_syntax() {
 #[test]
 fn cli_usage_errors_exit_2_with_prefixed_stderr() {
     for args in [&["--unknown-flag"][..], &["--toml-version", "v9.9.9"][..]] {
-        let out = Command::new(BIN).args(args).output().unwrap();
+        let out = run_args(args);
         assert_eq!(out.status.code(), Some(2), "args: {args:?}");
         assert!(out.stdout.is_empty(), "args: {args:?}");
         let stderr = String::from_utf8_lossy(&out.stderr);
@@ -120,9 +133,14 @@ fn cli_usage_errors_exit_2_with_prefixed_stderr() {
 #[test]
 fn parse_and_io_errors_exit_3_with_prefixed_stderr() {
     let dir = temp_dir("errors");
+    let xdg = temp_dir("errors-xdg");
     let missing = dir.0.join("does-not-exist.toml");
 
-    let io_out = Command::new(BIN).arg(&missing).output().unwrap();
+    let io_out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&missing)
+        .output()
+        .unwrap();
     assert_err_exit(&io_out, 3, None);
 
     let parse_out = run_with_stdin(&[], "bad = [1, 2\n");
@@ -132,10 +150,11 @@ fn parse_and_io_errors_exit_3_with_prefixed_stderr() {
 #[test]
 fn double_dash_terminates_options() {
     let dir = temp_dir("double-dash");
+    let xdg = temp_dir("double-dash-xdg");
     let content = "flag_like = true\n";
     let path = dir.write("-weird.toml", content);
 
-    let out = Command::new(BIN)
+    let out = cmd_isolated(xdg.path())
         .current_dir(&dir.0)
         .args(["--", "-weird.toml"])
         .output()
@@ -152,7 +171,7 @@ fn help_and_version_flags_work_in_short_and_long_forms() {
         ("-V", &[env!("CARGO_PKG_VERSION")][..]),
         ("--version", &[env!("CARGO_PKG_VERSION")][..]),
     ] {
-        let out = Command::new(BIN).arg(flag).output().unwrap();
+        let out = run_args([flag]);
         assert_eq!(out.status.code(), Some(0), "flag: {flag}");
         assert!(out.stderr.is_empty());
         let stdout = String::from_utf8_lossy(&out.stdout);
