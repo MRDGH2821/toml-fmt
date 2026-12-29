@@ -1,5 +1,11 @@
 # TOML comment directive styles
 
+> **Superseded:** This historical note documents the removed dual `#:toml-fmt`
+> and `# toml-fmt:` directive design. For current directive design and
+> cross-tool research, see
+> [ADR 0006](../../docs/adr/0006-disable-option-masks.md) and
+> [linter-disable-directives.md](./linter-disable-directives.md).
+
 Date: 2026-12-23
 
 ## Scope and method

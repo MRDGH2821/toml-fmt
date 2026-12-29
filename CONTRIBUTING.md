@@ -89,6 +89,8 @@ lives in `AGENTS.md`, when that file exists.
 
 Fix hook failures and retry without bypassing the hooks.
 Correct spelling errors. Add legitimate project terms to `.config/cspell.json`.
+Keep Markdown lines within `rumdl`'s 400-character limit (`MD013`), and avoid
+line-range fragments such as `#L18-L26` in local Markdown links (`MD051`).
 CI also runs MegaLinter. Read its reports and `.config/mega-linter.yml` when a check fails.
 
 ## Test the affected behavior
