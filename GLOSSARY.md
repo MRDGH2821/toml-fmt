@@ -13,11 +13,15 @@ Converting an eligible table header into dotted keys inside its nearest ancestor
 _Avoid_: Flattening, inlining
 
 **Table Expansion**:
-Converting dotted keys into explicit `[table]` headers at or within the configured target Table Depth, or for a path matched by `expand_tables`.
+Converting dotted keys — and, when opted in, inline tables — into explicit `[table]` headers at or within the configured target Table Depth, or for a path matched by `expand_tables`.
 _Avoid_: Unflattening, unfolding
 
+**File Override**:
+A file-glob-scoped configuration block that layers settings on top of base configuration for matching file paths.
+_Avoid_: File rule, scoped config
+
 **Array-of-Tables Sort Rule**:
-A configuration rule matching files and a path selector that orders the elements of a `[[...]]` array by a chosen key's value, defaulting to each element's first key as written in source.
+A configuration rule with a path selector that orders the elements of a `[[...]]` array by a chosen key's value, defaulting to each element's first key as written in source. Scoped to specific files via a File Override.
 _Avoid_: Table sort rule, custom order
 
 **Comment Directive**:
@@ -25,7 +29,7 @@ A `# toml-fmt:` comment that overrides config-file formatting and sorting settin
 _Avoid_: Pragma, magic comment
 
 **Disable Mask**:
-An array of formatter option names attached to `disable` or `disable-next-node`. `all` disables every formatter option in document-level `disable` and every node-scoped option in `disable-next-node`; an empty array disables nothing.
+An array of formatter option names attached to `disable-file` or `disable`. `all` disables every formatter option in document-level `disable-file` and every node-scoped option in node-level `disable`; an empty array disables nothing.
 _Avoid_: Rule list, ignore list
 
 **Disabled Scope**:
