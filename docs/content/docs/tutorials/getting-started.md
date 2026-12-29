@@ -89,8 +89,8 @@ toml-fmt --check sample.toml
 Create `.config/toml-fmt.toml` to keep team formatting rules in one place:
 
 ```toml
-indent_width = 2
-line_width = 80
+indent_size = 2
+max_line_length = 80
 table_depth = 1
 sort_keys = true
 ```

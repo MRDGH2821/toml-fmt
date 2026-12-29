@@ -588,7 +588,7 @@ val = 2
     let on = Config {
         table_depth: Some(1),
         collapse_arrays_of_tables: true,
-        line_width: 80,
+        max_line_length: toml_fmt::MaxLineLength::Columns(80),
         ..Config::default()
     };
     let out = fmt_with(input, &on);
@@ -607,7 +607,7 @@ items = [{ name = \"one\", val = 1 }, { name = \"two\", val = 2 }]
         toml_version: TomlVersion::V1_0_0,
         table_depth: Some(1),
         collapse_arrays_of_tables: true,
-        line_width: 24,
+        max_line_length: toml_fmt::MaxLineLength::Columns(24),
         ..Config::default()
     };
     let v100_out = fmt_with(input, &v100);
@@ -639,7 +639,7 @@ ok = true
 ";
     let skip_cfg = Config {
         table_depth: Some(1),
-        line_width: 40,
+        max_line_length: toml_fmt::MaxLineLength::Columns(40),
         skip_collapse_on_line_width: true,
         ..Config::default()
     };
@@ -655,7 +655,7 @@ certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
 
     let force_cfg = Config {
         table_depth: Some(1),
-        line_width: 40,
+        max_line_length: toml_fmt::MaxLineLength::Columns(40),
         skip_collapse_on_line_width: false,
         ..Config::default()
     };
@@ -663,6 +663,19 @@ certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
     assert!(
         forced.contains("tls.certificate_path = \"/etc/ssl/certs/very/long/path.pem\""),
         "expected collapse when skip_collapse_on_line_width = false, got:\n{forced}"
+    );
+
+    // max_line_length = "off" disables skip_collapse_on_line_width
+    let off_cfg = Config {
+        table_depth: Some(1),
+        max_line_length: toml_fmt::MaxLineLength::Off,
+        skip_collapse_on_line_width: true,
+        ..Config::default()
+    };
+    let off_out = fmt_with(input, &off_cfg);
+    assert!(
+        off_out.contains("tls.certificate_path = \"/etc/ssl/certs/very/long/path.pem\""),
+        "expected collapse when max_line_length = \"off\", got:\n{off_out}"
     );
 }
 
@@ -977,7 +990,7 @@ k = \"v\"
 ";
     let cfg = Config {
         table_depth: Some(1),
-        line_width: 20,
+        max_line_length: toml_fmt::MaxLineLength::Columns(20),
         skip_collapse_on_line_width: true,
         ..Config::default()
     };
@@ -996,7 +1009,7 @@ x = 1
     // `sub.longkey = "123456"` is 22 chars; quoted `"sub"."longkey" = "123456"` is 26 chars.
     let quote_cfg = Config {
         table_depth: Some(1),
-        line_width: 23,
+        max_line_length: toml_fmt::MaxLineLength::Columns(23),
         skip_collapse_on_line_width: true,
         quote: toml_fmt::QuoteConfig {
             keys: toml_fmt::KeyQuote::Remove,

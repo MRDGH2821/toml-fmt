@@ -74,13 +74,13 @@ Configure the four edge-case options in `.config/toml-fmt.toml` or on the CLI:
 table_depth = 1
 collapse_arrays_of_tables = false   # keep [[...]] instead of inline-table arrays
 collapse_empty_tables = true        # fold empty leaf tables into name = {}
-skip_collapse_on_line_width = true  # keep header if a collapsed key = value entry exceeds line_width
+skip_collapse_on_line_width = true  # keep header if a collapsed key = value entry exceeds max_line_length
 collapse_commented_only_tables = false
 ```
 
 - Set `collapse_empty_tables = false` to preserve empty `[section]` headers.
 - Set `skip_collapse_on_line_width = true` when deeply nested dotted keys
-  would become harder to read past `line_width`.
+  would become harder to read past `max_line_length`.
 - Set `collapse_commented_only_tables = true` only if you want comment-only
   tables folded into their parent table.
 - Set `collapse_arrays_of_tables = true` to fold `[[...]]` blocks deeper than

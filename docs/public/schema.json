@@ -81,6 +81,19 @@
       },
       "type": "array"
     },
+    "indent_size": {
+      "default": 2,
+      "description": "Columns per indentation level, or `\"tab\"` to use `tab_width`.",
+      "oneOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "const": "tab"
+        }
+      ]
+    },
     "indent_style": {
       "default": "space",
       "description": "Indentation character (`space` or `tab`).",
@@ -97,22 +110,23 @@
         }
       ]
     },
-    "indent_width": {
-      "default": 2,
-      "description": "Columns per indentation level (spaces when `indent_style = \"space\"`, tab width otherwise).",
-      "minimum": 1,
-      "type": "integer"
-    },
     "insert_final_newline": {
       "default": true,
       "description": "Whether non-empty output ends with a single newline.",
       "type": "boolean"
     },
-    "line_width": {
+    "max_line_length": {
       "default": 80,
-      "description": "Target maximum line width before arrays and inline tables expand.",
-      "minimum": 1,
-      "type": "integer"
+      "description": "Target maximum line length before arrays and inline tables expand, or `\"off\"` to disable wrapping.",
+      "oneOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "const": "off"
+        }
+      ]
     },
     "quote": {
       "additionalProperties": false,
@@ -158,9 +172,14 @@
       },
       "type": "object"
     },
+    "respect_editorconfig": {
+      "default": true,
+      "description": "Whether `.editorconfig` files are discovered and applied.",
+      "type": "boolean"
+    },
     "skip_collapse_on_line_width": {
       "default": false,
-      "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.",
+      "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
       "type": "boolean"
     },
     "sort": {
@@ -287,6 +306,12 @@
       "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
       "type": "boolean"
     },
+    "tab_width": {
+      "default": 2,
+      "description": "Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).",
+      "minimum": 1,
+      "type": "integer"
+    },
     "table_blank_lines": {
       "default": 1,
       "description": "Number of blank lines between table blocks.",
@@ -314,6 +339,11 @@
           "type": "string"
         }
       ]
+    },
+    "trim_trailing_whitespace": {
+      "default": false,
+      "description": "Strip trailing spaces/tabs outside multiline strings.",
+      "type": "boolean"
     }
   },
   "title": "toml-fmt configuration",

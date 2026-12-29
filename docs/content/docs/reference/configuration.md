@@ -57,39 +57,51 @@ regenerate it; `cargo test --locked` fails if the committed file drifts.
 
 All config keys use `snake_case`.
 
-| Key                    | Type    | Default    | Valid values / constraints    |
-| ---------------------- | ------- | ---------- | ----------------------------- |
-| `toml_version`         | string  | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`        |
-| `indent_style`         | string  | `"space"`  | `"space"`, `"tab"`            |
-| `indent_width`         | integer | `2`        | Positive integer (`>= 1`)     |
-| `line_width`           | integer | `80`       | Positive integer (`>= 1`)     |
-| `end_of_line`          | string  | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`    |
-| `insert_final_newline` | boolean | `true`     | `true`, `false`               |
-| `array_trailing_comma` | boolean | `true`     | `true`, `false`               |
-| `table_blank_lines`    | integer | `1`        | Non-negative integer (`>= 0`) |
-| `allowed_blank_lines`  | integer | `2`        | Non-negative integer (`>= 0`) |
-| `align_entries`        | boolean | `false`    | `true`, `false`               |
-| `align_comments`       | boolean | `false`    | `true`, `false`               |
+| Key                        | Type              | Default    | Valid values / constraints                                   |
+| -------------------------- | ----------------- | ---------- | ------------------------------------------------------------ |
+| `toml_version`             | string            | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`                                       |
+| `indent_style`             | string            | `"space"`  | `"space"`, `"tab"`                                           |
+| `indent_size`              | integer or string | `2`        | Positive integer (`>= 1`) or `"tab"` (uses `tab_width`)      |
+| `tab_width`                | integer           | `2`        | Positive integer (`>= 1`); defaults to numeric `indent_size` |
+| `max_line_length`          | integer or string | `80`       | Positive integer (`>= 1`) or `"off"` (disables wrapping)     |
+| `respect_editorconfig`     | boolean           | `true`     | `true`, `false`                                              |
+| `end_of_line`              | string            | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`                                   |
+| `insert_final_newline`     | boolean           | `true`     | `true`, `false`                                              |
+| `trim_trailing_whitespace` | boolean           | `false`    | `true`, `false` (preserves multiline strings)                |
+| `array_trailing_comma`     | boolean           | `true`     | `true`, `false`                                              |
+| `table_blank_lines`        | integer           | `1`        | Non-negative integer (`>= 0`)                                |
+| `allowed_blank_lines`      | integer           | `2`        | Non-negative integer (`>= 0`)                                |
+| `align_entries`            | boolean           | `false`    | `true`, `false`                                              |
+| `align_comments`           | boolean           | `false`    | `true`, `false`                                              |
 
 `end_of_line = "auto"` emits CRLF only when the input has strictly more CRLF
 endings than LF endings. Ties and single-line inputs emit LF.
 
-`trim_trailing_whitespace` is **not** a valid key in `toml-fmt.toml` (it is
-rejected as an unknown key). Configure it in `.editorconfig`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
-file.
+When `indent_size = "tab"`, the effective indentation column width resolves
+from `tab_width` (falling back to `2` when unset). When `tab_width` is unset
+and `indent_size` is numeric, `tab_width` defaults to `indent_size`.
+
+When `max_line_length = "off"`, line-width wrapping thresholds and
+`skip_collapse_on_line_width` are disabled.
+
+`respect_editorconfig` resolves across
+`defaults (true) -> XDG -> project (or explicit --config) -> CLI` **before**
+`.editorconfig` is applied. When `false`, all `.editorconfig` settings are
+discarded, including keys unset in config files.
+
+Obsolete `indent_width` and `line_width` keys are rejected with exit code `3`.
 
 ## Table reshaping keys
 
-| Key                              | Type             | Default | Valid values / constraints                                                      |
-| -------------------------------- | ---------------- | ------- | ------------------------------------------------------------------------------- |
-| `table_depth`                    | integer          | unset   | Non-negative integer (`>= 0`). `0` is root, `[a]` is `1`, `[a.b]` is `2`.       |
-| `expand_tables`                  | array of strings | `[]`    | Valid TOML key paths always emitted as `[table]` headers.                       |
-| `collapse_tables`                | array of strings | `[]`    | Valid TOML key paths always collapsed into dotted keys.                         |
-| `collapse_arrays_of_tables`      | boolean          | `false` | Fold `[[...]]` beyond `table_depth` into inline-table arrays.                   |
-| `collapse_empty_tables`          | boolean          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`.                   |
-| `skip_collapse_on_line_width`    | boolean          | `false` | Keep a header when any collapsed `key = value` entry would exceed `line_width`. |
-| `collapse_commented_only_tables` | boolean          | `false` | Allow collapsing tables that contain only comments.                             |
+| Key                              | Type             | Default | Valid values / constraints                                                                                                    |
+| -------------------------------- | ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `table_depth`                    | integer          | unset   | Non-negative integer (`>= 0`). `0` is root, `[a]` is `1`, `[a.b]` is `2`.                                                     |
+| `expand_tables`                  | array of strings | `[]`    | Valid TOML key paths always emitted as `[table]` headers.                                                                     |
+| `collapse_tables`                | array of strings | `[]`    | Valid TOML key paths always collapsed into dotted keys.                                                                       |
+| `collapse_arrays_of_tables`      | boolean          | `false` | Fold `[[...]]` beyond `table_depth` into inline-table arrays.                                                                 |
+| `collapse_empty_tables`          | boolean          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`.                                                                 |
+| `skip_collapse_on_line_width`    | boolean          | `false` | Keep a header when any collapsed `key = value` entry would exceed `max_line_length` (ignored when `max_line_length = "off"`). |
+| `collapse_commented_only_tables` | boolean          | `false` | Allow collapsing tables that contain only comments.                                                                           |
 
 Within each layer (CLI, directive, config), the deepest matching ancestor path
 wins. When `expand_tables` and `collapse_tables` match at the same depth,
@@ -151,16 +163,16 @@ the source representation.
 
 ## Supported `.editorconfig` properties
 
-| Property                   | Values handled                          | Maps to                                                                                              |
-| -------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `root`                     | `true` / `false` (preamble only)        | Stops upward `.editorconfig` walk                                                                    |
-| `indent_style`             | `space`, `tab`, `unset`                 | `indent_style`                                                                                       |
-| `indent_size`              | positive integer, `tab`, `unset`        | `indent_width` (uses `tab_width` when `tab` or when `indent_style = tab` and `indent_size` is unset) |
-| `tab_width`                | positive integer, `unset`               | `indent_width` (when tab-indented)                                                                   |
-| `end_of_line`              | `lf`, `crlf`, `unset` (`cr` is ignored) | `end_of_line`                                                                                        |
-| `insert_final_newline`     | `true`, `false`, `unset`                | `insert_final_newline`                                                                               |
-| `trim_trailing_whitespace` | `true`, `false`, `unset`                | `trim_trailing_whitespace` (defaults to `false`; preserves multiline strings)                        |
-| `max_line_length`          | positive integer, `off`, `unset`        | `line_width`                                                                                         |
+| Property                   | Values handled                          | Maps to                                                        |
+| -------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| `root`                     | `true` / `false` (preamble only)        | Stops upward `.editorconfig` walk                              |
+| `indent_style`             | `space`, `tab`, `unset`                 | `indent_style`                                                 |
+| `indent_size`              | positive integer, `tab`, `unset`        | `indent_size`                                                  |
+| `tab_width`                | positive integer, `unset`               | `tab_width`                                                    |
+| `end_of_line`              | `lf`, `crlf`, `unset` (`cr` is ignored) | `end_of_line`                                                  |
+| `insert_final_newline`     | `true`, `false`, `unset`                | `insert_final_newline`                                         |
+| `trim_trailing_whitespace` | `true`, `false`, `unset`                | `trim_trailing_whitespace` (preserves multiline strings)       |
+| `max_line_length`          | positive integer, `off`, `unset`        | `max_line_length` (`off` sets `"off"`, `unset` clears setting) |
 
 Section globs support `*`, `**`, `?`, `[...]`, `[!...]`, `{a,b}`, and numeric
 ranges `{1..10}` (zero-padded when either bound has a leading zero, up to span

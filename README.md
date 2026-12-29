@@ -53,9 +53,10 @@ Without `--config`, settings resolve from lowest to highest precedence:
 1. Built-in defaults
 2. XDG user config (`$XDG_CONFIG_HOME/toml-fmt/config.toml`, falling back to
    `$HOME/.config/toml-fmt/config.toml`)
-3. `.editorconfig` (walking upward; supports `indent_style`, `indent_size`,
-   `tab_width`, `end_of_line`, `insert_final_newline`,
-   `trim_trailing_whitespace`, `max_line_length`, `root`, and `unset`)
+3. `.editorconfig` (unless `respect_editorconfig = false`; walking upward,
+   supports `indent_style`, `indent_size`, `tab_width`, `end_of_line`,
+   `insert_final_newline`, `trim_trailing_whitespace`, `max_line_length`,
+   `root`, and `unset`)
 4. Project config (walking upward: `.config/toml-fmt.toml` preferred, or
    `toml-fmt.toml`)
 5. **Comment Directives** in the TOML file
@@ -72,25 +73,27 @@ Unknown keys and invalid values in config files fail with exit code `3`.
 All TOML config keys use `snake_case`; matching scalar CLI flags use `kebab-case`.
 Array-of-Tables Sort Rules have no CLI flag.
 
-| Config key             | CLI flag                 | Default    | Notes                                        |
-| ---------------------- | ------------------------ | ---------- | -------------------------------------------- |
-| `toml_version`         | `--toml-version`         | `"v1.1.0"` | `"v1.0.0"` or `"v1.1.0"`                     |
-| `indent_style`         | `--indent-style`         | `"space"`  | `"space"` or `"tab"`                         |
-| `indent_width`         | `--indent-width`         | `2`        | Positive integer                             |
-| `line_width`           | `--line-width`           | `80`       | Positive integer                             |
-| `end_of_line`          | `--end-of-line`          | `"auto"`   | `"auto"`, `"lf"`, or `"crlf"`                |
-| `insert_final_newline` | `--insert-final-newline` | `true`     | Single trailing newline for non-empty output |
-| `array_trailing_comma` | `--array-trailing-comma` | `true`     | Trailing comma on multiline arrays           |
-| `table_blank_lines`    | `--table-blank-lines`    | `1`        | Blank lines between table blocks             |
-| `allowed_blank_lines`  | `--allowed-blank-lines`  | `2`        | Max consecutive blank lines elsewhere        |
-| `align_entries`        | `--align-entries`        | `false`    | Align `=` across consecutive entries         |
-| `align_comments`       | `--align-comments`       | `false`    | Align trailing `#` comments                  |
+| Config key                 | CLI flag                     | Default    | Notes                                                       |
+| -------------------------- | ---------------------------- | ---------- | ----------------------------------------------------------- |
+| `toml_version`             | `--toml-version`             | `"v1.1.0"` | `"v1.0.0"` or `"v1.1.0"`                                    |
+| `indent_style`             | `--indent-style`             | `"space"`  | `"space"` or `"tab"`                                        |
+| `indent_size`              | `--indent-size`              | `2`        | Positive integer or `"tab"` (uses `tab_width`)              |
+| `tab_width`                | `--tab-width`                | `2`        | Positive integer; defaults to numeric `indent_size`, else 2 |
+| `max_line_length`          | `--max-line-length`          | `80`       | Positive integer or `"off"` (disables wrapping)             |
+| `respect_editorconfig`     | `--respect-editorconfig`     | `true`     | Set `false` to ignore `.editorconfig` completely            |
+| `end_of_line`              | `--end-of-line`              | `"auto"`   | `"auto"`, `"lf"`, or `"crlf"`                               |
+| `insert_final_newline`     | `--insert-final-newline`     | `true`     | Single trailing newline for non-empty output                |
+| `trim_trailing_whitespace` | `--trim-trailing-whitespace` | `false`    | Preserves whitespace inside multiline strings               |
+| `array_trailing_comma`     | `--array-trailing-comma`     | `true`     | Trailing comma on multiline arrays                          |
+| `table_blank_lines`        | `--table-blank-lines`        | `1`        | Blank lines between table blocks                            |
+| `allowed_blank_lines`      | `--allowed-blank-lines`      | `2`        | Max consecutive blank lines elsewhere                       |
+| `align_entries`            | `--align-entries`            | `false`    | Align `=` across consecutive entries                        |
+| `align_comments`           | `--align-comments`           | `false`    | Align trailing `#` comments                                 |
 
-Trailing whitespace trimming (`trim_trailing_whitespace`) defaults to `false`,
-has no `toml-fmt.toml` key or CLI flag, and is enabled when `.editorconfig` sets
-`trim_trailing_whitespace = true`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
-file. It preserves whitespace inside multiline strings.
+`respect_editorconfig` resolves across `defaults -> XDG -> project (or --config) -> CLI`
+before `.editorconfig` is applied, so setting it to `false` discards all
+`.editorconfig` properties. Obsolete `indent_width` / `line_width` keys and
+flags are rejected.
 
 ## Table Depth, Collapse, and Expansion
 
@@ -99,15 +102,15 @@ file. It preserves whitespace inside multiline strings.
 `collapse_tables` path overrides apply, existing table/dotted-key shapes are
 preserved.
 
-| Config key                       | CLI flag                           | Default | Notes                                                                 |
-| -------------------------------- | ---------------------------------- | ------- | --------------------------------------------------------------------- |
-| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                                   |
-| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                             |
-| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                               |
-| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays                  |
-| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`          |
-| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if any collapsed `key = value` entry exceeds `line_width` |
-| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments                    |
+| Config key                       | CLI flag                           | Default | Notes                                                                      |
+| -------------------------------- | ---------------------------------- | ------- | -------------------------------------------------------------------------- |
+| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                                        |
+| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                                  |
+| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                                    |
+| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays                       |
+| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`               |
+| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if any collapsed `key = value` entry exceeds `max_line_length` |
+| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments                         |
 
 Within each layer (CLI, directive, config), the deepest matching ancestor path
 wins; `collapse_tables` wins only same-depth ties. On the CLI,

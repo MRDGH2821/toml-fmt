@@ -43,11 +43,17 @@ flag --indent-style help="Indentation character style (default: space)." {
         }
     }
 }
-flag --indent-width help="Indentation width in columns (default: 2)." {
+flag --indent-size help="Indentation column width, or `tab` to use `--tab-width` (default: 2)." {
+    arg <N|tab>
+}
+flag --tab-width help="Width of a tab character in columns (defaults to numeric `--indent-size`, else 2)." {
     arg <N>
 }
-flag --line-width help="Maximum line width before arrays and inline tables expand (default: 80)." {
-    arg <N>
+flag --max-line-length help="Maximum line length before arrays and inline tables expand, or `off` (default: 80)." {
+    arg <N|off>
+}
+flag --respect-editorconfig help="Discover and apply `.editorconfig` files (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
 }
 flag --end-of-line help="Output line ending style (default: auto)." {
     arg <END_OF_LINE> {
@@ -59,6 +65,9 @@ flag --end-of-line help="Output line ending style (default: auto)." {
     }
 }
 flag --insert-final-newline help="Ensure non-empty output ends with a single newline (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --trim-trailing-whitespace help="Strip trailing spaces and tabs outside multiline strings (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --array-trailing-comma help="Include trailing commas on multiline arrays (default: true)." require_equals=#true value_optional=#true default_missing="true" {
@@ -91,7 +100,7 @@ flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper tha
 flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--line-width` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {

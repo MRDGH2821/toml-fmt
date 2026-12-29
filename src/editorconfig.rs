@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::config::{ConfigError, EndOfLine, IndentStyle, PartialConfig};
+use crate::config::{
+    ConfigError, EndOfLine, IndentSize, IndentStyle, MaxLineLength, PartialConfig,
+};
 
 #[derive(Debug, Default)]
 struct RawEditorConfig {
@@ -11,13 +13,7 @@ struct RawEditorConfig {
     end_of_line: Option<EndOfLine>,
     insert_final_newline: Option<bool>,
     trim_trailing_whitespace: Option<bool>,
-    max_line_length: Option<usize>,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum IndentSize {
-    Spaces(usize),
-    Tab,
+    max_line_length: Option<MaxLineLength>,
 }
 
 /// Discover and resolve `.editorconfig` properties applicable to `target_path`.
@@ -73,23 +69,12 @@ pub fn resolve_editorconfig(target_path: &Path) -> Result<PartialConfig, ConfigE
 }
 
 fn raw_to_partial(raw: RawEditorConfig) -> PartialConfig {
-    let indent_width = match raw.indent_size {
-        Some(IndentSize::Spaces(n)) => Some(n),
-        Some(IndentSize::Tab) => raw.tab_width,
-        None => {
-            if raw.indent_style == Some(IndentStyle::Tab) {
-                raw.tab_width
-            } else {
-                None
-            }
-        }
-    };
-
     PartialConfig {
         toml_version: None,
         indent_style: raw.indent_style,
-        indent_width,
-        line_width: raw.max_line_length,
+        indent_size: raw.indent_size,
+        tab_width: raw.tab_width,
+        max_line_length: raw.max_line_length,
         end_of_line: raw.end_of_line,
         insert_final_newline: raw.insert_final_newline,
         array_trailing_comma: None,
@@ -224,12 +209,14 @@ fn apply_property(key: &str, value: &str, raw: &mut RawEditorConfig) {
             }
         }
         "max_line_length" => {
-            if is_unset || value == "off" {
+            if is_unset {
                 raw.max_line_length = None;
+            } else if value == "off" {
+                raw.max_line_length = Some(MaxLineLength::Off);
             } else if let Ok(n) = value.parse::<usize>()
                 && n > 0
             {
-                raw.max_line_length = Some(n);
+                raw.max_line_length = Some(MaxLineLength::Columns(n));
             }
         }
         _ => {}

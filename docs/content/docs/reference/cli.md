@@ -57,24 +57,28 @@ and `--force` are enabled by their presence and cannot be disabled with
 
 ### Core formatting
 
-| Flag                              | Values                        | Default  | Config key             |
-| --------------------------------- | ----------------------------- | -------- | ---------------------- |
-| `--toml-version <VALUE>`          | `v1.0.0`, `v1.1.0`            | `v1.1.0` | `toml_version`         |
-| `--indent-style <VALUE>`          | `space`, `tab`                | `space`  | `indent_style`         |
-| `--indent-width <N>`              | Positive integer (`>= 1`)     | `2`      | `indent_width`         |
-| `--line-width <N>`                | Positive integer (`>= 1`)     | `80`     | `line_width`           |
-| `--end-of-line <VALUE>`           | `auto`, `lf`, `crlf`          | `auto`   | `end_of_line`          |
-| `--insert-final-newline[=<BOOL>]` | `true`, `false`               | `true`   | `insert_final_newline` |
-| `--array-trailing-comma[=<BOOL>]` | `true`, `false`               | `true`   | `array_trailing_comma` |
-| `--table-blank-lines <N>`         | Non-negative integer (`>= 0`) | `1`      | `table_blank_lines`    |
-| `--allowed-blank-lines <N>`       | Non-negative integer (`>= 0`) | `2`      | `allowed_blank_lines`  |
-| `--align-entries[=<BOOL>]`        | `true`, `false`               | `false`  | `align_entries`        |
-| `--align-comments[=<BOOL>]`       | `true`, `false`               | `false`  | `align_comments`       |
+| Flag                                  | Values                        | Default  | Config key                 |
+| ------------------------------------- | ----------------------------- | -------- | -------------------------- |
+| `--toml-version <VALUE>`              | `v1.0.0`, `v1.1.0`            | `v1.1.0` | `toml_version`             |
+| `--indent-style <VALUE>`              | `space`, `tab`                | `space`  | `indent_style`             |
+| `--indent-size <N\|tab>`              | Positive integer, `tab`       | `2`      | `indent_size`              |
+| `--tab-width <N>`                     | Positive integer (`>= 1`)     | `2`      | `tab_width`                |
+| `--max-line-length <N\|off>`          | Positive integer, `off`       | `80`     | `max_line_length`          |
+| `--respect-editorconfig[=<BOOL>]`     | `true`, `false`               | `true`   | `respect_editorconfig`     |
+| `--end-of-line <VALUE>`               | `auto`, `lf`, `crlf`          | `auto`   | `end_of_line`              |
+| `--insert-final-newline[=<BOOL>]`     | `true`, `false`               | `true`   | `insert_final_newline`     |
+| `--trim-trailing-whitespace[=<BOOL>]` | `true`, `false`               | `false`  | `trim_trailing_whitespace` |
+| `--array-trailing-comma[=<BOOL>]`     | `true`, `false`               | `true`   | `array_trailing_comma`     |
+| `--table-blank-lines <N>`             | Non-negative integer (`>= 0`) | `1`      | `table_blank_lines`        |
+| `--allowed-blank-lines <N>`           | Non-negative integer (`>= 0`) | `2`      | `allowed_blank_lines`      |
+| `--align-entries[=<BOOL>]`            | `true`, `false`               | `false`  | `align_entries`            |
+| `--align-comments[=<BOOL>]`           | `true`, `false`               | `false`  | `align_comments`           |
 
-`trim_trailing_whitespace` has no CLI flag and no `toml-fmt.toml` key. It
-defaults to `false` and is configured through `.editorconfig`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
-file.
+`--trim-trailing-whitespace` preserves whitespace inside multiline strings.
+`--respect-editorconfig` resolves across `defaults -> XDG -> project (or --config) -> CLI`
+before `.editorconfig` is applied; when `false`, all `.editorconfig` properties
+are ignored. Obsolete `--indent-width` and `--line-width` flags are rejected
+with exit code `2`.
 
 ### Table reshaping
 
@@ -146,9 +150,6 @@ parsing is included and commented out, with its documented default except
 `table_depth`, which is shown as a commented example value because its default
 is unset. The starter also includes an Array-of-Tables Sort Rule example.
 Missing parent directories are created automatically.
-`trim_trailing_whitespace` is omitted because it is configured only through
-`.editorconfig`; document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`
-suppresses trimming for a file.
 
 | Flag                    | Behavior                                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -188,9 +189,9 @@ even if another file also needed formatting.
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                              |
-| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                     |
-| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-width 0`, `--line-width 0`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
-| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                             |
+| Code | Meaning                                                                                                                                                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                                                                                               |
+| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                                                                                      |
+| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, obsolete `--indent-width` / `--line-width`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
+| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                                                                                              |

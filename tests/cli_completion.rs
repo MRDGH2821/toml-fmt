@@ -211,7 +211,7 @@ fn literal_file_named_completion_can_still_be_formatted() {
 #[test]
 fn duplicate_scalar_and_invalid_bool_flags_exit_2() {
     for args in [
-        &["--indent-width", "2", "--indent-width", "4"][..],
+        &["--indent-size", "2", "--indent-size", "4"][..],
         &["--toml-version", "v1.0.0", "--toml-version", "v1.1.0"][..],
         &["--sort-keys=maybe"][..],
     ] {

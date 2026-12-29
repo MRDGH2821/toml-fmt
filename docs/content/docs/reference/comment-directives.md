@@ -69,8 +69,8 @@ the whole file and are rejected as individual entries inside `disable-next-node`
 
 | Option                                                                                | Effect when disabled                                                                                                                   |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `indent_style`, `indent_width`                                                        | Preserve existing indentation on multiline arrays and inline tables. Newly wrapped values fall back to the configured style and width. |
-| `line_width`                                                                          | Keep the existing single-line or multiline layout of arrays and inline tables; do not wrap or collapse by width.                       |
+| `indent_style`, `indent_size`, `tab_width`                                            | Preserve existing indentation on multiline arrays and inline tables. Newly wrapped values fall back to the configured style and width. |
+| `max_line_length`                                                                     | Keep the existing single-line or multiline layout of arrays and inline tables; do not wrap or collapse by width.                       |
 | `end_of_line`                                                                         | Preserve the input line ending style detected from the source. Document-level `disable` only.                                          |
 | `insert_final_newline`                                                                | Preserve whether the input ended with a newline. Document-level `disable` only.                                                        |
 | `array_trailing_comma`                                                                | Keep the source trailing-comma state when an array is multiline.                                                                       |

@@ -21,7 +21,8 @@ fails with exit code `2`.
 
 ## Exit code 2: `expected a positive integer, got 0`
 
-**Symptom:** `--indent-width 0` or `--line-width 0` fails with exit code `2`.
+**Symptom:** `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, or
+obsolete `--indent-width` / `--line-width` fails with exit code `2`.
 
 **Fix:** Pass an integer `>= 1`. Only `table_blank_lines`,
 `allowed_blank_lines`, and `table_depth` accept `0`.
@@ -41,22 +42,15 @@ Omitting `=<BOOL>` on these flags sets the flag to `true` and treats the next
 argument as a path. Presence-only switches such as `--check` or `--in-place`
 cannot be disabled with `=false`.
 
-## Exit code 3: `unknown field 'trim_trailing_whitespace'`
+## Exit code 3: `unknown field 'indent_width'` or `'line_width'`
 
-**Symptom:** Putting `trim_trailing_whitespace = true` in a project config
+**Symptom:** Putting obsolete `indent_width` or `line_width` in a project config
 (`toml-fmt.toml` or `.config/toml-fmt.toml`) fails with exit code `3` and an
 `invalid TOML config` diagnostic naming the unknown field.
 
-**Fix:** Remove it from `toml-fmt.toml` or `.config/toml-fmt.toml` and set it in
-`.editorconfig` instead:
-
-```ini
-[*.toml]
-trim_trailing_whitespace = true
-```
-
-To suppress trimming for a particular file without changing `.editorconfig`,
-use document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`.
+**Fix:** Replace them with the 1:1 `.editorconfig` keys: `indent_size`
+(positive integer or `"tab"`), `tab_width` (positive integer), and
+`max_line_length` (positive integer or `"off"`).
 
 ## Exit code 3: `invalid TOML config` with an unknown field, wrong type, or invalid enum value
 
@@ -70,7 +64,7 @@ is strict and rejects unknown keys. Use `--config <PATH>` to bypass XDG and
 project config files while isolating the issue.
 
 Out-of-range values and invalid key paths also exit `3`, but report key-specific
-messages such as `invalid value for 'indent_width'` instead of the `invalid TOML
+messages such as `invalid value for 'tab_width'` instead of the `invalid TOML
 config` prefix.
 
 ## Exit code 3: TOML v1.0.0 validation error

@@ -32,6 +32,166 @@ pub enum IndentStyle {
     Tab,
 }
 
+/// Indentation column width (`>= 1`) or `"tab"` (defer to `tab_width`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IndentSize {
+    /// Explicit column count (`>= 1`).
+    Spaces(usize),
+    /// Use `tab_width` (falling back to `2` if unset).
+    Tab,
+}
+
+impl Default for IndentSize {
+    fn default() -> Self {
+        Self::Spaces(2)
+    }
+}
+
+impl<'de> Deserialize<'de> for IndentSize {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct IndentSizeVisitor;
+
+        impl serde::de::Visitor<'_> for IndentSizeVisitor {
+            type Value = IndentSize;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a positive integer or \"tab\"")
+            }
+
+            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v < 1 {
+                    return Err(E::custom(format!(
+                        "expected a positive integer or \"tab\", got {v}"
+                    )));
+                }
+                usize::try_from(v)
+                    .map(IndentSize::Spaces)
+                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
+            }
+
+            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v < 1 {
+                    return Err(E::custom(format!(
+                        "expected a positive integer or \"tab\", got {v}"
+                    )));
+                }
+                usize::try_from(v)
+                    .map(IndentSize::Spaces)
+                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
+            }
+
+            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v == "tab" {
+                    Ok(IndentSize::Tab)
+                } else {
+                    Err(E::custom(format!(
+                        "expected a positive integer or \"tab\", got \"{v}\""
+                    )))
+                }
+            }
+        }
+
+        deserializer.deserialize_any(IndentSizeVisitor)
+    }
+}
+
+/// Maximum line length threshold (`>= 1`) or `"off"` to disable line-width wrapping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaxLineLength {
+    /// Wrap/expand lines exceeding this column count (`>= 1`).
+    Columns(usize),
+    /// Disable line-width wrapping thresholds and `skip_collapse_on_line_width`.
+    Off,
+}
+
+impl MaxLineLength {
+    /// Return the numeric column limit, or `None` when set to `"off"`.
+    pub fn as_limit(self) -> Option<usize> {
+        match self {
+            Self::Columns(n) => Some(n),
+            Self::Off => None,
+        }
+    }
+}
+
+impl Default for MaxLineLength {
+    fn default() -> Self {
+        Self::Columns(80)
+    }
+}
+
+impl<'de> Deserialize<'de> for MaxLineLength {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct MaxLineLengthVisitor;
+
+        impl serde::de::Visitor<'_> for MaxLineLengthVisitor {
+            type Value = MaxLineLength;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a positive integer or \"off\"")
+            }
+
+            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v < 1 {
+                    return Err(E::custom(format!(
+                        "expected a positive integer or \"off\", got {v}"
+                    )));
+                }
+                usize::try_from(v)
+                    .map(MaxLineLength::Columns)
+                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
+            }
+
+            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v < 1 {
+                    return Err(E::custom(format!(
+                        "expected a positive integer or \"off\", got {v}"
+                    )));
+                }
+                usize::try_from(v)
+                    .map(MaxLineLength::Columns)
+                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
+            }
+
+            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                if v == "off" {
+                    Ok(MaxLineLength::Off)
+                } else {
+                    Err(E::custom(format!(
+                        "expected a positive integer or \"off\", got \"{v}\""
+                    )))
+                }
+            }
+        }
+
+        deserializer.deserialize_any(MaxLineLengthVisitor)
+    }
+}
+
 /// Output line ending style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -160,10 +320,14 @@ pub struct Config {
     pub toml_version: TomlVersion,
     /// Indentation character (`space` or `tab`).
     pub indent_style: IndentStyle,
-    /// Columns per indentation level (spaces when `indent_style = space`, tab width otherwise).
-    pub indent_width: usize,
-    /// Target maximum line width before arrays and inline tables expand.
-    pub line_width: usize,
+    /// Indentation column count (`>= 1`) or `"tab"` (resolves from `tab_width`).
+    pub indent_size: IndentSize,
+    /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
+    pub tab_width: usize,
+    /// Target maximum line length before arrays and inline tables expand, or `"off"`.
+    pub max_line_length: MaxLineLength,
+    /// Whether `.editorconfig` files are discovered and applied.
+    pub respect_editorconfig: bool,
     /// Output line ending policy.
     pub end_of_line: EndOfLine,
     /// Whether non-empty output ends with a single newline.
@@ -188,7 +352,7 @@ pub struct Config {
     pub sort_inline_tables: bool,
     /// String comparison method used for sorting.
     pub sort_method: SortMethod,
-    /// Strip trailing spaces/tabs outside multiline strings (controlled via `.editorconfig`).
+    /// Strip trailing spaces/tabs outside multiline strings.
     pub trim_trailing_whitespace: bool,
     /// Key unquoting and quote-style normalization options (`[quote]`).
     pub quote: QuoteConfig,
@@ -204,7 +368,7 @@ pub struct Config {
     pub collapse_arrays_of_tables: bool,
     /// Whether empty leaf tables deeper than `table_depth` collapse into `name = {}`.
     pub collapse_empty_tables: bool,
-    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.
+    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.
     pub skip_collapse_on_line_width: bool,
     /// Whether tables containing only comments (no active keys) may collapse.
     pub collapse_commented_only_tables: bool,
@@ -213,13 +377,25 @@ pub struct Config {
     pub cli_overrides: PartialConfig,
 }
 
+impl Config {
+    /// Effective indentation column width: numeric `indent_size`, or `tab_width` when `"tab"`.
+    pub fn effective_indent_width(&self) -> usize {
+        match self.indent_size {
+            IndentSize::Spaces(n) => n,
+            IndentSize::Tab => self.tab_width,
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
             toml_version: TomlVersion::V1_1_0,
             indent_style: IndentStyle::Space,
-            indent_width: 2,
-            line_width: 80,
+            indent_size: IndentSize::Spaces(2),
+            tab_width: 2,
+            max_line_length: MaxLineLength::Columns(80),
+            respect_editorconfig: true,
             end_of_line: EndOfLine::Auto,
             insert_final_newline: true,
             array_trailing_comma: true,
@@ -252,8 +428,10 @@ impl Default for Config {
 pub struct PartialConfig {
     pub toml_version: Option<TomlVersion>,
     pub indent_style: Option<IndentStyle>,
-    pub indent_width: Option<usize>,
-    pub line_width: Option<usize>,
+    pub indent_size: Option<IndentSize>,
+    pub tab_width: Option<usize>,
+    pub max_line_length: Option<MaxLineLength>,
+    pub respect_editorconfig: Option<bool>,
     pub end_of_line: Option<EndOfLine>,
     pub insert_final_newline: Option<bool>,
     pub array_trailing_comma: Option<bool>,
@@ -290,8 +468,10 @@ impl PartialConfig {
     pub fn merge_from(&mut self, other: &PartialConfig) {
         merge_opt(&mut self.toml_version, &other.toml_version);
         merge_opt(&mut self.indent_style, &other.indent_style);
-        merge_opt(&mut self.indent_width, &other.indent_width);
-        merge_opt(&mut self.line_width, &other.line_width);
+        merge_opt(&mut self.indent_size, &other.indent_size);
+        merge_opt(&mut self.tab_width, &other.tab_width);
+        merge_opt(&mut self.max_line_length, &other.max_line_length);
+        merge_opt(&mut self.respect_editorconfig, &other.respect_editorconfig);
         merge_opt(&mut self.end_of_line, &other.end_of_line);
         merge_opt(&mut self.insert_final_newline, &other.insert_final_newline);
         merge_opt(&mut self.array_trailing_comma, &other.array_trailing_comma);
@@ -340,11 +520,17 @@ impl PartialConfig {
         if let Some(v) = self.indent_style {
             config.indent_style = v;
         }
-        if let Some(v) = self.indent_width {
-            config.indent_width = v;
+        if let Some(v) = self.indent_size {
+            config.indent_size = v;
         }
-        if let Some(v) = self.line_width {
-            config.line_width = v;
+        if let Some(v) = self.tab_width {
+            config.tab_width = v;
+        }
+        if let Some(v) = self.max_line_length {
+            config.max_line_length = v;
+        }
+        if let Some(v) = self.respect_editorconfig {
+            config.respect_editorconfig = v;
         }
         if let Some(v) = self.end_of_line {
             config.end_of_line = v;
@@ -450,30 +636,67 @@ pub fn resolve_config(
         None => std::env::current_dir().ok().map(|cwd| cwd.join("_.toml")),
     };
 
-    if explicit_config.is_none()
+    let xdg_cfg = if explicit_config.is_none()
         && let Some(xdg_path) = xdg_config_path()
         && xdg_path.is_file()
     {
-        let xdg = load_config_file(&xdg_path)?;
-        xdg.apply_to(&mut config);
-    }
+        Some(load_config_file(&xdg_path)?)
+    } else {
+        None
+    };
 
-    if let Some(path) = discovery_path.as_deref() {
-        let ec = resolve_editorconfig(path)?;
-        ec.apply_to(&mut config);
-    }
-
-    if let Some(explicit) = explicit_config {
-        let explicit_cfg = load_config_file(explicit)?;
-        explicit_cfg.apply_to(&mut config);
+    let layer_cfg = if let Some(explicit) = explicit_config {
+        Some(load_config_file(explicit)?)
     } else if let Some(path) = discovery_path.as_deref()
         && let Some(project_path) = find_project_config(path)
     {
-        let project_cfg = load_config_file(&project_path)?;
-        project_cfg.apply_to(&mut config);
+        Some(load_config_file(&project_path)?)
+    } else {
+        None
+    };
+
+    // Resolve `respect_editorconfig` across defaults -> XDG -> project (or explicit) -> CLI
+    // before `.editorconfig` is applied, so disabling it discards all `.editorconfig` keys.
+    let mut respect_editorconfig = true;
+    if let Some(v) = xdg_cfg.as_ref().and_then(|c| c.respect_editorconfig) {
+        respect_editorconfig = v;
+    }
+    if let Some(v) = layer_cfg.as_ref().and_then(|c| c.respect_editorconfig) {
+        respect_editorconfig = v;
+    }
+    if let Some(v) = cli_overrides.respect_editorconfig {
+        respect_editorconfig = v;
     }
 
+    let ec_cfg = if respect_editorconfig && let Some(path) = discovery_path.as_deref() {
+        Some(resolve_editorconfig(path)?)
+    } else {
+        None
+    };
+
+    if let Some(ref xdg) = xdg_cfg {
+        xdg.apply_to(&mut config);
+    }
+    if let Some(ref ec) = ec_cfg {
+        ec.apply_to(&mut config);
+    }
+    if let Some(ref layer) = layer_cfg {
+        layer.apply_to(&mut config);
+    }
     cli_overrides.apply_to(&mut config);
+    config.respect_editorconfig = respect_editorconfig;
+
+    let tab_width_set = xdg_cfg.as_ref().is_some_and(|c| c.tab_width.is_some())
+        || ec_cfg.as_ref().is_some_and(|c| c.tab_width.is_some())
+        || layer_cfg.as_ref().is_some_and(|c| c.tab_width.is_some())
+        || cli_overrides.tab_width.is_some();
+    if !tab_width_set {
+        config.tab_width = match config.indent_size {
+            IndentSize::Spaces(n) => n,
+            IndentSize::Tab => 2,
+        };
+    }
+
     config.cli_overrides = cli_overrides.clone();
     Ok(config)
 }
@@ -559,20 +782,31 @@ struct RawConfig {
         schemars(with = "IndentStyle", extend("default" = "space"))
     )]
     indent_style: Option<IndentStyle>,
-    /// Columns per indentation level (spaces when `indent_style = "space"`, tab width otherwise).
+    /// Columns per indentation level, or `"tab"` to use `tab_width`.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(schema_with = "indent_size_schema", extend("default" = 2))
+    )]
+    indent_size: Option<IndentSize>,
+    /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
     #[serde(default)]
     #[cfg_attr(
         test,
         schemars(with = "usize", range(min = 1), extend("default" = 2))
     )]
-    indent_width: Option<usize>,
-    /// Target maximum line width before arrays and inline tables expand.
+    tab_width: Option<usize>,
+    /// Target maximum line length before arrays and inline tables expand, or `"off"` to disable wrapping.
     #[serde(default)]
     #[cfg_attr(
         test,
-        schemars(with = "usize", range(min = 1), extend("default" = 80))
+        schemars(schema_with = "max_line_length_schema", extend("default" = 80))
     )]
-    line_width: Option<usize>,
+    max_line_length: Option<MaxLineLength>,
+    /// Whether `.editorconfig` files are discovered and applied.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    respect_editorconfig: Option<bool>,
     /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
     #[serde(default)]
     #[cfg_attr(
@@ -584,6 +818,10 @@ struct RawConfig {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
     insert_final_newline: Option<bool>,
+    /// Strip trailing spaces/tabs outside multiline strings.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    trim_trailing_whitespace: Option<bool>,
     /// Whether multiline arrays include a trailing comma on the last element.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
@@ -645,7 +883,7 @@ struct RawConfig {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
     collapse_empty_tables: Option<bool>,
-    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `line_width`.
+    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
     skip_collapse_on_line_width: Option<bool>,
@@ -769,6 +1007,26 @@ struct RawArrayOfTablesRule {
 }
 
 #[cfg(test)]
+fn indent_size_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "const": "tab" }
+        ]
+    })
+}
+
+#[cfg(test)]
+fn max_line_length_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "const": "off" }
+        ]
+    })
+}
+
+#[cfg(test)]
 fn non_empty_string_array_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
     schemars::json_schema!({
         "type": "array",
@@ -845,13 +1103,9 @@ fn prefix_error_keys(msg: &str, prefix: &str) -> String {
 
 impl RawConfig {
     fn into_partial(self, source: Option<&Path>) -> Result<PartialConfig, ConfigError> {
-        let indent_width = self
-            .indent_width
-            .map(|v| require_positive(source, "indent_width", v))
-            .transpose()?;
-        let line_width = self
-            .line_width
-            .map(|v| require_positive(source, "line_width", v))
+        let tab_width = self
+            .tab_width
+            .map(|v| require_positive(source, "tab_width", v))
             .transpose()?;
         let expand_tables = self
             .expand_tables
@@ -880,8 +1134,10 @@ impl RawConfig {
         Ok(PartialConfig {
             toml_version: self.toml_version,
             indent_style: self.indent_style,
-            indent_width,
-            line_width,
+            indent_size: self.indent_size,
+            tab_width,
+            max_line_length: self.max_line_length,
+            respect_editorconfig: self.respect_editorconfig,
             end_of_line: self.end_of_line,
             insert_final_newline: self.insert_final_newline,
             array_trailing_comma: self.array_trailing_comma,
@@ -894,7 +1150,7 @@ impl RawConfig {
             sort_arrays: self.sort_arrays,
             sort_inline_tables: self.sort_inline_tables,
             sort_method: self.sort_method,
-            trim_trailing_whitespace: None,
+            trim_trailing_whitespace: self.trim_trailing_whitespace,
             quote_keys,
             quote_style,
             sort_array_of_tables,
@@ -1164,10 +1420,13 @@ mod tests {
         let expected_top_level = [
             "toml_version",
             "indent_style",
-            "indent_width",
-            "line_width",
+            "indent_size",
+            "tab_width",
+            "max_line_length",
+            "respect_editorconfig",
             "end_of_line",
             "insert_final_newline",
+            "trim_trailing_whitespace",
             "array_trailing_comma",
             "table_blank_lines",
             "allowed_blank_lines",
@@ -1198,7 +1457,8 @@ mod tests {
                 "missing description on {key}"
             );
         }
-        assert!(!props.contains_key("trim_trailing_whitespace"));
+        assert!(!props.contains_key("indent_width"));
+        assert!(!props.contains_key("line_width"));
         assert!(!props.contains_key("cli_overrides"));
 
         // Verify defaults match Config::default()
@@ -1207,18 +1467,39 @@ mod tests {
         assert_eq!(defaults.toml_version, TomlVersion::V1_1_0);
         assert_eq!(props["indent_style"]["default"], json!("space"));
         assert_eq!(defaults.indent_style, IndentStyle::Space);
+        assert_eq!(props["indent_size"]["default"], json!(2));
+        assert_eq!(defaults.indent_size, IndentSize::Spaces(2));
         assert_eq!(
-            props["indent_width"]["default"],
-            json!(defaults.indent_width)
+            props["indent_size"]["oneOf"],
+            json!([
+                { "type": "integer", "minimum": 1 },
+                { "const": "tab" }
+            ])
         );
-        assert_eq!(props["indent_width"]["minimum"], json!(1));
-        assert_eq!(props["line_width"]["default"], json!(defaults.line_width));
-        assert_eq!(props["line_width"]["minimum"], json!(1));
+        assert_eq!(props["tab_width"]["default"], json!(defaults.tab_width));
+        assert_eq!(props["tab_width"]["minimum"], json!(1));
+        assert_eq!(props["max_line_length"]["default"], json!(80));
+        assert_eq!(defaults.max_line_length, MaxLineLength::Columns(80));
+        assert_eq!(
+            props["max_line_length"]["oneOf"],
+            json!([
+                { "type": "integer", "minimum": 1 },
+                { "const": "off" }
+            ])
+        );
+        assert_eq!(
+            props["respect_editorconfig"]["default"],
+            json!(defaults.respect_editorconfig)
+        );
         assert_eq!(props["end_of_line"]["default"], json!("auto"));
         assert_eq!(defaults.end_of_line, EndOfLine::Auto);
         assert_eq!(
             props["insert_final_newline"]["default"],
             json!(defaults.insert_final_newline)
+        );
+        assert_eq!(
+            props["trim_trailing_whitespace"]["default"],
+            json!(defaults.trim_trailing_whitespace)
         );
         assert_eq!(
             props["array_trailing_comma"]["default"],
@@ -1343,16 +1624,48 @@ mod tests {
     }
 
     #[test]
-    fn rejects_editorconfig_only_trim_trailing_whitespace_and_preserves_nested_keys() {
-        let err = parse_config_str("trim_trailing_whitespace = true\n", None).unwrap_err();
-        assert!(
-            err.to_string().contains("trim_trailing_whitespace"),
-            "unexpected error: {err}"
+    fn accepts_editorconfig_parity_keys_and_rejects_obsolete_or_invalid_values() {
+        let parsed = parse_config_str(
+            "\
+indent_size = \"tab\"
+tab_width = 4
+max_line_length = \"off\"
+trim_trailing_whitespace = true
+respect_editorconfig = false
+",
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.indent_size, Some(IndentSize::Tab));
+        assert_eq!(parsed.tab_width, Some(4));
+        assert_eq!(parsed.max_line_length, Some(MaxLineLength::Off));
+        assert_eq!(parsed.trim_trailing_whitespace, Some(true));
+        assert_eq!(parsed.respect_editorconfig, Some(false));
+
+        let parsed_num =
+            parse_config_str("indent_size = 4\nmax_line_length = 120\n", None).unwrap();
+        assert_eq!(parsed_num.indent_size, Some(IndentSize::Spaces(4)));
+        assert_eq!(
+            parsed_num.max_line_length,
+            Some(MaxLineLength::Columns(120))
         );
 
         let neg_cases = [
-            ("indent_width = -1\n", "indent_width"),
-            ("line_width = -1\n", "line_width"),
+            ("indent_width = 2\n", "indent_width"),
+            ("line_width = 80\n", "line_width"),
+            ("indent_size = 0\n", "indent_size"),
+            ("indent_size = -1\n", "indent_size"),
+            ("indent_size = \"space\"\n", "indent_size"),
+            ("tab_width = 0\n", "tab_width"),
+            ("tab_width = -1\n", "tab_width"),
+            ("max_line_length = 0\n", "max_line_length"),
+            ("max_line_length = -1\n", "max_line_length"),
+            ("max_line_length = \"none\"\n", "max_line_length"),
+            (
+                "trim_trailing_whitespace = \"yes\"\n",
+                "trim_trailing_whitespace",
+            ),
+            ("respect_editorconfig = \"yes\"\n", "respect_editorconfig"),
             ("[quote]\nunknown = true\n", "quote.unknown"),
             ("[quote]\nkeys = \"bad\"\n", "quote.keys"),
             ("[quote]\nstyle = \"bad\"\n", "quote.style"),
