@@ -13,13 +13,16 @@ jobs:
           persist-credentials: false
       - env:
           GITHUB_TOKEN: ${{ secrets.token }}
+          TARGET: ${{ matrix.target }}
         if: ${{ !inputs.snapshot }}
         name: Build release shard
         uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
         with:
           args: release --split --targets ${{ matrix.target }}
           auto-install: true
-      - if: ${{ inputs.snapshot }}
+      - env:
+          TARGET: ${{ matrix.target }}
+        if: ${{ inputs.snapshot }}
         name: Build snapshot shard
         uses: tj-smith47/anodizer-action@09022db0914a6069a7d515e21aee25bc53bdf018 # v1.23.5
         with:
