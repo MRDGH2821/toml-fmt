@@ -106,10 +106,7 @@ local spelling = new Group {
 
 local formatting = new Group {
   steps {
-    // Builtins.bun_fmt sets its own exclude list, which overrides Group.exclude in hk.
-    ["bun-fmt"] = (Builtins.bun_fmt) {
-      exclude = Builtins.bun_fmt.exclude + List(generated_cli_doc)
-    }
+    ["bun-fmt"] = Builtins.bun_fmt
   }
 }
 
