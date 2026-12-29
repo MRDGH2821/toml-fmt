@@ -28,8 +28,6 @@ Verify the binary is on your `PATH`:
 toml-fmt --version
 ```
 
-You should see `toml-fmt 0.1.2`.
-
 ## 2. Create a sample file
 
 Create `sample.toml` with inconsistent spacing and a nested table header:
