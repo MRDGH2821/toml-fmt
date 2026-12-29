@@ -280,6 +280,22 @@ struct Cli {
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_commented_only_tables: Option<bool>,
 
+    /// Expand eligible inline tables into `[table]` headers (default: false).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    expand_inline_tables: Option<bool>,
+
+    /// Expand empty `{}` inline tables into empty `[name]` headers (default: false).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    expand_empty_inline_tables: Option<bool>,
+
+    /// Recurse nested inline tables while they remain eligible to expand (default: true).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    expand_nested_inline_tables: Option<bool>,
+
+    /// Expand inline tables matched by `--expand-tables` while `--expand-inline-tables` is false (default: false).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    expand_explicit_inline_tables: Option<bool>,
+
     /// Sort keys inside tables (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     sort_keys: Option<bool>,
@@ -354,6 +370,10 @@ impl Cli {
             align_comments: self.align_comments,
             expand_table_depth: self.expand_table_depth,
             expand_tables,
+            expand_inline_tables: self.expand_inline_tables,
+            expand_empty_inline_tables: self.expand_empty_inline_tables,
+            expand_nested_inline_tables: self.expand_nested_inline_tables,
+            expand_explicit_inline_tables: self.expand_explicit_inline_tables,
             collapse_table_depth: self.collapse_table_depth,
             collapse_tables,
             collapse_arrays_of_tables: self.collapse_arrays_of_tables,

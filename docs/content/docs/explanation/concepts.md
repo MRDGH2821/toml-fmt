@@ -30,7 +30,8 @@ When you set `expand.table_depth` and/or `collapse.table_depth`
   elements, and parents that still contain child tables, remain explicit
   headers.
 - **Table Expansion** converts dotted keys whose path depth is at or within
-  `expand.table_depth` back into explicit `[table]` headers.
+  `expand.table_depth` back into explicit `[table]` headers. When
+  `expand.inline_tables` is true, eligible inline tables expand the same way.
 - When `expand.table_depth < collapse.table_depth`, depths between them are
   preserved as written.
 

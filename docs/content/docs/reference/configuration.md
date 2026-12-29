@@ -130,6 +130,10 @@ Each key is a single non-empty path or glob pattern:
 | Key                                | Type    | Default | Valid values / constraints                                                                                                             |
 | ---------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `expand.table_depth`               | integer | unset   | Non-negative integer (`>= 0`). Expand dotted keys at or below this depth into `[table]` headers.                                       |
+| `expand.inline_tables`             | boolean | `false` | Expand eligible inline tables into `[table]` headers. Inline tables inside arrays stay inline.                                         |
+| `expand.empty_inline_tables`       | boolean | `false` | Expand empty `{}` inline tables into empty `[name]` headers. Still subject to `collapse.empty_tables`.                                 |
+| `expand.nested_inline_tables`      | boolean | `true`  | Recurse nested inline tables while they remain eligible. When `false`, only a root inline table expands.                               |
+| `expand.explicit_inline_tables`    | boolean | `false` | Expand inline tables matched by `expand.tables` while `expand.inline_tables` is `false`.                                               |
 | `collapse.table_depth`             | integer | unset   | Non-negative integer (`>= 0`). Collapse tables deeper than this depth into dotted keys. Must be `>= expand.table_depth` when both set. |
 | `collapse.arrays_of_tables`        | boolean | `false` | Fold `[[...]]` deeper than `collapse.table_depth` into inline-table arrays.                                                            |
 | `collapse.empty_tables`            | boolean | `true`  | Fold empty leaf tables deeper than `collapse.table_depth` into `name = {}`.                                                            |
@@ -143,6 +147,10 @@ Inside `[override."<path-or-glob>"]`, `[override."...".expand]` and
 | ----------------- | ---------------- | --------------------------------------------------------- |
 | `expand.tables`   | array of strings | Valid TOML key paths always emitted as `[table]` headers. |
 | `collapse.tables` | array of strings | Valid TOML key paths always collapsed into dotted keys.   |
+
+`expand.inline_tables`, `expand.empty_inline_tables`,
+`expand.nested_inline_tables`, and `expand.explicit_inline_tables` are accepted
+in `[default.expand]`, bare `[expand]`, and `[override."...".expand]`.
 
 `expand.tables` and `collapse.tables` are disallowed in `[default]` and bare
 top-level shorthand (exit code `3`).

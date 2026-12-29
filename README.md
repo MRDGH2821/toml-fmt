@@ -106,6 +106,10 @@ apply, existing table/dotted-key shapes are preserved. When both depths are set,
 | Config key                         | CLI flag                             | Default | Notes                                                                           |
 | ---------------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------- |
 | `expand.table_depth`               | `--expand-table-depth`               | unset   | Expand dotted keys at or below this depth into `[table]` headers                |
+| `expand.inline_tables`             | `--expand-inline-tables`             | `false` | Expand eligible inline tables into `[table]` headers                            |
+| `expand.empty_inline_tables`       | `--expand-empty-inline-tables`       | `false` | Expand empty `{}` inline tables into empty `[name]` headers                     |
+| `expand.nested_inline_tables`      | `--expand-nested-inline-tables`      | `true`  | Recurse nested inline tables while they remain eligible to expand               |
+| `expand.explicit_inline_tables`    | `--expand-explicit-inline-tables`    | `false` | Expand `expand.tables` inline tables while `expand.inline_tables` is false      |
 | `collapse.table_depth`             | `--collapse-table-depth`             | unset   | Collapse tables deeper than this depth into dotted keys                         |
 | `collapse.arrays_of_tables`        | `--collapse-arrays-of-tables`        | `false` | Fold `[[...]]` beyond `collapse.table_depth` into inline-table arrays           |
 | `collapse.empty_tables`            | `--collapse-empty-tables`            | `true`  | Fold empty leaf tables beyond `collapse.table_depth` into `name = {}`           |
@@ -208,10 +212,12 @@ the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
-`collapse.tables`, `collapse.arrays_of_tables`, `collapse.empty_tables`,
-`collapse.skip_on_max_line_length`, `collapse.commented_only_tables`,
-`quote.keys`, `quote.style`, `disable-file`, and `disable`. Explicit CLI
-flags override matching directive settings.
+`collapse.tables`, `expand.inline_tables`, `collapse.arrays_of_tables`,
+`collapse.empty_tables`, `collapse.skip_on_max_line_length`,
+`collapse.commented_only_tables`, `quote.keys`, `quote.style`, `disable-file`,
+and `disable`. Explicit CLI flags override matching directive settings.
+`expand.empty_inline_tables`, `expand.nested_inline_tables`, and
+`expand.explicit_inline_tables` are Disable Mask names only.
 
 `disable-file = ["sort_keys", "quote.style"]` in the leading comment block before
 the first TOML content token applies a **Disable Mask** to the whole

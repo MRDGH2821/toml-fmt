@@ -310,6 +310,7 @@ x = 1
         expand: ExpandConfig {
             table_depth: Some(3),
             tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(3),
@@ -1767,5 +1768,132 @@ zeta = [{ k = \"z\" }]
 first = \"one\"
 \"second\" = \"two\"
 "
+    );
+}
+
+#[test]
+fn expand_inline_tables_directive_is_overridden_by_cli_and_beaten_by_disable_mask() {
+    let input = "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools]
+rust = { version = \"1\" }
+";
+    assert_eq!(
+        assert_idempotent(input, &Config::default()),
+        "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools.rust]
+version = \"1\"
+"
+    );
+
+    let dir = temp_dir("inline-cli");
+    let xdg = temp_dir("inline-cli-xdg");
+    let file = dir.write("sample.toml", input);
+    let cli_out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--expand-inline-tables=false"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_eq!(cli_out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&cli_out.stdout),
+        "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools]
+rust = { version = \"1\" }
+"
+    );
+
+    let disabled = "\
+# toml-fmt: disable-file = [\"expand.inline_tables\"]
+
+[tools]
+rust = { version = \"1\" }
+";
+    let disabled_cfg = Config {
+        expand: ExpandConfig {
+            table_depth: Some(2),
+            inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(2),
+            ..CollapseConfig::default()
+        },
+        cli_overrides: PartialConfig {
+            expand_table_depth: Some(2),
+            collapse_table_depth: Some(2),
+            expand_inline_tables: Some(true),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(assert_idempotent(disabled, &disabled_cfg), disabled);
+
+    let node_disabled = "\
+[tools]
+# toml-fmt: disable = [\"expand.inline_tables\"]
+rust = { version = \"1\" }
+node = { version = \"20\" }
+";
+    assert_eq!(
+        assert_idempotent(node_disabled, &disabled_cfg),
+        "\
+[tools]
+# toml-fmt: disable = [\"expand.inline_tables\"]
+rust = { version = \"1\" }
+
+[tools.node]
+version = \"20\"
+"
+    );
+}
+
+#[test]
+fn edge_inline_table_booleans_are_disable_mask_only() {
+    for key in [
+        "expand.empty_inline_tables",
+        "expand.nested_inline_tables",
+        "expand.explicit_inline_tables",
+    ] {
+        let input = format!("# toml-fmt: {key} = true\n\na = 1\n");
+        let err = format(&input, &Config::default(), &FileContext::default())
+            .expect_err("edge inline-table booleans are not settable directives");
+        assert!(
+            err.to_string().contains(key),
+            "expected error mentioning {key}, got: {err}"
+        );
+
+        let mask = format!("# toml-fmt: disable-file = [\"{key}\"]\n\na = 1\n");
+        assert_eq!(assert_idempotent(&mask, &Config::default()), mask);
+    }
+
+    let empty_disabled = "\
+# toml-fmt: disable-file = [\"expand.empty_inline_tables\"]
+
+[tools]
+empty = {}
+";
+    let empty_cfg = Config {
+        expand: ExpandConfig {
+            table_depth: Some(2),
+            inline_tables: true,
+            empty_inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(2),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(empty_disabled, &empty_cfg),
+        empty_disabled
     );
 }

@@ -37,6 +37,10 @@ pub(crate) enum FormatterOption {
     CollapseEmptyTables,
     SkipCollapseOnMaxLineLength,
     CollapseCommentedOnlyTables,
+    ExpandInlineTables,
+    ExpandEmptyInlineTables,
+    ExpandNestedInlineTables,
+    ExpandExplicitInlineTables,
     SortKeys,
     SortTables,
     SortArrays,
@@ -48,7 +52,7 @@ pub(crate) enum FormatterOption {
 }
 
 impl FormatterOption {
-    const COUNT: u32 = 27;
+    const COUNT: u32 = 31;
 
     const ALL: [FormatterOption; Self::COUNT as usize] = [
         Self::IndentStyle,
@@ -70,6 +74,10 @@ impl FormatterOption {
         Self::CollapseEmptyTables,
         Self::SkipCollapseOnMaxLineLength,
         Self::CollapseCommentedOnlyTables,
+        Self::ExpandInlineTables,
+        Self::ExpandEmptyInlineTables,
+        Self::ExpandNestedInlineTables,
+        Self::ExpandExplicitInlineTables,
         Self::SortKeys,
         Self::SortTables,
         Self::SortArrays,
@@ -105,6 +113,10 @@ impl FormatterOption {
             "collapse.empty_tables" => Self::CollapseEmptyTables,
             "collapse.skip_on_max_line_length" => Self::SkipCollapseOnMaxLineLength,
             "collapse.commented_only_tables" => Self::CollapseCommentedOnlyTables,
+            "expand.inline_tables" => Self::ExpandInlineTables,
+            "expand.empty_inline_tables" => Self::ExpandEmptyInlineTables,
+            "expand.nested_inline_tables" => Self::ExpandNestedInlineTables,
+            "expand.explicit_inline_tables" => Self::ExpandExplicitInlineTables,
             "sort_keys" => Self::SortKeys,
             "sort_tables" => Self::SortTables,
             "sort_arrays" => Self::SortArrays,
@@ -188,6 +200,7 @@ pub(crate) struct Directive {
     pub expand_table_depth: Option<usize>,
     pub collapse_table_depth: Option<usize>,
     pub expand_tables: Option<Vec<String>>,
+    pub expand_inline_tables: Option<bool>,
     pub collapse_tables: Option<Vec<String>>,
     pub collapse_arrays_of_tables: Option<bool>,
     pub collapse_empty_tables: Option<bool>,
@@ -210,6 +223,7 @@ impl Directive {
         merge_opt(&mut self.quote_keys, &other.quote_keys);
         merge_opt(&mut self.quote_style, &other.quote_style);
         merge_opt(&mut self.expand_table_depth, &other.expand_table_depth);
+        merge_opt(&mut self.expand_inline_tables, &other.expand_inline_tables);
         merge_opt(&mut self.collapse_table_depth, &other.collapse_table_depth);
         for (dst, src) in [
             (&mut self.expand_tables, &other.expand_tables),
@@ -317,6 +331,11 @@ impl DocumentDirectives {
             && cli.expand_table_depth.is_none()
         {
             effective.expand.table_depth = Some(depth);
+        }
+        if let Some(v) = self.doc.expand_inline_tables
+            && cli.expand_inline_tables.is_none()
+        {
+            effective.expand.inline_tables = v;
         }
         if let Some(depth) = self.doc.collapse_table_depth
             && cli.collapse_table_depth.is_none()
@@ -799,6 +818,9 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
                         }
                         "tables" => {
                             dir.expand_tables = Some(parse_key_path_list(&full_key, sub_val)?);
+                        }
+                        "inline_tables" => {
+                            dir.expand_inline_tables = Some(expect_bool(&full_key, sub_val)?);
                         }
                         _ => {
                             return Err(format!("unknown directive key '{full_key}'"));

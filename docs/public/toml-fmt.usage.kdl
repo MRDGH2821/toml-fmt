@@ -109,6 +109,18 @@ flag --skip-collapse-on-max-line-length help="Skip collapsing a table if any col
 flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
+flag --expand-inline-tables help="Expand eligible inline tables into `[table]` headers (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-empty-inline-tables help="Expand empty `{}` inline tables into empty `[name]` headers (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-nested-inline-tables help="Recurse nested inline tables while they remain eligible to expand (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-explicit-inline-tables help="Expand inline tables matched by `--expand-tables` while `--expand-inline-tables` is false (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
 flag --sort-keys help="Sort keys inside tables (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }

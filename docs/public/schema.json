@@ -141,6 +141,26 @@
           "additionalProperties": false,
           "description": "Table expansion options (`[default.expand]`).",
           "properties": {
+            "empty_inline_tables": {
+              "default": false,
+              "description": "Whether empty `{}` inline tables expand into empty `[name]` headers.",
+              "type": "boolean"
+            },
+            "explicit_inline_tables": {
+              "default": false,
+              "description": "Whether `expand.tables` paths expand inline tables while `inline_tables` is false.",
+              "type": "boolean"
+            },
+            "inline_tables": {
+              "default": false,
+              "description": "Whether eligible inline tables expand into `[table]` headers.",
+              "type": "boolean"
+            },
+            "nested_inline_tables": {
+              "default": true,
+              "description": "Whether nested inline tables recurse while still eligible to expand.",
+              "type": "boolean"
+            },
             "table_depth": {
               "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
               "examples": [0, 1, 2],
@@ -421,6 +441,26 @@
       "additionalProperties": false,
       "description": "Table expansion options (`[expand]`).",
       "properties": {
+        "empty_inline_tables": {
+          "default": false,
+          "description": "Whether empty `{}` inline tables expand into empty `[name]` headers.",
+          "type": "boolean"
+        },
+        "explicit_inline_tables": {
+          "default": false,
+          "description": "Whether `expand.tables` paths expand inline tables while `inline_tables` is false.",
+          "type": "boolean"
+        },
+        "inline_tables": {
+          "default": false,
+          "description": "Whether eligible inline tables expand into `[table]` headers.",
+          "type": "boolean"
+        },
+        "nested_inline_tables": {
+          "default": true,
+          "description": "Whether nested inline tables recurse while still eligible to expand.",
+          "type": "boolean"
+        },
         "table_depth": {
           "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
           "examples": [0, 1, 2],
@@ -571,6 +611,26 @@
             "additionalProperties": false,
             "description": "Table expansion options.",
             "properties": {
+              "empty_inline_tables": {
+                "default": false,
+                "description": "Whether empty `{}` inline tables expand into empty `[name]` headers.",
+                "type": "boolean"
+              },
+              "explicit_inline_tables": {
+                "default": false,
+                "description": "Whether `expand.tables` paths expand inline tables while `inline_tables` is false.",
+                "type": "boolean"
+              },
+              "inline_tables": {
+                "default": false,
+                "description": "Whether eligible inline tables expand into `[table]` headers.",
+                "type": "boolean"
+              },
+              "nested_inline_tables": {
+                "default": true,
+                "description": "Whether nested inline tables recurse while still eligible to expand.",
+                "type": "boolean"
+              },
               "table_depth": {
                 "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
                 "examples": [0, 1, 2],

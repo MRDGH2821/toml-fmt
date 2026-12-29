@@ -80,6 +80,14 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Expand dotted keys up to this Table Depth (0 is root, [a] is 1, [a.b] is 2).
 # Unset by default (preserves source shape); for example:
 # table_depth = 2
+# Expand eligible inline tables into [table] headers.
+# inline_tables = false
+# Expand empty {} inline tables into empty [name] headers.
+# empty_inline_tables = false
+# Recurse nested inline tables while they remain eligible to expand.
+# nested_inline_tables = true
+# Expand inline tables matched by expand.tables while inline_tables is false.
+# explicit_inline_tables = false
 
 # Table collapse options.
 # [default.collapse]
@@ -234,6 +242,10 @@ mod tests {
             "sort_inline_tables",
             "sort_method",
             "table_depth",
+            "inline_tables",
+            "empty_inline_tables",
+            "nested_inline_tables",
+            "explicit_inline_tables",
             "arrays_of_tables",
             "empty_tables",
             "skip_on_max_line_length",
@@ -305,6 +317,22 @@ mod tests {
         assert_eq!(parsed.align_comments, Some(defaults.align_comments));
         assert_eq!(parsed.expand_table_depth, Some(2));
         assert_eq!(parsed.expand_tables, None);
+        assert_eq!(
+            parsed.expand_inline_tables,
+            Some(defaults.expand.inline_tables)
+        );
+        assert_eq!(
+            parsed.expand_empty_inline_tables,
+            Some(defaults.expand.empty_inline_tables)
+        );
+        assert_eq!(
+            parsed.expand_nested_inline_tables,
+            Some(defaults.expand.nested_inline_tables)
+        );
+        assert_eq!(
+            parsed.expand_explicit_inline_tables,
+            Some(defaults.expand.explicit_inline_tables)
+        );
         assert_eq!(parsed.collapse_table_depth, Some(2));
         assert_eq!(parsed.collapse_tables, None);
         assert_eq!(

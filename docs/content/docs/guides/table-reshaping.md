@@ -91,6 +91,43 @@ wins. A deeper match always beats a shallower ancestor, and across matching
 overrides or config layers, later overrides / higher layers break exact
 same-path ties.
 
+## Expand inline tables
+
+Inline tables stay inline unless you opt in. Set `expand.inline_tables = true`
+together with `expand.table_depth` or an `expand.tables` path:
+
+```toml
+[expand]
+table_depth = 2
+inline_tables = true
+```
+
+Given:
+
+```toml
+[tools]
+rust = { components = ["clippy", "rustfmt"], mr_boxington = true, version = "1.101.0" }
+```
+
+`toml-fmt` emits `[tools.rust]`. Inline tables inside arrays stay inline.
+Expanded headers move after any remaining direct keys in the parent table.
+
+- `expand.empty_inline_tables` (default `false`) expands `{}` into an empty
+  `[name]` header. An empty header deeper than `collapse.table_depth` still
+  folds back to `{}` when `collapse.empty_tables` is true.
+- `expand.nested_inline_tables` (default `true`) recurses nested inline tables
+  while they stay eligible. When `false`, a root inline table such as
+  `a = { b = { c = 1 } }` becomes `[a]` with `b` left inline. An inline table
+  that already sits under a `[table]` header stays inline unless `expand.tables`
+  selects it, so that outer-only result stays stable on the next format.
+- `expand.explicit_inline_tables` (default `false`) lets an `expand.tables`
+  path expand an inline table while `expand.inline_tables` is `false`.
+
+`# toml-fmt: expand.inline_tables = true` is a soft Comment Directive.
+`--expand-inline-tables` overrides it. Listing `expand.inline_tables` in
+`disable-file` or `disable` beats the CLI flag. The other three inline-table
+booleans are Disable Mask names only.
+
 ## Control edge cases
 
 Configure the four edge-case options under `[collapse]` in

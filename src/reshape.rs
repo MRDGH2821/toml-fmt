@@ -248,6 +248,75 @@ impl ReshapeRules {
         }
         false
     }
+
+    /// Return true when `expand.tables` (not merely `expand.table_depth`) selects `path`.
+    fn matched_by_expand_tables(
+        &self,
+        path: &[String],
+        scope_path: &[ScopeStep],
+        directives: &DocumentDirectives,
+        cli: &PartialConfig,
+    ) -> bool {
+        self.list_decision(path, scope_path, directives, cli) == Some(false)
+    }
+
+    fn list_decision(
+        &self,
+        path: &[String],
+        scope_path: &[ScopeStep],
+        directives: &DocumentDirectives,
+        cli: &PartialConfig,
+    ) -> Option<bool> {
+        let dir = directives.effective_table_directive(scope_path);
+        let collapse_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables);
+        let expand_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables);
+
+        let cli_collapse = if collapse_ok {
+            cli.collapse_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        let cli_expand = if expand_ok {
+            cli.expand_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
+            return Some(decision);
+        }
+
+        let dir_collapse = if collapse_ok {
+            dir.collapse_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        let dir_expand = if expand_ok {
+            dir.expand_tables.as_deref().unwrap_or(&[])
+        } else {
+            &[]
+        };
+        if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
+            return Some(decision);
+        }
+
+        let mut best: Option<(usize, u32, bool)> = None;
+        for rule in &self.table_rules {
+            if (rule.collapse && !collapse_ok) || (!rule.collapse && !expand_ok) {
+                continue;
+            }
+            let depth = rule.segments.len();
+            if depth == 0 || depth > path.len() || path[..depth] != rule.segments[..] {
+                continue;
+            }
+            let candidate = (depth, rule.rank, rule.collapse);
+            if best.is_none_or(|b| candidate > b) {
+                best = Some(candidate);
+            }
+        }
+        best.map(|(_, _, collapse)| collapse)
+    }
 }
 
 fn eval_depth_pair(
@@ -1175,6 +1244,35 @@ fn expand_children(
         scope_path.pop();
     }
 
+    let inline_keys: Vec<String> = table
+        .iter()
+        .filter_map(|(k, item)| match item {
+            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
+            _ => None,
+        })
+        .collect();
+    for key_str in inline_keys {
+        table_path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
+        if !directives.is_all_disabled(scope_path)
+            && expand_inline_table_at(
+                table,
+                &key_str,
+                table_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+                true,
+                expanded_paths,
+            )
+        {
+            newly_expanded.push(key_str);
+        }
+        table_path.pop();
+        scope_path.pop();
+    }
+
     if !newly_expanded.is_empty()
         && !is_root
         && !has_direct_entries(table)
@@ -1269,6 +1367,328 @@ fn renumber_positions(
         }
         table_path.pop();
     }
+}
+
+fn resolve_expand_flag(
+    scope_path: &[ScopeStep],
+    directives: &DocumentDirectives,
+    opt: FormatterOption,
+    cli: Option<bool>,
+    configured: bool,
+    disabled_value: bool,
+) -> bool {
+    if directives.option_disabled(scope_path, opt) {
+        disabled_value
+    } else {
+        cli.unwrap_or(configured)
+    }
+}
+
+fn resolve_inline_tables(
+    scope_path: &[ScopeStep],
+    config: &Config,
+    directives: &DocumentDirectives,
+) -> bool {
+    if directives.option_disabled(scope_path, FormatterOption::ExpandInlineTables) {
+        return false;
+    }
+    if let Some(v) = config.cli_overrides.expand_inline_tables {
+        return v;
+    }
+    directives
+        .effective_entry_directive(scope_path)
+        .expand_inline_tables
+        .unwrap_or(config.expand.inline_tables)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_inline_table_at(
+    parent: &mut Table,
+    key_str: &str,
+    table_path: &[String],
+    scope_path: &[ScopeStep],
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+    allow_nested: bool,
+    expanded_paths: &mut Vec<Vec<String>>,
+) -> bool {
+    let Some(Item::Value(Value::InlineTable(inline))) = parent.get(key_str) else {
+        return false;
+    };
+    let is_empty = inline.is_empty();
+    let inline_tables = resolve_inline_tables(scope_path, config, directives);
+    let empty_inline_tables = resolve_expand_flag(
+        scope_path,
+        directives,
+        FormatterOption::ExpandEmptyInlineTables,
+        config.cli_overrides.expand_empty_inline_tables,
+        config.expand.empty_inline_tables,
+        false,
+    );
+    let nested_inline_tables = resolve_expand_flag(
+        scope_path,
+        directives,
+        FormatterOption::ExpandNestedInlineTables,
+        config.cli_overrides.expand_nested_inline_tables,
+        config.expand.nested_inline_tables,
+        false,
+    );
+    let explicit_inline_tables = resolve_expand_flag(
+        scope_path,
+        directives,
+        FormatterOption::ExpandExplicitInlineTables,
+        config.cli_overrides.expand_explicit_inline_tables,
+        config.expand.explicit_inline_tables,
+        false,
+    );
+
+    if is_empty && !empty_inline_tables {
+        return false;
+    }
+
+    let depth_eligible =
+        rules.should_collapse(table_path, scope_path, directives, &config.cli_overrides)
+            == Some(false)
+            || rules.has_expand_descendant(
+                table_path,
+                scope_path,
+                directives,
+                &config.cli_overrides,
+            );
+    let list_eligible =
+        rules.matched_by_expand_tables(table_path, scope_path, directives, &config.cli_overrides)
+            || (explicit_inline_tables
+                && rules.has_expand_descendant(
+                    table_path,
+                    scope_path,
+                    directives,
+                    &config.cli_overrides,
+                ));
+
+    let eligible = if inline_tables {
+        depth_eligible
+    } else {
+        explicit_inline_tables && list_eligible
+    };
+    if !eligible {
+        return false;
+    }
+
+    // nested_inline_tables = false expands only a root inline table. An inline
+    // table already under a [table] header stays inline unless expand.tables
+    // selects it, so the outer-only form is stable on the next format.
+    if !nested_inline_tables && table_path.len() > 1 && !list_eligible {
+        return false;
+    }
+
+    if is_empty && empty_inline_would_collapse(table_path, scope_path, rules, config, directives) {
+        return false;
+    }
+
+    let key_comment = parent.key(key_str).and_then(|k| {
+        k.leaf_decor()
+            .prefix()
+            .and_then(|r| r.as_str())
+            .map(str::to_owned)
+    });
+    let Some(Item::Value(Value::InlineTable(inline))) = parent.remove(key_str) else {
+        return false;
+    };
+    let mut expanded = inline_table_to_table(&inline);
+    if let Some(comment) = key_comment {
+        let trimmed = comment.trim_start_matches('\n');
+        if trimmed.contains('#') {
+            expanded.decor_mut().set_prefix(trimmed);
+        }
+    }
+    parent.insert(key_str, Item::Table(expanded));
+    expanded_paths.push(table_path.to_vec());
+
+    if allow_nested
+        && nested_inline_tables
+        && let Some(Item::Table(sub)) = parent.get_mut(key_str)
+    {
+        let mut child_path = table_path.to_vec();
+        let mut child_scope = scope_path.to_vec();
+        expand_nested_inline_tables(
+            sub,
+            &mut child_path,
+            &mut child_scope,
+            rules,
+            config,
+            directives,
+            expanded_paths,
+        );
+    } else if allow_nested && let Some(Item::Table(sub)) = parent.get_mut(key_str) {
+        // nested_inline_tables = false: still expand inner tables selected by expand.tables.
+        let mut child_path = table_path.to_vec();
+        let mut child_scope = scope_path.to_vec();
+        expand_explicit_nested_inline_tables(
+            sub,
+            &mut child_path,
+            &mut child_scope,
+            rules,
+            config,
+            directives,
+            expanded_paths,
+        );
+    }
+    true
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_nested_inline_tables(
+    table: &mut Table,
+    table_path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+    expanded_paths: &mut Vec<Vec<String>>,
+) {
+    let keys: Vec<String> = table
+        .iter()
+        .filter_map(|(k, item)| match item {
+            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
+            _ => None,
+        })
+        .collect();
+    for key_str in keys {
+        table_path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
+        if !directives.is_all_disabled(scope_path) {
+            expand_inline_table_at(
+                table,
+                &key_str,
+                table_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+                true,
+                expanded_paths,
+            );
+        }
+        table_path.pop();
+        scope_path.pop();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_explicit_nested_inline_tables(
+    table: &mut Table,
+    table_path: &mut Vec<String>,
+    scope_path: &mut Vec<ScopeStep>,
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+    expanded_paths: &mut Vec<Vec<String>>,
+) {
+    let keys: Vec<String> = table
+        .iter()
+        .filter_map(|(k, item)| match item {
+            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
+            _ => None,
+        })
+        .collect();
+    for key_str in keys {
+        table_path.push(key_str.clone());
+        scope_path.push(ScopeStep::Key(key_str.clone()));
+        let explicit = rules.matched_by_expand_tables(
+            table_path,
+            scope_path,
+            directives,
+            &config.cli_overrides,
+        ) || rules.has_expand_descendant(
+            table_path,
+            scope_path,
+            directives,
+            &config.cli_overrides,
+        );
+        if explicit && !directives.is_all_disabled(scope_path) {
+            expand_inline_table_at(
+                table,
+                &key_str,
+                table_path,
+                scope_path,
+                rules,
+                config,
+                directives,
+                true,
+                expanded_paths,
+            );
+        }
+        table_path.pop();
+        scope_path.pop();
+    }
+}
+
+fn empty_inline_would_collapse(
+    path: &[String],
+    scope_path: &[ScopeStep],
+    rules: &ReshapeRules,
+    config: &Config,
+    directives: &DocumentDirectives,
+) -> bool {
+    if rules.should_collapse(path, scope_path, directives, &config.cli_overrides) != Some(true) {
+        return false;
+    }
+    let dir = directives.effective_table_directive(scope_path);
+    let empty_tables = config
+        .cli_overrides
+        .collapse_empty_tables
+        .or(dir.collapse_empty_tables)
+        .unwrap_or(config.collapse.empty_tables);
+    empty_tables && !directives.option_disabled(scope_path, FormatterOption::CollapseEmptyTables)
+}
+
+fn comment_lines(raw: &str) -> Option<String> {
+    let mut lines = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('#') {
+            lines.push(trimmed.to_owned());
+        }
+    }
+    if lines.is_empty() {
+        None
+    } else {
+        Some(format!("\n{}\n", lines.join("\n")))
+    }
+}
+
+fn decor_with_comments_or(raw: Option<&str>, fallback: &str) -> String {
+    raw.and_then(comment_lines)
+        .unwrap_or_else(|| fallback.to_owned())
+}
+
+fn inline_table_to_table(inline: &InlineTable) -> Table {
+    let mut table = Table::new();
+    table.set_implicit(false);
+    table.set_dotted(false);
+    for (key, value) in inline.iter() {
+        let mut cloned = value.clone();
+        cloned.decor_mut().set_prefix(decor_with_comments_or(
+            value.decor().prefix().and_then(|r| r.as_str()),
+            " ",
+        ));
+        cloned.decor_mut().set_suffix(decor_with_comments_or(
+            value.decor().suffix().and_then(|r| r.as_str()),
+            "",
+        ));
+        table.insert(key, Item::Value(cloned));
+        if let Some((src_key, _)) = inline.get_key_value(key)
+            && let Some(mut dst_key) = table.key_mut(key)
+        {
+            dst_key.leaf_decor_mut().set_prefix(decor_with_comments_or(
+                src_key.leaf_decor().prefix().and_then(|r| r.as_str()),
+                "",
+            ));
+            dst_key.leaf_decor_mut().set_suffix(" ");
+        }
+    }
+    table
 }
 
 fn has_direct_entries(table: &Table) -> bool {

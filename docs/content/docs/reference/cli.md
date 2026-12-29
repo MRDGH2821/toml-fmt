@@ -85,6 +85,10 @@ with exit code `2`.
 | Flag                                          | Values                        | Default | Config key                         |
 | --------------------------------------------- | ----------------------------- | ------- | ---------------------------------- |
 | `--expand-table-depth <N>`                    | Non-negative integer (`>= 0`) | unset   | `expand.table_depth`               |
+| `--expand-inline-tables[=<BOOL>]`             | `true`, `false`               | `false` | `expand.inline_tables`             |
+| `--expand-empty-inline-tables[=<BOOL>]`       | `true`, `false`               | `false` | `expand.empty_inline_tables`       |
+| `--expand-nested-inline-tables[=<BOOL>]`      | `true`, `false`               | `true`  | `expand.nested_inline_tables`      |
+| `--expand-explicit-inline-tables[=<BOOL>]`    | `true`, `false`               | `false` | `expand.explicit_inline_tables`    |
 | `--collapse-table-depth <N>`                  | Non-negative integer (`>= 0`) | unset   | `collapse.table_depth`             |
 | `--expand-tables <PATH>`                      | TOML key path(s)              | `[]`    | `expand.tables` (overrides only)   |
 | `--collapse-tables <PATH>`                    | TOML key path(s)              | `[]`    | `collapse.tables` (overrides only) |

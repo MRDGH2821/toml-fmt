@@ -23,6 +23,10 @@ fn reshape_config_defaults_match_spec() {
     let cfg = Config::default();
     assert_eq!(cfg.expand.table_depth, None);
     assert!(cfg.expand.tables.is_empty());
+    assert!(!cfg.expand.inline_tables);
+    assert!(!cfg.expand.empty_inline_tables);
+    assert!(cfg.expand.nested_inline_tables);
+    assert!(!cfg.expand.explicit_inline_tables);
     assert_eq!(cfg.collapse.table_depth, None);
     assert!(cfg.collapse.tables.is_empty());
     assert!(!cfg.collapse.arrays_of_tables);
@@ -37,6 +41,10 @@ fn parses_and_merges_reshape_config_fields() {
         r#"
 [expand]
 table_depth = 0
+inline_tables = true
+empty_inline_tables = true
+nested_inline_tables = false
+explicit_inline_tables = true
 
 [collapse]
 table_depth = 2
@@ -55,6 +63,10 @@ commented_only_tables = true
     base.apply_to(&mut cfg);
 
     assert_eq!(cfg.expand.table_depth, Some(0));
+    assert!(cfg.expand.inline_tables);
+    assert!(cfg.expand.empty_inline_tables);
+    assert!(!cfg.expand.nested_inline_tables);
+    assert!(cfg.expand.explicit_inline_tables);
     assert_eq!(cfg.collapse.table_depth, Some(2));
     assert!(cfg.collapse.arrays_of_tables);
     assert!(!cfg.collapse.empty_tables);
@@ -68,6 +80,26 @@ fn rejects_invalid_reshape_config_values() {
         ("[expand]\ntable_depth = -1\n", "expand.table_depth"),
         ("[expand]\ntable_depth = \"2\"\n", "expand.table_depth"),
         ("[expand]\ntables = [\"a.b\"]\n", "expand.tables"),
+        (
+            "[expand]\ninline_tables = \"yes\"\n",
+            "expand.inline_tables",
+        ),
+        (
+            "[expand]\nempty_inline_tables = 1\n",
+            "expand.empty_inline_tables",
+        ),
+        (
+            "[expand]\nnested_inline_tables = []\n",
+            "expand.nested_inline_tables",
+        ),
+        (
+            "[expand]\nexplicit_inline_tables = \"true\"\n",
+            "expand.explicit_inline_tables",
+        ),
+        (
+            "[default.expand]\ntables = [\"a.b\"]\n",
+            "default.expand.tables",
+        ),
         ("[collapse]\ntable_depth = -1\n", "collapse.table_depth"),
         ("[collapse]\ntables = [\"a.b\"]\n", "collapse.tables"),
         (
@@ -366,7 +398,7 @@ y = 2
 }
 
 #[test]
-fn table_expansion_does_not_expand_inline_tables() {
+fn table_expansion_leaves_inline_tables_inline_by_default() {
     let cfg = depth_cfg(3);
     let input = "a.inline = { x = 1, y = 2 }\n";
     let expected = "\
@@ -374,6 +406,21 @@ fn table_expansion_does_not_expand_inline_tables() {
 inline = { x = 1, y = 2 }
 ";
     assert_eq!(fmt_with(input, &cfg), expected);
+}
+
+fn inline_expand_cfg(depth: usize) -> Config {
+    Config {
+        expand: ExpandConfig {
+            table_depth: Some(depth),
+            inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(depth),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    }
 }
 
 #[test]
@@ -401,6 +448,7 @@ fn expand_and_collapse_tables_nearest_ancestor_and_tie_win() {
         expand: ExpandConfig {
             table_depth: Some(1),
             tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(1),
@@ -439,6 +487,7 @@ y = 2
         expand: ExpandConfig {
             table_depth: Some(1),
             tables: vec!["a".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(1),
@@ -470,6 +519,7 @@ b.c.y = 2
         expand: ExpandConfig {
             table_depth: Some(2),
             tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(2),
@@ -494,6 +544,7 @@ fn overrides_parse_quoted_toml_key_paths_distinguishing_dots() {
         expand: ExpandConfig {
             table_depth: Some(1),
             tables: vec!["a.\"b.c\"".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(1),
@@ -567,6 +618,7 @@ fn expand_override_reaches_nested_dotted_key_when_parent_collapses() {
         expand: ExpandConfig {
             table_depth: Some(0),
             tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(0),
@@ -595,6 +647,7 @@ fn empty_parent_with_child_tables_is_never_collapsed() {
         expand: ExpandConfig {
             table_depth: Some(0),
             tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
         },
         collapse: CollapseConfig {
             table_depth: Some(0),
@@ -1411,4 +1464,314 @@ x = 1
 a.b = 1
 ";
     assert_eq!(fmt_with(expand_input, &expand_cfg), expand_input);
+}
+
+#[test]
+fn rust_toml_inline_table_expands_only_when_opted_in() {
+    let input = "\
+[tools]
+rust = { components = [\"clippy\", \"rustfmt\"], mr_boxington = true, version = \"1.101.0\" }
+";
+    let default_off = depth_cfg(2);
+    assert_eq!(
+        fmt_with(input, &default_off),
+        "\
+[tools]
+rust = {
+  components = [\"clippy\", \"rustfmt\"],
+  mr_boxington = true,
+  version = \"1.101.0\",
+}
+"
+    );
+
+    let enabled = inline_expand_cfg(2);
+    assert_eq!(
+        fmt_with(input, &enabled),
+        "\
+[tools.rust]
+components = [\"clippy\", \"rustfmt\"]
+mr_boxington = true
+version = \"1.101.0\"
+"
+    );
+}
+
+#[test]
+fn empty_inline_tables_expand_only_when_enabled() {
+    let input = "\
+[tools]
+keep = 1
+empty = {}
+";
+    let without_empty = inline_expand_cfg(2);
+    assert_eq!(
+        fmt_with(input, &without_empty),
+        "\
+[tools]
+keep = 1
+empty = {}
+"
+    );
+
+    let mut with_empty = inline_expand_cfg(2);
+    with_empty.expand.empty_inline_tables = true;
+    assert_eq!(
+        fmt_with(input, &with_empty),
+        "\
+[tools]
+keep = 1
+
+[tools.empty]
+"
+    );
+
+    // `pkg.empty` is deeper than both depths, so the empty table stays `{}`.
+    let nested_empty = "pkg = { empty = {} }\n";
+    let shallow = Config {
+        expand: ExpandConfig {
+            table_depth: Some(1),
+            inline_tables: true,
+            empty_inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            empty_tables: true,
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        fmt_with(nested_empty, &shallow),
+        "\
+[pkg]
+empty = {}
+"
+    );
+
+    // A descendant `expand.tables` path makes `tools.empty` eligible, but the
+    // empty header is deeper than `collapse.table_depth`. `collapse.empty_tables`
+    // folds that header back to `{}`.
+    let descendant = Config {
+        expand: ExpandConfig {
+            tables: vec!["tools.empty.child".to_owned()],
+            inline_tables: true,
+            empty_inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            empty_tables: true,
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &descendant), input);
+
+    let mut keep_header = descendant.clone();
+    keep_header.collapse.empty_tables = false;
+    assert_eq!(
+        fmt_with(input, &keep_header),
+        "\
+[tools]
+keep = 1
+
+[tools.empty]
+"
+    );
+
+    // An exact `expand.tables` match wins over collapse depth, so the empty
+    // header stays even when `collapse.empty_tables` is true.
+    let listed = Config {
+        expand: ExpandConfig {
+            tables: vec!["tools.empty".to_owned()],
+            inline_tables: true,
+            empty_inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            empty_tables: true,
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        fmt_with(input, &listed),
+        "\
+[tools]
+keep = 1
+
+[tools.empty]
+"
+    );
+}
+
+#[test]
+fn nested_inline_tables_recurse_only_when_enabled() {
+    let input = "a = { b = { c = 1 } }\n";
+    let nested = inline_expand_cfg(3);
+    assert_eq!(
+        fmt_with(input, &nested),
+        "\
+[a]
+
+[a.b]
+c = 1
+"
+    );
+
+    let mut outer_only = inline_expand_cfg(3);
+    outer_only.expand.nested_inline_tables = false;
+    assert_eq!(
+        fmt_with(input, &outer_only),
+        "\
+[a]
+b = { c = 1 }
+"
+    );
+
+    let header_child = "\
+[tools]
+rust = { version = \"1.101.0\" }
+";
+    let mut nested_off = inline_expand_cfg(2);
+    nested_off.expand.nested_inline_tables = false;
+    assert_eq!(fmt_with(header_child, &nested_off), header_child);
+}
+
+#[test]
+fn explicit_expand_tables_need_explicit_inline_tables_when_inline_expansion_is_off() {
+    let input = "\
+[tools]
+rust = { version = \"1.101.0\" }
+node = { version = \"20\" }
+";
+    let listed = Config {
+        expand: ExpandConfig {
+            tables: vec!["tools.rust".to_owned()],
+            ..ExpandConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(fmt_with(input, &listed), input);
+
+    let mut explicit = listed.clone();
+    explicit.expand.explicit_inline_tables = true;
+    assert_eq!(
+        fmt_with(input, &explicit),
+        "\
+[tools]
+node = { version = \"20\" }
+
+[tools.rust]
+version = \"1.101.0\"
+"
+    );
+}
+
+#[test]
+fn inline_tables_inside_arrays_stay_inline_and_expanded_headers_follow_direct_keys() {
+    let cfg = inline_expand_cfg(2);
+    let array_input = "items = [{ a = 1 }]\n";
+    assert_eq!(fmt_with(array_input, &cfg), array_input);
+
+    let keyed = "\
+[tools]
+nodejs = \"20\"
+rust = { version = \"1.101.0\" }
+python = \"3.12\"
+";
+    assert_eq!(
+        fmt_with(keyed, &cfg),
+        "\
+[tools]
+nodejs = \"20\"
+python = \"3.12\"
+
+[tools.rust]
+version = \"1.101.0\"
+"
+    );
+
+    let commented = "\
+[tools]
+# rust toolchain
+rust = { version = \"1.101.0\" }
+";
+    assert_eq!(
+        fmt_with(commented, &cfg),
+        "\
+# rust toolchain
+[tools.rust]
+version = \"1.101.0\"
+"
+    );
+}
+
+#[test]
+fn cli_inline_table_flags_expand_and_can_disable_nesting() {
+    let input = "\
+[tools]
+rust = { version = \"1.101.0\" }
+";
+    let out = run_with_stdin(
+        &[
+            "--expand-table-depth",
+            "2",
+            "--collapse-table-depth",
+            "2",
+            "--expand-inline-tables",
+        ],
+        input,
+    );
+    assert_ok_stdout(
+        &out,
+        "\
+[tools.rust]
+version = \"1.101.0\"
+",
+    );
+
+    let nested = run_with_stdin(
+        &[
+            "--expand-table-depth",
+            "3",
+            "--collapse-table-depth",
+            "3",
+            "--expand-inline-tables",
+            "--expand-nested-inline-tables=false",
+        ],
+        "a = { b = { c = 1 } }\n",
+    );
+    assert_ok_stdout(&nested, "[a]\nb = { c = 1 }\n");
+}
+
+#[test]
+fn override_expand_accepts_inline_table_booleans() {
+    let dir = common::TempDir::new("toml-fmt-inline-override", "case");
+    let xdg = common::TempDir::new("toml-fmt-inline-override", "xdg");
+    dir.write(
+        "toml-fmt.toml",
+        "\
+[expand]
+table_depth = 2
+
+[collapse]
+table_depth = 2
+
+[override.\"rust.toml\".expand]
+inline_tables = true
+",
+    );
+    let file = dir.write("rust.toml", "[tools]\nrust = { version = \"1.101.0\" }\n");
+    let out = common::run_isolated(xdg.path(), dir.path(), &[file.to_str().unwrap()]);
+    assert_ok_stdout(
+        &out,
+        "\
+[tools.rust]
+version = \"1.101.0\"
+",
+    );
 }

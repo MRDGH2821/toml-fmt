@@ -303,12 +303,33 @@ impl Default for ArrayOfTablesRule {
 }
 
 /// Table expansion options (`[expand]`).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpandConfig {
     /// Target **Table Depth** at or below which dotted keys expand into `[table]` headers.
     pub table_depth: Option<usize>,
     /// Table key paths always written with explicit `[table]` headers.
     pub tables: Vec<String>,
+    /// Whether eligible inline tables expand into `[table]` headers.
+    pub inline_tables: bool,
+    /// Whether empty `{}` inline tables expand into empty `[name]` headers.
+    pub empty_inline_tables: bool,
+    /// Whether nested inline tables recurse while still eligible to expand.
+    pub nested_inline_tables: bool,
+    /// Whether `expand.tables` paths expand inline tables while `inline_tables` is false.
+    pub explicit_inline_tables: bool,
+}
+
+impl Default for ExpandConfig {
+    fn default() -> Self {
+        Self {
+            table_depth: None,
+            tables: Vec::new(),
+            inline_tables: false,
+            empty_inline_tables: false,
+            nested_inline_tables: true,
+            explicit_inline_tables: false,
+        }
+    }
 }
 
 /// Table collapse options (`[collapse]`).
@@ -487,6 +508,10 @@ pub struct PartialConfig {
     pub sort_array_of_tables: Option<Vec<ArrayOfTablesRule>>,
     pub expand_table_depth: Option<usize>,
     pub expand_tables: Option<Vec<String>>,
+    pub expand_inline_tables: Option<bool>,
+    pub expand_empty_inline_tables: Option<bool>,
+    pub expand_nested_inline_tables: Option<bool>,
+    pub expand_explicit_inline_tables: Option<bool>,
     pub collapse_table_depth: Option<usize>,
     pub collapse_tables: Option<Vec<String>>,
     pub collapse_arrays_of_tables: Option<bool>,
@@ -536,6 +561,19 @@ impl PartialConfig {
         merge_opt(&mut self.quote_keys, &other.quote_keys);
         merge_opt(&mut self.quote_style, &other.quote_style);
         merge_opt(&mut self.expand_table_depth, &other.expand_table_depth);
+        merge_opt(&mut self.expand_inline_tables, &other.expand_inline_tables);
+        merge_opt(
+            &mut self.expand_empty_inline_tables,
+            &other.expand_empty_inline_tables,
+        );
+        merge_opt(
+            &mut self.expand_nested_inline_tables,
+            &other.expand_nested_inline_tables,
+        );
+        merge_opt(
+            &mut self.expand_explicit_inline_tables,
+            &other.expand_explicit_inline_tables,
+        );
         merge_opt(&mut self.collapse_table_depth, &other.collapse_table_depth);
         merge_opt(
             &mut self.collapse_arrays_of_tables,
@@ -628,6 +666,18 @@ impl PartialConfig {
         }
         if let Some(ref v) = self.expand_tables {
             config.expand.tables = v.clone();
+        }
+        if let Some(v) = self.expand_inline_tables {
+            config.expand.inline_tables = v;
+        }
+        if let Some(v) = self.expand_empty_inline_tables {
+            config.expand.empty_inline_tables = v;
+        }
+        if let Some(v) = self.expand_nested_inline_tables {
+            config.expand.nested_inline_tables = v;
+        }
+        if let Some(v) = self.expand_explicit_inline_tables {
+            config.expand.explicit_inline_tables = v;
         }
         if self.collapse_table_depth.is_some() {
             config.collapse.table_depth = self.collapse_table_depth;
@@ -1403,6 +1453,22 @@ struct RawDefaultExpandConfig {
         schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
     )]
     table_depth: Option<usize>,
+    /// Whether eligible inline tables expand into `[table]` headers.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    inline_tables: Option<bool>,
+    /// Whether empty `{}` inline tables expand into empty `[name]` headers.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    empty_inline_tables: Option<bool>,
+    /// Whether nested inline tables recurse while still eligible to expand.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    nested_inline_tables: Option<bool>,
+    /// Whether `expand.tables` paths expand inline tables while `inline_tables` is false.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    explicit_inline_tables: Option<bool>,
 }
 
 /// Table expansion options allowed in `[override."<path-or-glob>"]`.
@@ -1417,6 +1483,22 @@ struct RawOverrideExpandConfig {
         schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
     )]
     table_depth: Option<usize>,
+    /// Whether eligible inline tables expand into `[table]` headers.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    inline_tables: Option<bool>,
+    /// Whether empty `{}` inline tables expand into empty `[name]` headers.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    empty_inline_tables: Option<bool>,
+    /// Whether nested inline tables recurse while still eligible to expand.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+    nested_inline_tables: Option<bool>,
+    /// Whether `expand.tables` paths expand inline tables while `inline_tables` is false.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    explicit_inline_tables: Option<bool>,
     /// Table key paths always emitted with explicit `[table]` headers.
     #[serde(default)]
     #[cfg_attr(
@@ -1808,7 +1890,22 @@ impl RawDefaultConfig {
             .tab_width
             .map(|v| require_positive(source, &format!("{prefix}tab_width"), v))
             .transpose()?;
-        let expand_table_depth = self.expand.and_then(|e| e.table_depth);
+        let (
+            expand_table_depth,
+            expand_inline_tables,
+            expand_empty_inline_tables,
+            expand_nested_inline_tables,
+            expand_explicit_inline_tables,
+        ) = match self.expand {
+            Some(e) => (
+                e.table_depth,
+                e.inline_tables,
+                e.empty_inline_tables,
+                e.nested_inline_tables,
+                e.explicit_inline_tables,
+            ),
+            None => (None, None, None, None, None),
+        };
         let (
             collapse_table_depth,
             collapse_arrays_of_tables,
@@ -1868,6 +1965,10 @@ impl RawDefaultConfig {
             sort_array_of_tables,
             expand_table_depth,
             expand_tables: None,
+            expand_inline_tables,
+            expand_empty_inline_tables,
+            expand_nested_inline_tables,
+            expand_explicit_inline_tables,
             collapse_table_depth,
             collapse_tables: None,
             collapse_arrays_of_tables,
@@ -1888,7 +1989,14 @@ impl RawOverrideConfig {
             .tab_width
             .map(|v| require_positive(source, &format!("{prefix}tab_width"), v))
             .transpose()?;
-        let (expand_table_depth, expand_tables) = match self.expand {
+        let (
+            expand_table_depth,
+            expand_tables,
+            expand_inline_tables,
+            expand_empty_inline_tables,
+            expand_nested_inline_tables,
+            expand_explicit_inline_tables,
+        ) = match self.expand {
             Some(e) => {
                 let tables = e
                     .tables
@@ -1896,9 +2004,16 @@ impl RawOverrideConfig {
                         validate_key_paths(source, &format!("{prefix}expand.tables"), paths)
                     })
                     .transpose()?;
-                (e.table_depth, tables)
+                (
+                    e.table_depth,
+                    tables,
+                    e.inline_tables,
+                    e.empty_inline_tables,
+                    e.nested_inline_tables,
+                    e.explicit_inline_tables,
+                )
             }
-            None => (None, None),
+            None => (None, None, None, None, None, None),
         };
         let (
             collapse_table_depth,
@@ -1969,6 +2084,10 @@ impl RawOverrideConfig {
             sort_array_of_tables,
             expand_table_depth,
             expand_tables,
+            expand_inline_tables,
+            expand_empty_inline_tables,
+            expand_nested_inline_tables,
+            expand_explicit_inline_tables,
             collapse_table_depth,
             collapse_tables,
             collapse_arrays_of_tables,
@@ -2349,6 +2468,22 @@ mod tests {
         assert!(expand["properties"].get("tables").is_none());
         assert_eq!(defaults.expand.table_depth, None);
         assert!(defaults.expand.tables.is_empty());
+        assert_eq!(
+            expand["properties"]["inline_tables"]["default"],
+            json!(defaults.expand.inline_tables)
+        );
+        assert_eq!(
+            expand["properties"]["empty_inline_tables"]["default"],
+            json!(defaults.expand.empty_inline_tables)
+        );
+        assert_eq!(
+            expand["properties"]["nested_inline_tables"]["default"],
+            json!(defaults.expand.nested_inline_tables)
+        );
+        assert_eq!(
+            expand["properties"]["explicit_inline_tables"]["default"],
+            json!(defaults.expand.explicit_inline_tables)
+        );
 
         let collapse = &props["collapse"];
         assert_eq!(collapse["additionalProperties"], json!(false));
