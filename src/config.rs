@@ -706,6 +706,7 @@ impl PartialConfig {
 pub(crate) struct ParsedConfigFile {
     pub(crate) base_dir: Option<PathBuf>,
     pub(crate) default: PartialConfig,
+    pub(crate) default_ignore_files: Vec<String>,
     pub(crate) overrides: Vec<FileOverride>,
 }
 
@@ -713,6 +714,7 @@ pub(crate) struct ParsedConfigFile {
 pub(crate) struct FileOverride {
     pub(crate) pattern: String,
     pub(crate) settings: PartialConfig,
+    pub(crate) ignore_files: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -860,15 +862,7 @@ pub fn resolve_config(
         None
     };
 
-    let layer_doc = if let Some(explicit) = explicit_config {
-        Some(load_config_doc(explicit)?)
-    } else if let Some(path) = discovery_path.as_deref()
-        && let Some(project_path) = find_project_config(path)
-    {
-        Some(load_config_doc(&project_path)?)
-    } else {
-        None
-    };
+    let layer_doc = load_layer_doc(discovery_path.as_deref(), explicit_config)?;
 
     let mut next_rank = 0u32;
     let xdg_layer = xdg_doc
@@ -936,6 +930,93 @@ pub fn resolve_config(
 
     config.cli_overrides = cli_overrides.clone();
     Ok(config)
+}
+
+/// Return whether `target_path` matches the effective `ignore_files` list.
+///
+/// Stdin (`target_path == None`) is never ignored. Patterns concatenate across
+/// `[default]`, matching `[override."..."]` tables in document order, and config
+/// layers (XDG then project, or explicit `--config`). Each pattern keeps the
+/// `base_dir` of the config file that defined it. A later `!` pattern un-ignores
+/// an earlier match.
+pub fn file_is_ignored(
+    target_path: Option<&Path>,
+    explicit_config: Option<&Path>,
+) -> Result<bool, ConfigError> {
+    let Some(target_path) = target_path else {
+        return Ok(false);
+    };
+
+    let discovery_path = Some(abs_path(target_path));
+    let xdg_doc = if explicit_config.is_none()
+        && let Some(xdg_path) = xdg_config_path()
+        && xdg_path.is_file()
+    {
+        Some(load_config_doc(&xdg_path)?)
+    } else {
+        None
+    };
+    let layer_doc = load_layer_doc(discovery_path.as_deref(), explicit_config)?;
+
+    let mut ignored = false;
+    if let Some(ref doc) = xdg_doc {
+        apply_ignore_files(doc, target_path, &mut ignored);
+    }
+    if let Some(ref doc) = layer_doc {
+        apply_ignore_files(doc, target_path, &mut ignored);
+    }
+    Ok(ignored)
+}
+
+fn load_layer_doc(
+    discovery_path: Option<&Path>,
+    explicit_config: Option<&Path>,
+) -> Result<Option<ParsedConfigFile>, ConfigError> {
+    if let Some(explicit) = explicit_config {
+        Ok(Some(load_config_doc(explicit)?))
+    } else if let Some(path) = discovery_path
+        && let Some(project_path) = find_project_config(path)
+    {
+        Ok(Some(load_config_doc(&project_path)?))
+    } else {
+        Ok(None)
+    }
+}
+
+fn apply_ignore_files(doc: &ParsedConfigFile, target_path: &Path, ignored: &mut bool) {
+    apply_ignore_patterns(
+        &doc.default_ignore_files,
+        doc.base_dir.as_deref(),
+        target_path,
+        ignored,
+    );
+    for ov in &doc.overrides {
+        if pattern_matches_file(&ov.pattern, doc.base_dir.as_deref(), Some(target_path)) {
+            apply_ignore_patterns(
+                &ov.ignore_files,
+                doc.base_dir.as_deref(),
+                target_path,
+                ignored,
+            );
+        }
+    }
+}
+
+fn apply_ignore_patterns(
+    patterns: &[String],
+    base_dir: Option<&Path>,
+    target_path: &Path,
+    ignored: &mut bool,
+) {
+    for raw in patterns {
+        let (negated, pattern) = match raw.strip_prefix('!') {
+            Some(rest) => (true, rest),
+            None => (false, raw.as_str()),
+        };
+        if pattern_matches_file(pattern, base_dir, Some(target_path)) {
+            *ignored = !negated;
+        }
+    }
 }
 
 /// Return the XDG user config path (`$XDG_CONFIG_HOME/toml-fmt/config.toml`),
@@ -1187,6 +1268,16 @@ struct RawConfigFile {
     #[serde(default, deserialize_with = "deserialize_collapse")]
     #[cfg_attr(test, schemars(with = "RawDefaultCollapseConfig"))]
     collapse: Option<RawDefaultCollapseConfig>,
+    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [])
+        )
+    )]
+    ignore_files: Option<Vec<String>>,
 }
 
 /// Configuration block allowed in `[default]`.
@@ -1313,6 +1404,16 @@ struct RawDefaultConfig {
     #[serde(default, deserialize_with = "deserialize_collapse")]
     #[cfg_attr(test, schemars(with = "RawDefaultCollapseConfig"))]
     collapse: Option<RawDefaultCollapseConfig>,
+    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [])
+        )
+    )]
+    ignore_files: Option<Vec<String>>,
 }
 
 /// Configuration block allowed in `[override."<path-or-glob>"]`.
@@ -1439,6 +1540,16 @@ struct RawOverrideConfig {
     #[serde(default, deserialize_with = "deserialize_collapse")]
     #[cfg_attr(test, schemars(with = "RawOverrideCollapseConfig"))]
     collapse: Option<RawOverrideCollapseConfig>,
+    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(
+            schema_with = "non_empty_string_array_schema",
+            extend("default" = [])
+        )
+    )]
+    ignore_files: Option<Vec<String>>,
 }
 
 /// Table expansion options allowed in `[default]` and bare top-level shorthand.
@@ -1817,6 +1928,7 @@ impl RawConfigFile {
             || self.sort.is_some()
             || self.expand.is_some()
             || self.collapse.is_some()
+            || self.ignore_files.is_some()
     }
 
     fn into_parsed(self, source: Option<&Path>) -> Result<ParsedConfigFile, ConfigError> {
@@ -1828,9 +1940,19 @@ impl RawConfigFile {
             ));
         }
 
-        let default = if let Some(def) = self.default {
-            def.into_partial(source, "default.")?
+        let (default, default_ignore_files) = if let Some(def) = self.default {
+            let ignore_files = validate_ignore_files(
+                source,
+                "default.ignore_files",
+                def.ignore_files.as_deref().unwrap_or(&[]).to_vec(),
+            )?;
+            (def.into_partial(source, "default.")?, ignore_files)
         } else if has_bare {
+            let ignore_files = validate_ignore_files(
+                source,
+                "ignore_files",
+                self.ignore_files.as_deref().unwrap_or(&[]).to_vec(),
+            )?;
             let bare = RawDefaultConfig {
                 toml_version: self.toml_version,
                 indent_style: self.indent_style,
@@ -1855,10 +1977,11 @@ impl RawConfigFile {
                 sort: self.sort,
                 expand: self.expand,
                 collapse: self.collapse,
+                ignore_files: self.ignore_files,
             };
-            bare.into_partial(source, "")?
+            (bare.into_partial(source, "")?, ignore_files)
         } else {
-            PartialConfig::default()
+            (PartialConfig::default(), Vec::new())
         };
 
         let mut overrides = Vec::new();
@@ -1866,8 +1989,17 @@ impl RawConfigFile {
             overrides.reserve(ordered.0.len());
             for (pattern, raw_ov) in ordered.0 {
                 let prefix = format!("override.\"{pattern}\".");
+                let ignore_files = validate_ignore_files(
+                    source,
+                    &format!("{prefix}ignore_files"),
+                    raw_ov.ignore_files.as_deref().unwrap_or(&[]).to_vec(),
+                )?;
                 let settings = raw_ov.into_partial(source, &prefix)?;
-                overrides.push(FileOverride { pattern, settings });
+                overrides.push(FileOverride {
+                    pattern,
+                    settings,
+                    ignore_files,
+                });
             }
         }
 
@@ -1875,6 +2007,7 @@ impl RawConfigFile {
         Ok(ParsedConfigFile {
             base_dir,
             default,
+            default_ignore_files,
             overrides,
         })
     }
@@ -2174,6 +2307,23 @@ fn require_positive(source: Option<&Path>, key: &str, val: usize) -> Result<usiz
     Ok(val)
 }
 
+fn validate_ignore_files(
+    source: Option<&Path>,
+    key: &str,
+    patterns: Vec<String>,
+) -> Result<Vec<String>, ConfigError> {
+    for raw in &patterns {
+        let body = raw.strip_prefix('!').unwrap_or(raw);
+        if body.is_empty() {
+            return Err(config_error(
+                source,
+                &format!("invalid value for '{key}': glob pattern must not be empty"),
+            ));
+        }
+    }
+    Ok(patterns)
+}
+
 fn validate_key_paths(
     source: Option<&Path>,
     key: &str,
@@ -2366,6 +2516,7 @@ mod tests {
             "sort",
             "expand",
             "collapse",
+            "ignore_files",
         ];
         assert_eq!(props.len(), expected_top_level.len());
         for key in expected_top_level {
@@ -2387,6 +2538,8 @@ mod tests {
         assert!(!props.contains_key("collapse_empty_tables"));
         assert!(!props.contains_key("skip_collapse_on_line_width"));
         assert!(!props.contains_key("collapse_commented_only_tables"));
+        assert_eq!(props["ignore_files"]["default"], json!([]));
+        assert_eq!(props["ignore_files"]["items"]["minLength"], json!(1));
 
         // Verify defaults match Config::default()
         let defaults = Config::default();
@@ -2524,6 +2677,10 @@ mod tests {
                 .get("tables")
                 .is_none()
         );
+        assert_eq!(
+            default_tbl["properties"]["ignore_files"]["default"],
+            json!([])
+        );
 
         // [override."<path-or-glob>"] uses propertyNames minLength: 1 and additionalProperties
         let ov = &props["override"];
@@ -2538,6 +2695,10 @@ mod tests {
         );
         assert_eq!(
             ov_entry["properties"]["collapse"]["properties"]["tables"]["items"]["minLength"],
+            json!(1)
+        );
+        assert_eq!(
+            ov_entry["properties"]["ignore_files"]["items"]["minLength"],
             json!(1)
         );
 

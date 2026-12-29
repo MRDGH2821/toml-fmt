@@ -73,6 +73,7 @@ All config keys use `snake_case`.
 | `allowed_blank_lines`      | integer           | `2`        | Non-negative integer (`>= 0`)                                |
 | `align_entries`            | boolean           | `false`    | `true`, `false`                                              |
 | `align_comments`           | boolean           | `false`    | `true`, `false`                                              |
+| `ignore_files`             | array of strings  | `[]`       | Non-empty glob patterns; later `!` patterns un-ignore        |
 
 `end_of_line = "auto"` emits CRLF only when the input has strictly more CRLF
 endings than LF endings. Ties and single-line inputs emit LF.
@@ -124,6 +125,13 @@ Each key is a single non-empty path or glob pattern:
   - `sort.array_of_tables` prepends later matching override rules ahead of
     earlier matching overrides and `[default]` rules so first-matching-rule-wins
     honors override precedence.
+  - `ignore_files` concatenates across `[default]`, matching overrides, and
+    XDG -> project layers (or explicit `--config`). Each pattern keeps the
+    base directory of the config file that defined it. A later `!` pattern
+    un-ignores an earlier match.
+- Ignored files are skipped completely: exit `0` with no stdout, diff, or
+  in-place rewrite, including explicit file arguments and directory walks.
+- Stdin never matches `ignore_files`.
 
 ## Table reshaping keys
 

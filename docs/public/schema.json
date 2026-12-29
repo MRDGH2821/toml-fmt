@@ -170,6 +170,15 @@
           },
           "type": "object"
         },
+        "ignore_files": {
+          "default": [],
+          "description": "Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
         "indent_size": {
           "default": 2,
           "description": "Columns per indentation level, or `\"tab\"` to use `tab_width`.",
@@ -470,6 +479,15 @@
       },
       "type": "object"
     },
+    "ignore_files": {
+      "default": [],
+      "description": "Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
     "indent_size": {
       "default": 2,
       "description": "Columns per indentation level, or `\"tab\"` to use `tab_width`.",
@@ -649,6 +667,15 @@
               }
             },
             "type": "object"
+          },
+          "ignore_files": {
+            "default": [],
+            "description": "Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
           },
           "indent_size": {
             "default": 2,

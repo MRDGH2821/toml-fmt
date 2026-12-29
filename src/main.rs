@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use toml_fmt::{
     EndOfLine, FileContext, IndentSize, IndentStyle, KeyQuote, MaxLineLength, PartialConfig,
-    QuoteStyle, SortMethod, TomlVersion, format, resolve_config,
+    QuoteStyle, SortMethod, TomlVersion, file_is_ignored, format, resolve_config,
 };
 use usage_rs::completion::Completion;
 use usage_rs::{Args, Cli as UsageCli, Subcommands, ValueEnum};
@@ -651,6 +651,18 @@ fn main() -> ExitCode {
         } else {
             path.display().to_string()
         };
+
+        if !is_stdin {
+            match file_is_ignored(target_path, explicit_config) {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(err) => {
+                    write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err.to_string());
+                    had_error = true;
+                    continue;
+                }
+            }
+        }
 
         let config = match resolve_config(target_path, explicit_config, &cli_overrides) {
             Ok(cfg) => cfg,

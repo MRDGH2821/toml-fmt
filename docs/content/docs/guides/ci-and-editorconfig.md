@@ -25,7 +25,9 @@ toml-fmt --check --diff .
 
 When discovering files in a directory, `toml-fmt` skips `.git`, follows symlinks
 to regular files, and checks only files ending in `.toml`. Explicit file
-arguments are checked regardless of extension.
+arguments are checked regardless of extension. Files matching `ignore_files`
+from project, XDG, or explicit config are skipped completely, including
+`--check`, `--diff`, `-i`, and explicit file arguments. Stdin is never ignored.
 
 ### GitHub Actions example
 
