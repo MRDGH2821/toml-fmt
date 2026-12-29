@@ -75,6 +75,9 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # String comparison method: "lexicographic" or "version_sort".
 # sort_method = "lexicographic"
 
+# Skip matching files completely. Later `!` patterns un-ignore earlier matches.
+# ignore_files = []
+
 # Table expansion options.
 # [default.expand]
 # Expand dotted keys up to this Table Depth (0 is root, [a] is 1, [a.b] is 2).
@@ -135,6 +138,7 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 #
 # [override."packages/**/config.toml"]
 # max_line_length = 100
+# ignore_files = []
 "#;
 
 pub fn run(
@@ -233,6 +237,7 @@ mod tests {
             "sort_arrays",
             "sort_inline_tables",
             "sort_method",
+            "ignore_files",
             "table_depth",
             "arrays_of_tables",
             "empty_tables",

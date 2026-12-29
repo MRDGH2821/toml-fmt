@@ -89,6 +89,7 @@ Array-of-Tables Sort Rules have no CLI flag.
 | `allowed_blank_lines`      | `--allowed-blank-lines`      | `2`        | Max consecutive blank lines elsewhere                       |
 | `align_entries`            | `--align-entries`            | `false`    | Align `=` across consecutive entries                        |
 | `align_comments`           | `--align-comments`           | `false`    | Align trailing `#` comments                                 |
+| `ignore_files`             | —                            | `[]`       | Skip matching files; later `!` patterns un-ignore           |
 
 `respect_editorconfig` resolves across `defaults -> XDG -> project (or --config) -> CLI`
 before `.editorconfig` is applied, so setting it to `false` discards all
@@ -165,6 +166,9 @@ method = "version_sort" # optional; inherits global sort_method
   `.config/toml-fmt.toml`); patterns without `/` match the basename. Stdin never
   matches `[override."..."]`.
 - `files` is disallowed inside `[override."..."]` and `sort.array_of_tables`.
+- `ignore_files` concatenates across `[default]`, matching overrides, and
+  XDG -> project (or explicit `--config`) layers. Stdin is never ignored.
+  Matching files are skipped completely in stdout, `--check`, `--diff`, and `-i`.
 - `path`: JSONPath subset supporting `$`, `.name`, `['name']`, `[*]`, and `.*`.
 - `by`: defaults to `"first_key"`, capturing each element's first key as
   written in source before `sort_keys` runs. Missing explicit keys fall back to

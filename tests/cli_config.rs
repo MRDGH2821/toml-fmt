@@ -3,7 +3,8 @@ mod common;
 use std::fs;
 
 use common::{
-    TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_stdin_isolated,
+    TempDir as SharedTempDir, assert_clean_ok, assert_err_exit, assert_ok_stdout, cmd_isolated,
+    run_stdin_isolated,
 };
 
 struct TempDir(SharedTempDir);
@@ -777,4 +778,318 @@ fn cross_layer_depth_inversion_exits_3_and_mixed_layout_exits_3() {
         .output()
         .unwrap();
     assert_err_exit(&out_obs, 3, Some("table_depth"));
+}
+
+#[test]
+fn rejects_invalid_ignore_files_with_exit_3() {
+    let dir = TempDir::new("ignore-invalid");
+    let xdg = TempDir::new("ignore-invalid-xdg");
+    let file = dir.write("sample.toml", "a = 1\n");
+
+    let cases = [
+        ("ignore_files = \"*.toml\"\n", "ignore_files"),
+        ("ignore_files = [1]\n", "ignore_files"),
+        ("ignore_files = [\"\"]\n", "ignore_files"),
+        ("ignore_files = [\"!\"]\n", "ignore_files"),
+        ("[default]\nignore_files = \"*.toml\"\n", "ignore_files"),
+        ("[default]\nignore_files = [\"\"]\n", "ignore_files"),
+        (
+            "[override.\"sample.toml\"]\nignore_files = [\"\"]\n",
+            "ignore_files",
+        ),
+        (
+            "[override.\"sample.toml\"]\nignore_files = [1]\n",
+            "ignore_files",
+        ),
+    ];
+
+    for (content, key) in cases {
+        let cfg = dir.write("bad.toml", content);
+        let out = cmd_isolated(xdg.path())
+            .arg("--config")
+            .arg(&cfg)
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(3), "config: {content:?}");
+        assert!(out.stdout.is_empty(), "config: {content:?}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.starts_with("toml-fmt:") && stderr.contains(key),
+            "expected actionable error mentioning {key} for {content:?}, got: {stderr:?}"
+        );
+    }
+}
+
+#[test]
+fn ignore_files_skips_matching_files_in_default_shorthand_and_overrides() {
+    let dir = TempDir::new("ignore-default-ov");
+    let xdg = TempDir::new("ignore-default-ov-xdg");
+    let dirty = "a = 1";
+
+    dir.write("toml-fmt.toml", "ignore_files = [\"*.gen.toml\"]\n");
+    let skipped = dir.write("skip.gen.toml", dirty);
+    let kept = dir.write("keep.toml", dirty);
+
+    let out_skip = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&skipped)
+        .output()
+        .unwrap();
+    assert_clean_ok(&out_skip);
+    assert_eq!(fs::read_to_string(&skipped).unwrap(), dirty);
+
+    let out_keep = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&kept)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep, "a = 1\n");
+
+    dir.write(
+        ".config/toml-fmt.toml",
+        r#"
+[default]
+ignore_files = ["generated/*.toml"]
+
+[override."keep.gen.toml"]
+ignore_files = ["!keep.gen.toml"]
+"#,
+    );
+    fs::remove_file(dir.path().join("toml-fmt.toml")).unwrap();
+
+    let generated = dir.write("generated/out.toml", dirty);
+    let keep_gen = dir.write("keep.gen.toml", dirty);
+    let other_gen = dir.write("other.gen.toml", dirty);
+
+    let out_generated = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&generated)
+        .output()
+        .unwrap();
+    assert_clean_ok(&out_generated);
+
+    // Default ignore does not list *.gen.toml here, so other.gen.toml is formatted.
+    let out_other = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&other_gen)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_other, "a = 1\n");
+
+    // keep.gen.toml is not ignored by default patterns in this second config.
+    let out_keep_gen = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&keep_gen)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep_gen, "a = 1\n");
+}
+
+#[test]
+fn ignore_files_negation_unignores_within_list_overrides_and_layers() {
+    let dir = TempDir::new("ignore-negate");
+    let xdg = TempDir::new("ignore-negate-xdg");
+    let dirty = "a = 1";
+
+    dir.write(
+        "toml-fmt.toml",
+        "ignore_files = [\"*.gen.toml\", \"!keep.gen.toml\"]\n",
+    );
+    let keep_gen = dir.write("keep.gen.toml", dirty);
+    let skip_gen = dir.write("skip.gen.toml", dirty);
+
+    let out_keep = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&keep_gen)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep, "a = 1\n");
+
+    let out_skip = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&skip_gen)
+        .output()
+        .unwrap();
+    assert_clean_ok(&out_skip);
+
+    dir.write(
+        "toml-fmt.toml",
+        r#"
+[default]
+ignore_files = ["*.gen.toml"]
+
+[override."keep.gen.toml"]
+ignore_files = ["!keep.gen.toml"]
+"#,
+    );
+    let out_keep_ov = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&keep_gen)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep_ov, "a = 1\n");
+
+    let out_skip_ov = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&skip_gen)
+        .output()
+        .unwrap();
+    assert_clean_ok(&out_skip_ov);
+
+    fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        "ignore_files = [\"*.gen.toml\"]\n",
+    )
+    .unwrap();
+    dir.write("toml-fmt.toml", "ignore_files = [\"!keep.gen.toml\"]\n");
+
+    let out_keep_layer = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&keep_gen)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep_layer, "a = 1\n");
+
+    let out_skip_layer = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&skip_gen)
+        .output()
+        .unwrap();
+    assert_clean_ok(&out_skip_layer);
+}
+
+#[test]
+fn ignore_files_respects_config_base_dir_and_zero_dir_globs() {
+    let dir = TempDir::new("ignore-basedir");
+    let xdg = TempDir::new("ignore-basedir-xdg");
+    let dirty = "a = 1";
+
+    dir.write(
+        ".config/toml-fmt.toml",
+        "ignore_files = [\"vendor/**/*.toml\", \"**/skip.toml\"]\n",
+    );
+    let vendor = dir.write("vendor/pkg.toml", dirty);
+    let nested_skip = dir.write("nested/skip.toml", dirty);
+    let root_skip = dir.write("skip.toml", dirty);
+    let keep = dir.write("keep.toml", dirty);
+
+    for path in [&vendor, &nested_skip, &root_skip] {
+        let out = cmd_isolated(xdg.path())
+            .current_dir(dir.path())
+            .arg(path)
+            .output()
+            .unwrap();
+        assert_clean_ok(&out);
+    }
+
+    let out_keep = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&keep)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_keep, "a = 1\n");
+}
+
+#[test]
+fn ignore_files_skips_walk_explicit_check_diff_and_in_place() {
+    let dir = TempDir::new("ignore-modes");
+    let xdg = TempDir::new("ignore-modes-xdg");
+    dir.write("toml-fmt.toml", "ignore_files = [\"*.gen.toml\"]\n");
+    let skipped = dir.write("skip.gen.toml", "a = 1");
+    let kept = dir.write("keep.toml", "b = 2");
+
+    let walk = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(".")
+        .output()
+        .unwrap();
+    assert_eq!(walk.status.code(), Some(0));
+    let walk_stdout = String::from_utf8_lossy(&walk.stdout);
+    assert!(
+        walk_stdout.contains("b = 2\n"),
+        "expected kept file in walk stdout, got: {walk_stdout:?}"
+    );
+    assert!(
+        !walk_stdout.contains("a = 1"),
+        "ignored file must not appear in stdout, got: {walk_stdout:?}"
+    );
+
+    let explicit = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&skipped)
+        .output()
+        .unwrap();
+    assert_clean_ok(&explicit);
+
+    let check = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--check"])
+        .arg(&skipped)
+        .output()
+        .unwrap();
+    assert_clean_ok(&check);
+
+    let diff = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--diff"])
+        .arg(&skipped)
+        .output()
+        .unwrap();
+    assert_clean_ok(&diff);
+
+    let in_place = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["-i"])
+        .arg(&skipped)
+        .output()
+        .unwrap();
+    assert_clean_ok(&in_place);
+    assert_eq!(fs::read_to_string(&skipped).unwrap(), "a = 1");
+    assert_eq!(fs::read_to_string(&kept).unwrap(), "b = 2");
+
+    let walk_check = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--check", "."])
+        .output()
+        .unwrap();
+    assert_eq!(walk_check.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&walk_check.stderr);
+    assert!(stderr.contains("keep.toml"), "got: {stderr:?}");
+    assert!(!stderr.contains("skip.gen.toml"), "got: {stderr:?}");
+}
+
+#[test]
+fn ignore_files_never_matches_stdin() {
+    let dir = TempDir::new("ignore-stdin");
+    let xdg = TempDir::new("ignore-stdin-xdg");
+    dir.write("toml-fmt.toml", "ignore_files = [\"*.toml\", \"*\"]\n");
+
+    let out = run_stdin_isolated(xdg.path(), dir.path(), &[], "a = 1");
+    assert_ok_stdout(&out, "a = 1\n");
+}
+
+#[test]
+fn explicit_config_ignore_files_skips_xdg_and_project_layers() {
+    let dir = TempDir::new("ignore-explicit");
+    let xdg = TempDir::new("ignore-explicit-xdg");
+    fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        "ignore_files = [\"*.toml\"]\n",
+    )
+    .unwrap();
+    dir.write("toml-fmt.toml", "ignore_files = [\"*.toml\"]\n");
+    let cfg = dir.write("explicit.toml", "ignore_files = []\n");
+    let file = dir.write("sample.toml", "a = 1");
+
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg("--config")
+        .arg(&cfg)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out, "a = 1\n");
 }

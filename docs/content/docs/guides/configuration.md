@@ -29,6 +29,7 @@ table_blank_lines = 1
 allowed_blank_lines = 2
 align_entries = false
 align_comments = false
+ignore_files = ["*.gen.toml", "!keep.gen.toml"]
 
 [override."Cargo.toml"]
 respect_editorconfig = false
