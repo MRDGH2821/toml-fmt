@@ -18,8 +18,9 @@ pub(crate) enum ScopeStep {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FormatterOption {
     IndentStyle,
-    IndentWidth,
-    LineWidth,
+    IndentSize,
+    TabWidth,
+    MaxLineLength,
     EndOfLine,
     InsertFinalNewline,
     ArrayTrailingComma,
@@ -45,12 +46,13 @@ pub(crate) enum FormatterOption {
 }
 
 impl FormatterOption {
-    const COUNT: u32 = 25;
+    const COUNT: u32 = 26;
 
     const ALL: [FormatterOption; Self::COUNT as usize] = [
         Self::IndentStyle,
-        Self::IndentWidth,
-        Self::LineWidth,
+        Self::IndentSize,
+        Self::TabWidth,
+        Self::MaxLineLength,
         Self::EndOfLine,
         Self::InsertFinalNewline,
         Self::ArrayTrailingComma,
@@ -82,8 +84,9 @@ impl FormatterOption {
     pub(crate) fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "indent_style" => Self::IndentStyle,
-            "indent_width" => Self::IndentWidth,
-            "line_width" => Self::LineWidth,
+            "indent_size" => Self::IndentSize,
+            "tab_width" => Self::TabWidth,
+            "max_line_length" => Self::MaxLineLength,
             "end_of_line" => Self::EndOfLine,
             "insert_final_newline" => Self::InsertFinalNewline,
             "array_trailing_comma" => Self::ArrayTrailingComma,

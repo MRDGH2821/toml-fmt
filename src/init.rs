@@ -20,17 +20,26 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Indentation character: "space" or "tab".
 # indent_style = "space"
 
-# Columns per indentation level.
-# indent_width = 2
+# Columns per indentation level, or "tab" to use tab_width.
+# indent_size = 2
 
-# Maximum line width before arrays and inline tables expand.
-# line_width = 80
+# Width of a tab character in columns (defaults to numeric indent_size, else 2).
+# tab_width = 2
+
+# Maximum line length before arrays and inline tables expand, or "off".
+# max_line_length = 80
+
+# Discover and apply .editorconfig files.
+# respect_editorconfig = true
 
 # Output line ending style: "auto", "lf", or "crlf".
 # end_of_line = "auto"
 
 # End non-empty output with a single newline.
 # insert_final_newline = true
+
+# Strip trailing spaces and tabs outside multiline strings.
+# trim_trailing_whitespace = false
 
 # Include trailing commas on multiline arrays.
 # array_trailing_comma = true
@@ -63,7 +72,7 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Collapse empty leaf tables deeper than table_depth into `name = {}`.
 # collapse_empty_tables = true
 
-# Skip collapsing a table when a collapsed key = value entry would exceed line_width.
+# Skip collapsing a table when a collapsed key = value entry would exceed max_line_length.
 # skip_collapse_on_line_width = false
 
 # Allow collapsing tables that contain only comments.
@@ -170,7 +179,6 @@ mod tests {
 
     #[test]
     fn starter_config_is_fully_commented_out_and_has_no_active_keys() {
-        assert!(!STARTER_CONFIG.contains("trim_trailing_whitespace"));
         assert!(STARTER_CONFIG.lines().all(|line| {
             let trimmed = line.trim();
             trimmed.is_empty() || trimmed.starts_with('#')
@@ -186,10 +194,13 @@ mod tests {
         for key in [
             "toml_version",
             "indent_style",
-            "indent_width",
-            "line_width",
+            "indent_size",
+            "tab_width",
+            "max_line_length",
+            "respect_editorconfig",
             "end_of_line",
             "insert_final_newline",
+            "trim_trailing_whitespace",
             "array_trailing_comma",
             "table_blank_lines",
             "allowed_blank_lines",
@@ -238,12 +249,21 @@ mod tests {
 
         assert_eq!(parsed.toml_version, Some(defaults.toml_version));
         assert_eq!(parsed.indent_style, Some(defaults.indent_style));
-        assert_eq!(parsed.indent_width, Some(defaults.indent_width));
-        assert_eq!(parsed.line_width, Some(defaults.line_width));
+        assert_eq!(parsed.indent_size, Some(defaults.indent_size));
+        assert_eq!(parsed.tab_width, Some(defaults.tab_width));
+        assert_eq!(parsed.max_line_length, Some(defaults.max_line_length));
+        assert_eq!(
+            parsed.respect_editorconfig,
+            Some(defaults.respect_editorconfig)
+        );
         assert_eq!(parsed.end_of_line, Some(defaults.end_of_line));
         assert_eq!(
             parsed.insert_final_newline,
             Some(defaults.insert_final_newline)
+        );
+        assert_eq!(
+            parsed.trim_trailing_whitespace,
+            Some(defaults.trim_trailing_whitespace)
         );
         assert_eq!(
             parsed.array_trailing_comma,

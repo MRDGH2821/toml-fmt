@@ -583,13 +583,13 @@ fn full_six_layer_precedence_defaults_xdg_editorconfig_project_directive_cli() {
     let root = temp_dir("six-layers");
     let xdg = temp_dir("six-layers-xdg");
 
-    // Layer 2 (XDG): table_blank_lines=2, indent_width=6, end_of_line=crlf, table_depth=3
+    // Layer 2 (XDG): table_blank_lines=2, indent_size=6, end_of_line=crlf, table_depth=3
     fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
     fs::write(
         xdg.path().join("toml-fmt/config.toml"),
         "\
 table_blank_lines = 2
-indent_width = 6
+indent_size = 6
 end_of_line = \"crlf\"
 table_depth = 3
 ",
@@ -608,12 +608,12 @@ end_of_line = lf
 ",
     );
 
-    // Layer 4 (project config): indent_width=3, quote.keys="remove", quote.style="double",
+    // Layer 4 (project config): indent_size=3, quote.keys="remove", quote.style="double",
     // sort_keys=true, sort_method="lexicographic", table_depth=2
     root.write(
         "proj/.config/toml-fmt.toml",
         "\
-indent_width = 3
+indent_size = 3
 sort_keys = true
 sort_method = \"lexicographic\"
 table_depth = 2
@@ -715,8 +715,8 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
     let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
     let cfg = Config {
         indent_style: toml_fmt::IndentStyle::Tab,
-        indent_width: 4,
-        line_width: 20,
+        indent_size: toml_fmt::IndentSize::Spaces(4),
+        max_line_length: toml_fmt::MaxLineLength::Columns(20),
         array_trailing_comma: false,
         table_blank_lines: 3,
         allowed_blank_lines: 0,
@@ -734,8 +734,8 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
         },
         cli_overrides: PartialConfig {
             indent_style: Some(toml_fmt::IndentStyle::Tab),
-            indent_width: Some(4),
-            line_width: Some(20),
+            indent_size: Some(toml_fmt::IndentSize::Spaces(4)),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(20)),
             array_trailing_comma: Some(false),
             table_blank_lines: Some(3),
             allowed_blank_lines: Some(0),
@@ -1001,14 +1001,14 @@ x = 1
 fn doc_disabled_does_not_run_unrelated_formatting_passes_on_cli_flag() {
     let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
     let cfg = Config {
-        line_width: 40,
+        max_line_length: toml_fmt::MaxLineLength::Columns(40),
         table_blank_lines: 1,
         allowed_blank_lines: 2,
         align_entries: true,
         trim_trailing_whitespace: true,
         insert_final_newline: true,
         cli_overrides: PartialConfig {
-            line_width: Some(40),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(40)),
             ..PartialConfig::default()
         },
         ..Config::default()
@@ -1047,7 +1047,7 @@ b = 3
     let crlf_cfg = Config {
         end_of_line: toml_fmt::EndOfLine::Lf,
         cli_overrides: PartialConfig {
-            line_width: Some(40),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(40)),
             ..PartialConfig::default()
         },
         ..Config::default()
@@ -1225,7 +1225,7 @@ arr = [\"a\", \"b\"]
 #[test]
 fn partial_document_value_layout_options_preserve_source() {
     let input = "\
-# toml-fmt: disable-file = [\"indent_style\", \"line_width\", \"array_trailing_comma\"]
+# toml-fmt: disable-file = [\"indent_style\", \"max_line_length\", \"array_trailing_comma\"]
 
 arr = [
   \"alpha\",
@@ -1235,25 +1235,41 @@ long = [\"alpha\", \"beta\", \"gamma\", \"delta\"]
 ";
     let cfg = Config {
         indent_style: toml_fmt::IndentStyle::Tab,
-        indent_width: 4,
-        line_width: 10,
+        indent_size: toml_fmt::IndentSize::Spaces(4),
+        max_line_length: toml_fmt::MaxLineLength::Columns(10),
         array_trailing_comma: true,
         ..Config::default()
     };
     assert_eq!(assert_idempotent(input, &cfg), input);
 
     let width_input = "\
-# toml-fmt: disable-file = [\"indent_width\"]
+# toml-fmt: disable-file = [\"indent_size\"]
 
 arr = [
     \"a\",
 ]
 ";
     let width_cfg = Config {
-        indent_width: 2,
+        indent_size: toml_fmt::IndentSize::Spaces(2),
         ..Config::default()
     };
     assert_eq!(assert_idempotent(width_input, &width_cfg), width_input);
+
+    let tab_width_input = "\
+# toml-fmt: disable-file = [\"tab_width\"]
+
+arr = [
+    \"a\",
+]
+";
+    let tab_width_cfg = Config {
+        tab_width: 2,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(tab_width_input, &tab_width_cfg),
+        tab_width_input
+    );
 
     let comma_input = "\
 # toml-fmt: disable-file = [\"array_trailing_comma\"]
@@ -1261,7 +1277,7 @@ arr = [
 arr = [\"alpha\", \"beta\", \"gamma\"]
 ";
     let comma_cfg = Config {
-        line_width: 15,
+        max_line_length: toml_fmt::MaxLineLength::Columns(15),
         ..Config::default()
     };
     let comma_expected = "\
@@ -1286,6 +1302,19 @@ fn partial_document_file_end_options_preserve_source() {
         ..Config::default()
     };
     assert_eq!(assert_idempotent(input, &cfg), input);
+}
+
+#[test]
+fn rejects_obsolete_directive_option_names_with_error() {
+    for obsolete in ["indent_width", "line_width"] {
+        let input = format!("# toml-fmt: disable-file = [\"{obsolete}\"]\n\na = 1\n");
+        let err = toml_fmt::format(&input, &Config::default(), &FileContext::default())
+            .expect_err("expected obsolete option name to be rejected");
+        assert!(
+            err.to_string().contains(obsolete),
+            "expected error mentioning {obsolete}, got: {err}"
+        );
+    }
 }
 
 #[test]

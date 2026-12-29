@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use toml_fmt::{
-    EndOfLine, FileContext, IndentStyle, KeyQuote, PartialConfig, QuoteStyle, SortMethod,
-    TomlVersion, format, resolve_config,
+    EndOfLine, FileContext, IndentSize, IndentStyle, KeyQuote, MaxLineLength, PartialConfig,
+    QuoteStyle, SortMethod, TomlVersion, format, resolve_config,
 };
 use usage_rs::completion::Completion;
 use usage_rs::{Args, Cli as UsageCli, Subcommands, ValueEnum};
@@ -200,13 +200,21 @@ struct Cli {
     #[usage(long, value_enum)]
     indent_style: Option<CliIndentStyle>,
 
-    /// Indentation width in columns (default: 2).
-    #[usage(long, value_name = "N")]
-    indent_width: Option<usize>,
+    /// Indentation column width, or `tab` to use `--tab-width` (default: 2).
+    #[usage(long, value_name = "N|tab")]
+    indent_size: Option<String>,
 
-    /// Maximum line width before arrays and inline tables expand (default: 80).
+    /// Width of a tab character in columns (defaults to numeric `--indent-size`, else 2).
     #[usage(long, value_name = "N")]
-    line_width: Option<usize>,
+    tab_width: Option<usize>,
+
+    /// Maximum line length before arrays and inline tables expand, or `off` (default: 80).
+    #[usage(long, value_name = "N|off")]
+    max_line_length: Option<String>,
+
+    /// Discover and apply `.editorconfig` files (default: true).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    respect_editorconfig: Option<bool>,
 
     /// Output line ending style (default: auto).
     #[usage(long, value_enum)]
@@ -215,6 +223,10 @@ struct Cli {
     /// Ensure non-empty output ends with a single newline (default: true).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     insert_final_newline: Option<bool>,
+
+    /// Strip trailing spaces and tabs outside multiline strings (default: false).
+    #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
+    trim_trailing_whitespace: Option<bool>,
 
     /// Include trailing commas on multiline arrays (default: true).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
@@ -256,7 +268,7 @@ struct Cli {
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_empty_tables: Option<bool>,
 
-    /// Skip collapsing a table if any collapsed `key = value` entry would exceed `--line-width` (default: false).
+    /// Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     skip_collapse_on_line_width: Option<bool>,
 
@@ -302,6 +314,16 @@ struct Cli {
 
 impl Cli {
     fn overrides(&self) -> Result<PartialConfig, String> {
+        let indent_size = self
+            .indent_size
+            .as_deref()
+            .map(parse_cli_indent_size)
+            .transpose()?;
+        let max_line_length = self
+            .max_line_length
+            .as_deref()
+            .map(parse_cli_max_line_length)
+            .transpose()?;
         let expand_tables = match &self.expand_tables {
             Some(raw) => Some(parse_cli_key_paths("--expand-tables", raw)?),
             None => None,
@@ -314,10 +336,13 @@ impl Cli {
         Ok(PartialConfig {
             toml_version: self.toml_version.map(Into::into),
             indent_style: self.indent_style.map(Into::into),
-            indent_width: self.indent_width,
-            line_width: self.line_width,
+            indent_size,
+            tab_width: self.tab_width,
+            max_line_length,
+            respect_editorconfig: self.respect_editorconfig,
             end_of_line: self.end_of_line.map(Into::into),
             insert_final_newline: self.insert_final_newline,
+            trim_trailing_whitespace: self.trim_trailing_whitespace,
             array_trailing_comma: self.array_trailing_comma,
             table_blank_lines: self.table_blank_lines,
             allowed_blank_lines: self.allowed_blank_lines,
@@ -339,6 +364,30 @@ impl Cli {
             quote_style: self.quote_style.map(Into::into),
             ..PartialConfig::default()
         })
+    }
+}
+
+fn parse_cli_indent_size(raw: &str) -> Result<IndentSize, String> {
+    if raw == "tab" {
+        return Ok(IndentSize::Tab);
+    }
+    match raw.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(IndentSize::Spaces(n)),
+        _ => Err(format!(
+            "invalid value for '--indent-size': expected a positive integer or \"tab\", got \"{raw}\""
+        )),
+    }
+}
+
+fn parse_cli_max_line_length(raw: &str) -> Result<MaxLineLength, String> {
+    if raw == "off" {
+        return Ok(MaxLineLength::Off);
+    }
+    match raw.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(MaxLineLength::Columns(n)),
+        _ => Err(format!(
+            "invalid value for '--max-line-length': expected a positive integer or \"off\", got \"{raw}\""
+        )),
     }
 }
 
@@ -500,19 +549,11 @@ fn main() -> ExitCode {
         }
     }
 
-    if cli.indent_width == Some(0) {
+    if cli.tab_width == Some(0) {
         write_stderr_prefix(
             stderr_color,
             ANSI_BOLD_RED,
-            "invalid value for '--indent-width': expected a positive integer, got 0",
-        );
-        return ExitCode::from(EXIT_USAGE);
-    }
-    if cli.line_width == Some(0) {
-        write_stderr_prefix(
-            stderr_color,
-            ANSI_BOLD_RED,
-            "invalid value for '--line-width': expected a positive integer, got 0",
+            "invalid value for '--tab-width': expected a positive integer, got 0",
         );
         return ExitCode::from(EXIT_USAGE);
     }

@@ -525,7 +525,7 @@ fn sorts_array_of_tables_before_collapse_arrays_of_tables() {
     let cfg = Config {
         table_depth: Some(1),
         collapse_arrays_of_tables: true,
-        line_width: 100,
+        max_line_length: toml_fmt::MaxLineLength::Columns(100),
         sort: SortConfig {
             array_of_tables: vec![ArrayOfTablesRule {
                 by: ArraySortBy::Key("name".to_owned()),

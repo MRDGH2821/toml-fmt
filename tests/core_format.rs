@@ -1,15 +1,82 @@
 mod common;
 
 use common::fmt_with;
-use toml_fmt::{Config, EndOfLine, IndentStyle, TomlVersion};
+use toml_fmt::{Config, EndOfLine, IndentSize, IndentStyle, MaxLineLength, TomlVersion};
+
+#[test]
+fn max_line_length_off_disables_wrapping_and_is_idempotent() {
+    let cfg = Config {
+        max_line_length: MaxLineLength::Off,
+        ..Config::default()
+    };
+    let input = "arr = [\"alpha\", \"beta\", \"gamma\", \"delta\", \"epsilon\", \"zeta\", \"eta\", \"theta\", \"iota\"]\n";
+    let out = fmt_with(input, &cfg);
+    assert_eq!(out, input);
+    assert_eq!(fmt_with(&out, &cfg), out);
+
+    // Inline table also stays single line when max_line_length = "off".
+    let inline = "t = { alpha = 1, beta = 2, gamma = 3, delta = 4, epsilon = 5, zeta = 6, eta = 7, theta = 8 }\n";
+    assert_eq!(fmt_with(inline, &cfg), inline);
+}
+
+#[test]
+fn indent_size_tab_and_numeric_tab_width_resolution() {
+    let dir = common::TempDir::new("toml-fmt-core-indent", "tab-resolution");
+    let file = dir.write("a.toml", "a = 1\n");
+
+    // Numeric indent_size sets default tab_width when tab_width is unset.
+    let numeric = toml_fmt::resolve_config(
+        Some(&file),
+        None,
+        &toml_fmt::PartialConfig {
+            indent_size: Some(IndentSize::Spaces(4)),
+            ..toml_fmt::PartialConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(numeric.indent_size, IndentSize::Spaces(4));
+    assert_eq!(numeric.tab_width, 4);
+    assert_eq!(numeric.effective_indent_width(), 4);
+
+    // indent_size = "tab" with unset tab_width falls back to 2.
+    let tab_default = toml_fmt::resolve_config(
+        Some(&file),
+        None,
+        &toml_fmt::PartialConfig {
+            indent_size: Some(IndentSize::Tab),
+            ..toml_fmt::PartialConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(tab_default.indent_size, IndentSize::Tab);
+    assert_eq!(tab_default.tab_width, 2);
+    assert_eq!(tab_default.effective_indent_width(), 2);
+
+    // indent_size = "tab" with explicit tab_width resolves effective width from tab_width.
+    let tab_explicit = toml_fmt::resolve_config(
+        Some(&file),
+        None,
+        &toml_fmt::PartialConfig {
+            indent_size: Some(IndentSize::Tab),
+            tab_width: Some(6),
+            ..toml_fmt::PartialConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(tab_explicit.indent_size, IndentSize::Tab);
+    assert_eq!(tab_explicit.tab_width, 6);
+    assert_eq!(tab_explicit.effective_indent_width(), 6);
+}
 
 #[test]
 fn core_config_defaults_match_spec() {
     let cfg = Config::default();
     assert_eq!(cfg.toml_version, TomlVersion::V1_1_0);
     assert_eq!(cfg.indent_style, IndentStyle::Space);
-    assert_eq!(cfg.indent_width, 2);
-    assert_eq!(cfg.line_width, 80);
+    assert_eq!(cfg.indent_size, IndentSize::Spaces(2));
+    assert_eq!(cfg.tab_width, 2);
+    assert_eq!(cfg.max_line_length, MaxLineLength::Columns(80));
+    assert!(cfg.respect_editorconfig);
     assert_eq!(cfg.end_of_line, EndOfLine::Auto);
     assert!(cfg.insert_final_newline);
     assert!(cfg.array_trailing_comma);
@@ -98,7 +165,7 @@ fn trim_trailing_whitespace_preserves_multiline_strings() {
 fn arrays_respect_line_width_trailing_comma_and_comments() {
     // Short array without trailing comma stays single-line
     let cfg = Config {
-        line_width: 30,
+        max_line_length: MaxLineLength::Columns(30),
         ..Config::default()
     };
     assert_eq!(fmt_with("arr = [1, 2, 3]\n", &cfg), "arr = [1, 2, 3]\n");
@@ -127,7 +194,7 @@ fn arrays_respect_line_width_trailing_comma_and_comments() {
 
     // array_trailing_comma = false omits trailing comma on multiline arrays
     let no_comma = Config {
-        line_width: 20,
+        max_line_length: MaxLineLength::Columns(20),
         array_trailing_comma: false,
         ..Config::default()
     };
@@ -153,7 +220,7 @@ fn arrays_respect_line_width_trailing_comma_and_comments() {
 #[test]
 fn inline_tables_v1_1_stay_single_line_unless_trailing_comma_or_line_width() {
     let cfg = Config {
-        line_width: 40,
+        max_line_length: MaxLineLength::Columns(40),
         ..Config::default()
     };
 
@@ -197,7 +264,7 @@ fn inline_tables_v1_1_stay_single_line_unless_trailing_comma_or_line_width() {
 fn inline_tables_v1_0_0_never_emit_multiline_or_trailing_comma() {
     let cfg = Config {
         toml_version: TomlVersion::V1_0_0,
-        line_width: 20,
+        max_line_length: MaxLineLength::Columns(20),
         ..Config::default()
     };
 
@@ -315,8 +382,8 @@ longer = 200 # second
 fn tab_indentation_applies_to_nested_arrays_and_inline_tables() {
     let cfg = Config {
         indent_style: IndentStyle::Tab,
-        indent_width: 4,
-        line_width: 24,
+        indent_size: IndentSize::Spaces(4),
+        max_line_length: MaxLineLength::Columns(24),
         ..Config::default()
     };
     let input = "outer = [{ alpha = \"one\", beta = \"two\" }]\n";
@@ -365,7 +432,7 @@ name = \"c\"
 fn crlf_applies_cleanly_to_multiline_arrays_and_tables() {
     let cfg = Config {
         end_of_line: EndOfLine::Crlf,
-        line_width: 20,
+        max_line_length: MaxLineLength::Columns(20),
         ..Config::default()
     };
     let input = "arr = [\"alpha\", \"beta\", \"gamma\"]\n[sec]\nx = 1\n";

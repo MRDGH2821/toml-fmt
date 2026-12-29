@@ -49,8 +49,18 @@ fn rejects_invalid_config_value_with_exit_3() {
     let cases = [
         ("toml_version = \"v2.0.0\"\n", "toml_version"),
         ("indent_style = \"spaces\"\n", "indent_style"),
-        ("indent_width = 0\n", "indent_width"),
-        ("line_width = 0\n", "line_width"),
+        ("indent_width = 2\n", "indent_width"),
+        ("line_width = 80\n", "line_width"),
+        ("indent_size = 0\n", "indent_size"),
+        ("indent_size = \"space\"\n", "indent_size"),
+        ("tab_width = 0\n", "tab_width"),
+        ("max_line_length = 0\n", "max_line_length"),
+        ("max_line_length = \"none\"\n", "max_line_length"),
+        (
+            "trim_trailing_whitespace = \"yes\"\n",
+            "trim_trailing_whitespace",
+        ),
+        ("respect_editorconfig = \"yes\"\n", "respect_editorconfig"),
         ("end_of_line = \"cr\"\n", "end_of_line"),
         ("table_blank_lines = -1\n", "table_blank_lines"),
         ("allowed_blank_lines = \"two\"\n", "allowed_blank_lines"),
@@ -102,12 +112,12 @@ fn precedence_defaults_xdg_editorconfig_project_cli() {
     let root = TempDir::new("precedence");
     let xdg = TempDir::new("precedence-xdg");
 
-    // Layer 2: XDG user config sets indent_width=6, table_blank_lines=2, end_of_line="crlf", insert_final_newline=false
+    // Layer 2: XDG user config sets indent_size=6, table_blank_lines=2, end_of_line="crlf", insert_final_newline=false
     fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
     fs::write(
         xdg.path().join("toml-fmt/config.toml"),
         "\
-indent_width = 6
+indent_size = 6
 table_blank_lines = 2
 end_of_line = \"crlf\"
 insert_final_newline = false
@@ -128,18 +138,18 @@ insert_final_newline = true
 ",
     );
 
-    // Layer 4: project config (.config/toml-fmt.toml) overrides indent_width=3
+    // Layer 4: project config (.config/toml-fmt.toml) overrides indent_size=3
     root.write(
         "proj/.config/toml-fmt.toml",
         "\
-indent_width = 3
+indent_size = 3
 ",
     );
 
     let file = root.write("proj/sub/data.toml", "arr = [\n1,\n2,\n]\n[sec]\nx = 1\n");
 
     // Without CLI flags:
-    // - indent_width = 3 (project config beats .editorconfig=4 beats XDG=6)
+    // - indent_size = 3 (project config beats .editorconfig=4 beats XDG=6)
     // - table_blank_lines = 2 (XDG)
     // - end_of_line = lf (.editorconfig beats XDG=crlf)
     // - insert_final_newline = true (.editorconfig beats XDG=false)
@@ -163,7 +173,7 @@ indent_width = 3
     let out_cli = cmd_isolated(xdg.path())
         .current_dir(root.path())
         .args([
-            "--indent-width",
+            "--indent-size",
             "2",
             "--table-blank-lines",
             "0",
@@ -186,7 +196,7 @@ fn discovers_root_toml_fmt_config_and_prefers_dot_config() {
     let input = "arr = [\n1,\n]\n";
 
     // Only toml-fmt.toml in root
-    dir.write("toml-fmt.toml", "indent_width = 4\n");
+    dir.write("toml-fmt.toml", "indent_size = 4\n");
     let file_a = dir.write("a.toml", input);
 
     let out_a = cmd_isolated(xdg.path()).arg(&file_a).output().unwrap();
@@ -197,8 +207,8 @@ fn discovers_root_toml_fmt_config_and_prefers_dot_config() {
     );
 
     // Child directory has both .config/toml-fmt.toml and toml-fmt.toml -> .config wins
-    dir.write("sub/toml-fmt.toml", "indent_width = 6\n");
-    dir.write("sub/.config/toml-fmt.toml", "indent_width = 3\n");
+    dir.write("sub/toml-fmt.toml", "indent_size = 6\n");
+    dir.write("sub/.config/toml-fmt.toml", "indent_size = 3\n");
     let file_b = dir.write("sub/b.toml", input);
 
     let out_b = cmd_isolated(xdg.path()).arg(&file_b).output().unwrap();
@@ -317,8 +327,8 @@ fn explicit_config_overrides_xdg_and_project_config() {
         "table_blank_lines = 3\n",
     )
     .unwrap();
-    dir.write("toml-fmt.toml", "indent_width = 6\n");
-    let custom = dir.write("custom.toml", "indent_width = 4\n");
+    dir.write("toml-fmt.toml", "indent_size = 6\n");
+    let custom = dir.write("custom.toml", "indent_size = 4\n");
     let file = dir.write("data.toml", "arr = [\n1,\n]\n[s]\na = 1\n");
 
     let out = cmd_isolated(xdg.path())
@@ -329,7 +339,7 @@ fn explicit_config_overrides_xdg_and_project_config() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
-    // table_blank_lines uses default 1 (not XDG's 3), indent_width uses custom 4 (not project's 6)
+    // table_blank_lines uses default 1 (not XDG's 3), indent_size uses custom 4 (not project's 6)
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
         "arr = [\n    1,\n]\n\n[s]\na = 1\n"
@@ -398,4 +408,193 @@ a = 2
 b = 1
 ",
     );
+}
+
+#[test]
+fn rejects_obsolete_cli_flags_and_invalid_new_flag_values_with_exit_2() {
+    let dir = TempDir::new("obsolete-cli");
+    let xdg = TempDir::new("obsolete-cli-xdg");
+    let file = dir.write("a.toml", "a = 1\n");
+
+    for args in [
+        &["--indent-width", "2"][..],
+        &["--line-width", "80"][..],
+        &["--indent-size", "0"][..],
+        &["--indent-size", "space"][..],
+        &["--tab-width", "0"][..],
+        &["--max-line-length", "0"][..],
+        &["--max-line-length", "none"][..],
+    ] {
+        let out = cmd_isolated(xdg.path())
+            .args(args)
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_err_exit(&out, 2, None);
+    }
+}
+
+#[test]
+fn trim_trailing_whitespace_from_config_and_cli_preserves_multiline_strings() {
+    let dir = TempDir::new("trim-ws");
+    let xdg = TempDir::new("trim-ws-xdg");
+    let input = "# note   \na = 1   \ns = \"\"\"\nkeep   \n\"\"\"\n";
+    let file = dir.write("a.toml", input);
+
+    dir.write("toml-fmt.toml", "trim_trailing_whitespace = true\n");
+    let out_cfg = cmd_isolated(xdg.path()).arg(&file).output().unwrap();
+    assert_ok_stdout(&out_cfg, "# note\na = 1\ns = \"\"\"\nkeep   \n\"\"\"\n");
+
+    // CLI =false overrides config true
+    let out_off = cmd_isolated(xdg.path())
+        .arg("--trim-trailing-whitespace=false")
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_off, input);
+
+    // CLI bare flag enables trimming when config is absent
+    let plain = dir.write("sub/b.toml", input);
+    dir.write("sub/toml-fmt.toml", "trim_trailing_whitespace = false\n");
+    let out_on = cmd_isolated(xdg.path())
+        .arg("--trim-trailing-whitespace")
+        .arg(&plain)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_on, "# note\na = 1\ns = \"\"\"\nkeep   \n\"\"\"\n");
+}
+
+#[test]
+fn respect_editorconfig_precedence_matrix() {
+    let root = TempDir::new("respect-ec");
+    let xdg = TempDir::new("respect-ec-xdg");
+    fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
+
+    // .editorconfig sets indent_size = 6 and trim_trailing_whitespace = true (unset in configs)
+    root.write(
+        ".editorconfig",
+        "\
+root = true
+
+[*.toml]
+indent_size = 6
+trim_trailing_whitespace = true
+",
+    );
+    let input = "arr = [\n1,\n]   \n";
+
+    // 1. Default (true): .editorconfig applies.
+    let f1 = root.write("case1/a.toml", input);
+    let out1 = cmd_isolated(xdg.path()).arg(&f1).output().unwrap();
+    assert_ok_stdout(&out1, "arr = [\n      1,\n]\n");
+
+    // 2. XDG false + project omitted -> stays false (discards .editorconfig).
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        "respect_editorconfig = false\n",
+    )
+    .unwrap();
+    let out2 = cmd_isolated(xdg.path()).arg(&f1).output().unwrap();
+    assert_ok_stdout(&out2, "arr = [\n  1,\n]   \n");
+
+    // 3. XDG false + project true -> re-enables .editorconfig.
+    root.write("case3/toml-fmt.toml", "respect_editorconfig = true\n");
+    let f3 = root.write("case3/a.toml", input);
+    let out3 = cmd_isolated(xdg.path()).arg(&f3).output().unwrap();
+    assert_ok_stdout(&out3, "arr = [\n      1,\n]\n");
+
+    // 4. Project false blocks even unset .editorconfig keys (trim_trailing_whitespace).
+    fs::remove_file(xdg.path().join("toml-fmt/config.toml")).unwrap();
+    root.write("case4/toml-fmt.toml", "respect_editorconfig = false\n");
+    let f4 = root.write("case4/a.toml", input);
+    let out4 = cmd_isolated(xdg.path()).arg(&f4).output().unwrap();
+    assert_ok_stdout(&out4, "arr = [\n  1,\n]   \n");
+
+    // 5. CLI --respect-editorconfig=true overrides project false.
+    let out5 = cmd_isolated(xdg.path())
+        .arg("--respect-editorconfig=true")
+        .arg(&f4)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out5, "arr = [\n      1,\n]\n");
+
+    // 6. CLI --respect-editorconfig=false overrides default true.
+    let out6 = cmd_isolated(xdg.path())
+        .arg("--respect-editorconfig=false")
+        .arg(&f1)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out6, "arr = [\n  1,\n]   \n");
+
+    // 7. Explicit --config skips XDG and project, uses custom.toml respect_editorconfig.
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        "respect_editorconfig = false\n",
+    )
+    .unwrap();
+    let custom_on = root.write("custom_on.toml", "respect_editorconfig = true\n");
+    let custom_off = root.write("custom_off.toml", "respect_editorconfig = false\n");
+    let out7_on = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&custom_on)
+        .arg(&f4)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out7_on, "arr = [\n      1,\n]\n");
+
+    let out7_off = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&custom_off)
+        .arg(&f1)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out7_off, "arr = [\n  1,\n]   \n");
+
+    // CLI overrides explicit --config.
+    let out7_cli = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&custom_off)
+        .arg("--respect-editorconfig=true")
+        .arg(&f1)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out7_cli, "arr = [\n      1,\n]\n");
+}
+
+#[test]
+fn cli_indent_size_tab_and_max_line_length_off() {
+    let dir = TempDir::new("tab-off");
+    let xdg = TempDir::new("tab-off-xdg");
+    let file = dir.write(
+        "a.toml",
+        "arr = [\"alpha\", \"beta\", \"gamma\", \"delta\", \"epsilon\", \"zeta\", \"eta\", \"theta\", \"iota\"]\n",
+    );
+
+    // --max-line-length=off keeps long array on one line.
+    let out_off = cmd_isolated(xdg.path())
+        .args(["--max-line-length", "off"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(
+        &out_off,
+        "arr = [\"alpha\", \"beta\", \"gamma\", \"delta\", \"epsilon\", \"zeta\", \"eta\", \"theta\", \"iota\"]\n",
+    );
+
+    // --indent-size=tab with --tab-width=4 uses 4 spaces when indent_style=space.
+    let arr_file = dir.write("b.toml", "arr = [\n1,\n]\n");
+    let out_tab_w = cmd_isolated(xdg.path())
+        .args(["--indent-size", "tab", "--tab-width", "4"])
+        .arg(&arr_file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_tab_w, "arr = [\n    1,\n]\n");
+
+    // --indent-size=tab without --tab-width falls back to 2.
+    let out_tab_default = cmd_isolated(xdg.path())
+        .args(["--indent-size", "tab"])
+        .arg(&arr_file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&out_tab_default, "arr = [\n  1,\n]\n");
 }

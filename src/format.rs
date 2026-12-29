@@ -127,7 +127,7 @@ fn resolve_line_ending(input: &str, setting: EndOfLine) -> &'static str {
 
 fn indent_unit(config: &Config) -> String {
     match config.indent_style {
-        IndentStyle::Space => " ".repeat(config.indent_width),
+        IndentStyle::Space => " ".repeat(config.effective_indent_width()),
         IndentStyle::Tab => "\t".to_owned(),
     }
 }
@@ -488,7 +488,7 @@ fn format_table_entries(
             config.align_comments && !mask.contains(FormatterOption::AlignComments);
 
         if !mask.is_all() {
-            let key_width = visual_width(&info.display_key, config.indent_width);
+            let key_width = visual_width(&info.display_key, config.tab_width);
             let value_prefix_width = key_width + 3; // `key = `
             if let Some((mut key, val)) = get_entry_mut(table, &info.path) {
                 if !mask.contains(FormatterOption::AllowedBlankLines)
@@ -617,10 +617,10 @@ fn align_entry_groups(
 
         live.push(LiveEntry {
             path: info.path.clone(),
-            key_width: visual_width(&info.display_key, config.indent_width),
+            key_width: visual_width(&info.display_key, config.tab_width),
             breaks_group,
             is_multiline,
-            val_width: visual_width(&code_val, config.indent_width),
+            val_width: visual_width(&code_val, config.tab_width),
             comment_text,
             align_entries: info.align_entries,
             align_comments: info.align_comments,
@@ -745,8 +745,9 @@ fn existing_container_indent(raw_trailing: &str) -> Option<String> {
 
 fn mask_skips_container_format(mask: DisableMask, extra: Option<FormatterOption>) -> bool {
     mask.contains(FormatterOption::IndentStyle)
-        && mask.contains(FormatterOption::IndentWidth)
-        && mask.contains(FormatterOption::LineWidth)
+        && mask.contains(FormatterOption::IndentSize)
+        && mask.contains(FormatterOption::TabWidth)
+        && mask.contains(FormatterOption::MaxLineLength)
         && extra.is_none_or(|option| mask.contains(option))
 }
 
@@ -769,8 +770,9 @@ fn format_array(
 
     let had_trailing_comma = arr.trailing_comma();
     let raw_trailing = arr.trailing().as_str().unwrap_or("").to_owned();
-    let preserve_indent =
-        mask.contains(FormatterOption::IndentStyle) || mask.contains(FormatterOption::IndentWidth);
+    let preserve_indent = mask.contains(FormatterOption::IndentStyle)
+        || mask.contains(FormatterOption::IndentSize)
+        || mask.contains(FormatterOption::TabWidth);
     let parent_indent = if preserve_indent {
         existing_container_indent(&raw_trailing).unwrap_or_else(|| unit.repeat(depth))
     } else {
@@ -781,7 +783,7 @@ fn format_array(
     } else {
         unit.repeat(depth + 1)
     };
-    let child_indent_width = visual_width(&child_indent, config.indent_width);
+    let child_indent_width = visual_width(&child_indent, config.tab_width);
     let source_multiline = existing_array_indent(arr).is_some() || raw_trailing.contains('\n');
 
     // Extract comments attached to elements and trailing footer.
@@ -806,7 +808,8 @@ fn format_array(
         line_prefix_width + measure_array_single_line(arr, config)
     };
 
-    let line_width_disabled = mask.contains(FormatterOption::LineWidth);
+    let line_width_disabled = mask.contains(FormatterOption::MaxLineLength);
+    let max_len = config.max_line_length.as_limit();
     let trailing_comma = if mask.contains(FormatterOption::ArrayTrailingComma) {
         had_trailing_comma
     } else {
@@ -814,7 +817,7 @@ fn format_array(
     };
     let multiline = has_comments
         || has_multiline_child
-        || (!line_width_disabled && single_line_width > config.line_width)
+        || (!line_width_disabled && max_len.is_some_and(|limit| single_line_width > limit))
         || (line_width_disabled && source_multiline)
         || (trailing_comma && had_trailing_comma);
 
@@ -942,8 +945,9 @@ fn format_inline_table(
             (key_prefix, val_suffix)
         })
         .collect();
-    let preserve_indent =
-        mask.contains(FormatterOption::IndentStyle) || mask.contains(FormatterOption::IndentWidth);
+    let preserve_indent = mask.contains(FormatterOption::IndentStyle)
+        || mask.contains(FormatterOption::IndentSize)
+        || mask.contains(FormatterOption::TabWidth);
     let source_multiline =
         entries.iter().any(|(prefix, _)| prefix.contains('\n')) || raw_trailing.contains('\n');
     let source_child_indent = entries
@@ -959,7 +963,7 @@ fn format_inline_table(
     } else {
         unit.repeat(depth + 1)
     };
-    let child_indent_width = visual_width(&child_indent, config.indent_width);
+    let child_indent_width = visual_width(&child_indent, config.tab_width);
     let len = entries.len();
     let comments = extract_item_comments(entries, &raw_trailing);
     let entry_inline_comments = comments.inline;
@@ -977,11 +981,12 @@ fn format_inline_table(
         line_prefix_width + measure_inline_table_single_line(tbl, config)
     };
 
-    let line_width_disabled = mask.contains(FormatterOption::LineWidth);
+    let line_width_disabled = mask.contains(FormatterOption::MaxLineLength);
+    let max_len = config.max_line_length.as_limit();
     let multiline = has_comments
         || has_multiline_child
         || had_trailing_comma
-        || (!line_width_disabled && single_line_width > config.line_width)
+        || (!line_width_disabled && max_len.is_some_and(|limit| single_line_width > limit))
         || (line_width_disabled && source_multiline);
 
     if !multiline {
@@ -990,7 +995,7 @@ fn format_inline_table(
     }
 
     for (i, (mut key, val)) in tbl.iter_mut().enumerate() {
-        let key_width = visual_width(key.display_repr().as_ref(), config.indent_width);
+        let key_width = visual_width(key.display_repr().as_ref(), config.tab_width);
         format_value(
             val,
             child_indent_width + key_width + 3,
@@ -1037,7 +1042,7 @@ fn value_requires_multiline(val: &Value, config: &Config, mask: DisableMask) -> 
             repr.contains('\n')
         }
         Value::Array(arr) => {
-            if mask.contains(FormatterOption::LineWidth)
+            if mask.contains(FormatterOption::MaxLineLength)
                 && (arr.iter().any(|elem| {
                     elem.decor()
                         .prefix()
@@ -1073,7 +1078,7 @@ fn value_requires_multiline(val: &Value, config: &Config, mask: DisableMask) -> 
             if config.toml_version == TomlVersion::V1_0_0 {
                 return false;
             }
-            if mask.contains(FormatterOption::LineWidth)
+            if mask.contains(FormatterOption::MaxLineLength)
                 && (tbl.iter().any(|(k, _)| {
                     tbl.key(k)
                         .and_then(|kk| kk.leaf_decor().prefix())
@@ -1146,13 +1151,13 @@ pub(crate) fn value_single_line_repr(val: &Value) -> Option<String> {
 
 fn measure_array_single_line(arr: &Array, config: &Config) -> usize {
     value_single_line_repr(&Value::Array(arr.clone()))
-        .map(|s| visual_width(&s, config.indent_width))
+        .map(|s| visual_width(&s, config.tab_width))
         .unwrap_or(usize::MAX)
 }
 
 fn measure_inline_table_single_line(tbl: &InlineTable, config: &Config) -> usize {
     value_single_line_repr(&Value::InlineTable(tbl.clone()))
-        .map(|s| visual_width(&s, config.indent_width))
+        .map(|s| visual_width(&s, config.tab_width))
         .unwrap_or(usize::MAX)
 }
 

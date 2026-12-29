@@ -550,9 +550,10 @@ fn collapse_children(
             }
 
             let skip_line_width = config.skip_collapse_on_line_width
+                && config.max_line_length.as_limit().is_some()
                 && !directives
                     .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
-                && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+                && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
             collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix, skip_line_width);
             continue;
         }
@@ -618,12 +619,13 @@ fn collapse_children(
             }
 
             let skip_line_width = config.skip_collapse_on_line_width
+                && config.max_line_length.as_limit().is_some()
                 && !directives
                     .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
-                && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+                && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
             if skip_line_width
-                && visual_width(&format!("{collapsed_prefix} = {{}}"), config.indent_width)
-                    > config.line_width
+                && let Some(limit) = config.max_line_length.as_limit()
+                && visual_width(&format!("{collapsed_prefix} = {{}}"), config.tab_width) > limit
             {
                 continue;
             }
@@ -659,9 +661,10 @@ fn collapse_children(
         }
 
         let skip_line_width = config.skip_collapse_on_line_width
+            && config.max_line_length.as_limit().is_some()
             && !directives
                 .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
-            && !directives.subtree_disables_option(scope_path, FormatterOption::LineWidth);
+            && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
         if skip_line_width && entries_exceed_line_width(sub, &collapsed_prefix, config) {
             continue;
         }
@@ -712,15 +715,15 @@ fn collapse_array_of_tables(
         arr.push_formatted(val);
     }
 
-    if skip_line_width {
+    if skip_line_width && let Some(limit) = config.max_line_length.as_limit() {
         let width = value_single_line_repr(&Value::Array(arr.clone()))
             .map(|s| {
-                visual_width(collapsed_prefix, config.indent_width)
+                visual_width(collapsed_prefix, config.tab_width)
                     + 3
-                    + visual_width(&s, config.indent_width)
+                    + visual_width(&s, config.tab_width)
             })
             .unwrap_or(usize::MAX);
-        if width > config.line_width {
+        if width > limit {
             return;
         }
     }
@@ -769,6 +772,9 @@ fn table_to_inline_table(table: &Table, version: TomlVersion) -> InlineTable {
 }
 
 fn entries_exceed_line_width(table: &Table, prefix: &str, config: &Config) -> bool {
+    let Some(limit) = config.max_line_length.as_limit() else {
+        return false;
+    };
     for (k, item) in table.iter() {
         let key_repr = table
             .key(k)
@@ -786,10 +792,10 @@ fn entries_exceed_line_width(table: &Table, prefix: &str, config: &Config) -> bo
                     let s = strip_decor_from_rendered_value(val);
                     s.lines().next().unwrap_or("").to_owned()
                 });
-                let line_width = visual_width(&full_key, config.indent_width)
+                let line_width = visual_width(&full_key, config.tab_width)
                     + 3
-                    + visual_width(&rendered, config.indent_width);
-                if line_width > config.line_width {
+                    + visual_width(&rendered, config.tab_width);
+                if line_width > limit {
                     return true;
                 }
             }
