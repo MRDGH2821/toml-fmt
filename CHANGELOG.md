@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## [0.2.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.2.0..v0.2.1) - 2026-12-29
+
+### Bug Fixes
+
+- **(github)** pass TARGET to split shard builds - ([ce7df3c](https://github.com/MRDGH2821/toml-fmt/commit/ce7df3c0ccb890e176f65d48468757b347c369a7)) - MRDGH2821
+
+### Miscellaneous Chores
+
+- merge pull request #49 from MRDGH2821/chore/release-v0.2.0 - ([5ec2b62](https://github.com/MRDGH2821/toml-fmt/commit/5ec2b623e0c0043c99c53b83179d3ca4e54d2d40)) - Mihir Rabade
+
+---
+
 ## [0.2.0](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.2..v0.2.0) - 2026-12-29
 
 ### Bug Fixes
