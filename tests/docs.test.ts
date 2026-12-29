@@ -48,8 +48,9 @@ function schemaDefaults(schema: unknown, prefix = ""): Record<string, string> {
     const name = prefix ? prefix + "." + key : key;
     if (!isRecord(child)) continue;
     if (isRecord(child.properties)) {
+      if (name === "default") continue;
       Object.assign(defaults, schemaDefaults(child, name));
-    } else if (name !== "sort.array_of_tables") {
+    } else if (name !== "sort.array_of_tables" && name !== "override") {
       const serialized =
         "default" in child ? JSON.stringify(child.default) : undefined;
       defaults[name] = serialized ?? "unset";

@@ -4,6 +4,7 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 use crate::config::{
     Config, KeyQuote, QuoteStyle, SortMethod, SortOrder, merge_opt, parse_key_path,
+    validate_depth_pair,
 };
 use crate::format::{FileContext, advance_repeated_delim, step_literal_byte};
 
@@ -18,8 +19,9 @@ pub(crate) enum ScopeStep {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FormatterOption {
     IndentStyle,
-    IndentWidth,
-    LineWidth,
+    IndentSize,
+    TabWidth,
+    MaxLineLength,
     EndOfLine,
     InsertFinalNewline,
     ArrayTrailingComma,
@@ -27,13 +29,18 @@ pub(crate) enum FormatterOption {
     AllowedBlankLines,
     AlignEntries,
     AlignComments,
-    TableDepth,
+    ExpandTableDepth,
+    CollapseTableDepth,
     ExpandTables,
     CollapseTables,
     CollapseArraysOfTables,
     CollapseEmptyTables,
-    SkipCollapseOnLineWidth,
+    SkipCollapseOnMaxLineLength,
     CollapseCommentedOnlyTables,
+    ExpandInlineTables,
+    ExpandEmptyInlineTables,
+    ExpandNestedInlineTables,
+    ExpandExplicitInlineTables,
     SortKeys,
     SortTables,
     SortArrays,
@@ -45,12 +52,13 @@ pub(crate) enum FormatterOption {
 }
 
 impl FormatterOption {
-    const COUNT: u32 = 25;
+    const COUNT: u32 = 31;
 
     const ALL: [FormatterOption; Self::COUNT as usize] = [
         Self::IndentStyle,
-        Self::IndentWidth,
-        Self::LineWidth,
+        Self::IndentSize,
+        Self::TabWidth,
+        Self::MaxLineLength,
         Self::EndOfLine,
         Self::InsertFinalNewline,
         Self::ArrayTrailingComma,
@@ -58,13 +66,18 @@ impl FormatterOption {
         Self::AllowedBlankLines,
         Self::AlignEntries,
         Self::AlignComments,
-        Self::TableDepth,
+        Self::ExpandTableDepth,
+        Self::CollapseTableDepth,
         Self::ExpandTables,
         Self::CollapseTables,
         Self::CollapseArraysOfTables,
         Self::CollapseEmptyTables,
-        Self::SkipCollapseOnLineWidth,
+        Self::SkipCollapseOnMaxLineLength,
         Self::CollapseCommentedOnlyTables,
+        Self::ExpandInlineTables,
+        Self::ExpandEmptyInlineTables,
+        Self::ExpandNestedInlineTables,
+        Self::ExpandExplicitInlineTables,
         Self::SortKeys,
         Self::SortTables,
         Self::SortArrays,
@@ -82,8 +95,9 @@ impl FormatterOption {
     pub(crate) fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "indent_style" => Self::IndentStyle,
-            "indent_width" => Self::IndentWidth,
-            "line_width" => Self::LineWidth,
+            "indent_size" => Self::IndentSize,
+            "tab_width" => Self::TabWidth,
+            "max_line_length" => Self::MaxLineLength,
             "end_of_line" => Self::EndOfLine,
             "insert_final_newline" => Self::InsertFinalNewline,
             "array_trailing_comma" => Self::ArrayTrailingComma,
@@ -91,13 +105,18 @@ impl FormatterOption {
             "allowed_blank_lines" => Self::AllowedBlankLines,
             "align_entries" => Self::AlignEntries,
             "align_comments" => Self::AlignComments,
-            "table_depth" => Self::TableDepth,
-            "expand_tables" => Self::ExpandTables,
-            "collapse_tables" => Self::CollapseTables,
-            "collapse_arrays_of_tables" => Self::CollapseArraysOfTables,
-            "collapse_empty_tables" => Self::CollapseEmptyTables,
-            "skip_collapse_on_line_width" => Self::SkipCollapseOnLineWidth,
-            "collapse_commented_only_tables" => Self::CollapseCommentedOnlyTables,
+            "expand.table_depth" => Self::ExpandTableDepth,
+            "collapse.table_depth" => Self::CollapseTableDepth,
+            "expand.tables" => Self::ExpandTables,
+            "collapse.tables" => Self::CollapseTables,
+            "collapse.arrays_of_tables" => Self::CollapseArraysOfTables,
+            "collapse.empty_tables" => Self::CollapseEmptyTables,
+            "collapse.skip_on_max_line_length" => Self::SkipCollapseOnMaxLineLength,
+            "collapse.commented_only_tables" => Self::CollapseCommentedOnlyTables,
+            "expand.inline_tables" => Self::ExpandInlineTables,
+            "expand.empty_inline_tables" => Self::ExpandEmptyInlineTables,
+            "expand.nested_inline_tables" => Self::ExpandNestedInlineTables,
+            "expand.explicit_inline_tables" => Self::ExpandExplicitInlineTables,
             "sort_keys" => Self::SortKeys,
             "sort_tables" => Self::SortTables,
             "sort_arrays" => Self::SortArrays,
@@ -153,9 +172,23 @@ impl DisableMask {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DirectiveScope {
-    Document,
-    Attached,
+struct ParseContext {
+    before_any_content: bool,
+    attaches_to_next_node: bool,
+}
+
+impl ParseContext {
+    // Validated in pass 1; pass 2 only extracts node-scoped fields from attached lines.
+    const AST_ATTACHED: Self = Self {
+        before_any_content: true,
+        attaches_to_next_node: true,
+    };
+}
+
+#[derive(Debug, Clone, Default)]
+struct ParsedLine {
+    file_disabled: Option<DisableMask>,
+    directive: Directive,
 }
 
 /// Parsed settings from one or more `# toml-fmt:` **Comment Directives**.
@@ -164,9 +197,15 @@ pub(crate) struct Directive {
     pub array_tables_order: Option<SortOrder>,
     pub table_keys_order: Option<SortOrder>,
     pub sort_method: Option<SortMethod>,
-    pub table_depth: Option<usize>,
+    pub expand_table_depth: Option<usize>,
+    pub collapse_table_depth: Option<usize>,
     pub expand_tables: Option<Vec<String>>,
+    pub expand_inline_tables: Option<bool>,
     pub collapse_tables: Option<Vec<String>>,
+    pub collapse_arrays_of_tables: Option<bool>,
+    pub collapse_empty_tables: Option<bool>,
+    pub collapse_skip_on_max_line_length: Option<bool>,
+    pub collapse_commented_only_tables: Option<bool>,
     pub quote_keys: Option<KeyQuote>,
     pub quote_style: Option<QuoteStyle>,
     pub disabled: Option<DisableMask>,
@@ -183,13 +222,31 @@ impl Directive {
         merge_opt(&mut self.sort_method, &other.sort_method);
         merge_opt(&mut self.quote_keys, &other.quote_keys);
         merge_opt(&mut self.quote_style, &other.quote_style);
-        merge_opt(&mut self.table_depth, &other.table_depth);
+        merge_opt(&mut self.expand_table_depth, &other.expand_table_depth);
+        merge_opt(&mut self.expand_inline_tables, &other.expand_inline_tables);
+        merge_opt(&mut self.collapse_table_depth, &other.collapse_table_depth);
         for (dst, src) in [
             (&mut self.expand_tables, &other.expand_tables),
             (&mut self.collapse_tables, &other.collapse_tables),
         ] {
             merge_opt(dst, src);
         }
+        merge_opt(
+            &mut self.collapse_arrays_of_tables,
+            &other.collapse_arrays_of_tables,
+        );
+        merge_opt(
+            &mut self.collapse_empty_tables,
+            &other.collapse_empty_tables,
+        );
+        merge_opt(
+            &mut self.collapse_skip_on_max_line_length,
+            &other.collapse_skip_on_max_line_length,
+        );
+        merge_opt(
+            &mut self.collapse_commented_only_tables,
+            &other.collapse_commented_only_tables,
+        );
         if let Some(src) = other.disabled {
             self.disabled = Some(self.disabled.map_or(src, |dst| dst.union(src)));
         }
@@ -270,20 +327,40 @@ impl DocumentDirectives {
         let mut effective = config.clone();
         let cli = &config.cli_overrides;
 
-        if let Some(depth) = self.doc.table_depth
-            && cli.table_depth.is_none()
+        if let Some(depth) = self.doc.expand_table_depth
+            && cli.expand_table_depth.is_none()
         {
-            effective.table_depth = Some(depth);
+            effective.expand.table_depth = Some(depth);
         }
-        if let Some(ref expand) = self.doc.expand_tables
-            && cli.expand_tables.is_none()
+        if let Some(v) = self.doc.expand_inline_tables
+            && cli.expand_inline_tables.is_none()
         {
-            effective.expand_tables = expand.clone();
+            effective.expand.inline_tables = v;
         }
-        if let Some(ref collapse) = self.doc.collapse_tables
-            && cli.collapse_tables.is_none()
+        if let Some(depth) = self.doc.collapse_table_depth
+            && cli.collapse_table_depth.is_none()
         {
-            effective.collapse_tables = collapse.clone();
+            effective.collapse.table_depth = Some(depth);
+        }
+        if let Some(v) = self.doc.collapse_arrays_of_tables
+            && cli.collapse_arrays_of_tables.is_none()
+        {
+            effective.collapse.arrays_of_tables = v;
+        }
+        if let Some(v) = self.doc.collapse_empty_tables
+            && cli.collapse_empty_tables.is_none()
+        {
+            effective.collapse.empty_tables = v;
+        }
+        if let Some(v) = self.doc.collapse_skip_on_max_line_length
+            && cli.collapse_skip_on_max_line_length.is_none()
+        {
+            effective.collapse.skip_on_max_line_length = v;
+        }
+        if let Some(v) = self.doc.collapse_commented_only_tables
+            && cli.collapse_commented_only_tables.is_none()
+        {
+            effective.collapse.commented_only_tables = v;
         }
         if let Some(method) = self.doc.sort_method
             && cli.sort_method.is_none()
@@ -367,18 +444,35 @@ pub(crate) fn is_value_directive_line(trimmed: &str) -> bool {
     rest.starts_with("toml-fmt:")
 }
 
+/// Return true if a `# toml-fmt:` directive line includes `disable-file`.
+fn is_disable_file_directive_line(trimmed: &str) -> bool {
+    let Some(body) = value_directive_body(trimmed) else {
+        return false;
+    };
+    if body.is_empty() {
+        return false;
+    }
+    let ctx = ParseContext {
+        before_any_content: true,
+        attaches_to_next_node: true,
+    };
+    parse_directive_body(body, ctx).is_ok_and(|parsed| parsed.file_disabled.is_some())
+}
+
 /// Split a leading node prefix into `(stationary, attached)`.
 ///
 /// Stationary lines stay anchored at the top of the document across sorting and
 /// reshaping:
 /// - Any `#:` header line (e.g. `#:schema`, `#:tombi`, `#:taplo`), regardless of
 ///   whether a blank line follows it.
+/// - Any `# toml-fmt:` line containing `disable-file` in the leading comment block,
+///   regardless of whether a blank line follows it.
 /// - Any `# toml-fmt:` line separated by at least one blank line from the node.
 pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, String)> {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
     let last_stationary = lines.iter().enumerate().rev().find_map(|(idx, line)| {
         let trimmed = line.trim_start();
-        if is_foreign_header_line(trimmed) {
+        if is_foreign_header_line(trimmed) || is_disable_file_directive_line(trimmed) {
             return Some(idx);
         }
         if is_value_directive_line(trimmed) && lines[idx + 1..].iter().any(|l| l.trim().is_empty())
@@ -396,9 +490,10 @@ pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, Strin
 
 /// Parse and validate all `# toml-fmt:` directives from `normalized` and `doc`.
 ///
-/// A `# toml-fmt:` line in the leading comment block separated from the first TOML
-/// content token by at least one blank line applies to the whole document; otherwise
-/// it attaches to the immediately following key, table, array, or `[[...]]` header.
+/// `disable-file` applies to the whole document anywhere in the leading comment block
+/// before the first TOML content token; `disable` attaches to the immediately following
+/// node. Other `# toml-fmt:` settings apply to the whole document when separated from the
+/// first TOML content token by at least one blank line, and otherwise attach to the next node.
 pub(crate) fn parse_directives(
     normalized: &str,
     doc: &DocumentMut,
@@ -409,7 +504,7 @@ pub(crate) fn parse_directives(
     let first_content_line = scan_first_content_line(normalized);
 
     // 1. Scan raw source outside strings to validate every `# toml-fmt:` line and
-    // collect document-level directives (leading comment block separated by a blank line).
+    // collect document-level directives.
     for comment in scan_comments(normalized) {
         if !is_value_directive_line(comment.text) {
             continue;
@@ -429,32 +524,74 @@ pub(crate) fn parse_directives(
                     .is_some_and(|between| between.iter().any(|l| l.trim().is_empty())),
                 None => true,
             };
-        let scope = if is_doc_scope {
-            DirectiveScope::Document
-        } else {
-            DirectiveScope::Attached
+        let ctx = ParseContext {
+            before_any_content: comment.before_any_content,
+            attaches_to_next_node: !is_doc_scope
+                && comment_attaches_to_next_node(&raw_lines, comment.line_no),
         };
-        let parsed = parse_directive_body(body, scope)
+        let parsed = parse_directive_body(body, ctx)
             .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
 
+        if let Some(file_mask) = parsed.file_disabled {
+            out.doc.disabled = Some(
+                out.doc
+                    .disabled
+                    .map_or(file_mask, |dst| dst.union(file_mask)),
+            );
+        }
         if is_doc_scope {
-            out.doc.merge_from(&parsed);
-        } else if parsed.disabled.is_some()
-            && !comment_attaches_to_next_node(&raw_lines, comment.line_no)
-        {
-            return Err(directive_error(
-                file_context,
-                comment.line_no,
-                "invalid directive 'disable-next-node': must be directly above a TOML node",
-            ));
+            out.doc.merge_from(&parsed.directive);
         }
     }
 
-    // 2. Collect attached `# toml-fmt:` directives from the parsed AST prior to reshaping.
+    // 2. Validate merged document-level depth pair, then collect attached directives.
+    validate_depth_pair(out.doc.expand_table_depth, out.doc.collapse_table_depth, "")
+        .map_err(|msg| format_ctx_error(file_context, &msg))?;
+
     let mut path = Vec::new();
     collect_ast_directives(doc.as_table(), &mut path, &mut out);
 
     Ok(out)
+}
+
+fn format_ctx_error(file_context: &FileContext, msg: &str) -> String {
+    match &file_context.path {
+        Some(path) => format!("{}: {msg}", path.display()),
+        None => msg.to_owned(),
+    }
+}
+
+impl DocumentDirectives {
+    /// Validate that `expand.table_depth <= collapse.table_depth` after applying
+    /// document and scoped directives onto `effective_config`.
+    pub(crate) fn validate_effective_depths(
+        &self,
+        effective_config: &Config,
+        file_context: &FileContext,
+    ) -> Result<(), String> {
+        validate_depth_pair(
+            effective_config.expand.table_depth,
+            effective_config.collapse.table_depth,
+            "",
+        )
+        .map_err(|msg| format_ctx_error(file_context, &msg))?;
+
+        let cli = &effective_config.cli_overrides;
+        for path in self.tables.keys().chain(self.aot_groups.keys()) {
+            let dir = self.effective_table_directive(path);
+            let expand = cli
+                .expand_table_depth
+                .or(dir.expand_table_depth)
+                .or(effective_config.expand.table_depth);
+            let collapse = cli
+                .collapse_table_depth
+                .or(dir.collapse_table_depth)
+                .or(effective_config.collapse.table_depth);
+            validate_depth_pair(expand, collapse, "")
+                .map_err(|msg| format_ctx_error(file_context, &msg))?;
+        }
+        Ok(())
+    }
 }
 
 fn scan_first_content_line(input: &str) -> Option<usize> {
@@ -632,16 +769,16 @@ fn parse_attached_directives(raw_prefix: &str) -> Directive {
     for line in lines {
         if let Some(body) = value_directive_body(line)
             && !body.is_empty()
-            && let Ok(parsed) = parse_directive_body(body, DirectiveScope::Attached)
+            && let Ok(parsed) = parse_directive_body(body, ParseContext::AST_ATTACHED)
         {
-            combined.merge_from(&parsed);
+            combined.merge_from(&parsed.directive);
         }
     }
     combined
 }
 
 /// Parse the key-value payload of a single directive line as a TOML inline table body.
-fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, String> {
+fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, String> {
     let wrapped = format!("__d = {{ {body} }}");
     let doc: DocumentMut = wrapped
         .parse()
@@ -653,7 +790,8 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
         .and_then(Value::as_inline_table)
         .ok_or_else(|| format!("invalid directive syntax '{body}'"))?;
 
-    let mut dir = Directive::default();
+    let mut out = ParsedLine::default();
+    let dir = &mut out.directive;
 
     for (key, value) in table.iter() {
         match key {
@@ -666,14 +804,62 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
             "sort_method" | "method" => {
                 dir.sort_method = Some(parse_sort_method(key, value)?);
             }
-            "table_depth" => {
-                dir.table_depth = Some(parse_non_negative_usize(key, value)?);
+            "expand" => {
+                let expand_tbl = value.as_inline_table().ok_or_else(|| {
+                    "invalid value for directive 'expand': expected a table".to_owned()
+                })?;
+                for (sub_key, sub_val) in expand_tbl.iter() {
+                    let full_key = format!("expand.{sub_key}");
+                    match sub_key {
+                        "table_depth" => {
+                            dir.expand_table_depth =
+                                Some(parse_non_negative_usize(&full_key, sub_val)?);
+                        }
+                        "tables" => {
+                            dir.expand_tables = Some(parse_key_path_list(&full_key, sub_val)?);
+                        }
+                        "inline_tables" => {
+                            dir.expand_inline_tables = Some(expect_bool(&full_key, sub_val)?);
+                        }
+                        _ => {
+                            return Err(format!("unknown directive key '{full_key}'"));
+                        }
+                    }
+                }
             }
-            "expand_tables" => {
-                dir.expand_tables = Some(parse_key_path_list(key, value)?);
-            }
-            "collapse_tables" => {
-                dir.collapse_tables = Some(parse_key_path_list(key, value)?);
+            "collapse" => {
+                let collapse_tbl = value.as_inline_table().ok_or_else(|| {
+                    "invalid value for directive 'collapse': expected a table".to_owned()
+                })?;
+                for (sub_key, sub_val) in collapse_tbl.iter() {
+                    let full_key = format!("collapse.{sub_key}");
+                    match sub_key {
+                        "table_depth" => {
+                            dir.collapse_table_depth =
+                                Some(parse_non_negative_usize(&full_key, sub_val)?);
+                        }
+                        "tables" => {
+                            dir.collapse_tables = Some(parse_key_path_list(&full_key, sub_val)?);
+                        }
+                        "arrays_of_tables" => {
+                            dir.collapse_arrays_of_tables = Some(expect_bool(&full_key, sub_val)?);
+                        }
+                        "empty_tables" => {
+                            dir.collapse_empty_tables = Some(expect_bool(&full_key, sub_val)?);
+                        }
+                        "skip_on_max_line_length" => {
+                            dir.collapse_skip_on_max_line_length =
+                                Some(expect_bool(&full_key, sub_val)?);
+                        }
+                        "commented_only_tables" => {
+                            dir.collapse_commented_only_tables =
+                                Some(expect_bool(&full_key, sub_val)?);
+                        }
+                        _ => {
+                            return Err(format!("unknown directive key '{full_key}'"));
+                        }
+                    }
+                }
             }
             "quote" => {
                 let quote_tbl = value.as_inline_table().ok_or_else(|| {
@@ -713,23 +899,25 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
                     }
                 }
             }
-            "disable" => {
-                if scope != DirectiveScope::Document {
+            "disable-file" => {
+                if !ctx.before_any_content {
                     return Err(
-                        "invalid directive 'disable': applies to the whole document; use 'disable-next-node' for a single node"
+                        "invalid directive 'disable-file': must appear in the leading comment block before any TOML content"
                             .to_owned(),
                     );
                 }
-                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
+                let mask = parse_disable_mask(key, value, false)?;
+                out.file_disabled = Some(out.file_disabled.map_or(mask, |dst| dst.union(mask)));
             }
-            "disable-next-node" => {
-                if scope != DirectiveScope::Attached {
+            "disable" => {
+                if !ctx.attaches_to_next_node {
                     return Err(
-                        "invalid directive 'disable-next-node': must be directly above a TOML node"
+                        "invalid directive 'disable': must be directly above a TOML node; use 'disable-file' to disable options for the whole file"
                             .to_owned(),
                     );
                 }
-                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
+                let mask = parse_disable_mask(key, value, true)?;
+                dir.disabled = Some(dir.disabled.map_or(mask, |dst| dst.union(mask)));
             }
             other => {
                 return Err(format!("unknown directive key '{other}'"));
@@ -737,14 +925,11 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
         }
     }
 
-    Ok(dir)
+    validate_depth_pair(dir.expand_table_depth, dir.collapse_table_depth, "")?;
+    Ok(out)
 }
 
-fn parse_disable_mask(
-    key: &str,
-    value: &Value,
-    scope: DirectiveScope,
-) -> Result<DisableMask, String> {
+fn parse_disable_mask(key: &str, value: &Value, node_scoped: bool) -> Result<DisableMask, String> {
     let Some(arr) = value.as_array() else {
         return Err(format!(
             "invalid value for directive '{key}': expected an array of formatter option names"
@@ -766,14 +951,23 @@ fn parse_disable_mask(
                 "invalid value for directive '{key}': unknown formatter option '{name}'"
             ));
         };
-        if scope == DirectiveScope::Attached && opt.is_document_only() {
+        if node_scoped && opt.is_document_only() {
             return Err(format!(
-                "invalid value for directive '{key}': formatter option '{name}' applies to the whole document and cannot be used with 'disable-next-node'"
+                "invalid value for directive '{key}': formatter option '{name}' applies to the whole file and can only be used with 'disable-file'"
             ));
         }
         mask = mask.union(DisableMask::from_option(opt));
     }
     Ok(mask)
+}
+
+fn expect_bool(key: &str, value: &Value) -> Result<bool, String> {
+    match value {
+        Value::Boolean(b) => Ok(*b.value()),
+        _ => Err(format!(
+            "invalid value for directive '{key}': expected a boolean"
+        )),
+    }
 }
 
 fn expect_str<'a>(key: &str, value: &'a Value) -> Result<&'a str, String> {

@@ -2,12 +2,11 @@ use std::cmp::Ordering;
 
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
-use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder, abs_path};
+use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrder};
 use crate::directives::{
     DocumentDirectives, FormatterOption, ScopeStep, is_foreign_header_line, is_value_directive_line,
 };
-use crate::editorconfig::match_glob;
-use crate::format::{FileContext, collect_child_table_order};
+use crate::format::collect_child_table_order;
 use crate::sort::compare_value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,7 +121,6 @@ pub(crate) fn parse_json_path(input: &str) -> Result<Vec<PathSegment>, String> {
 pub(crate) fn capture_sort_keys(
     doc: &DocumentMut,
     config: &Config,
-    file_context: &FileContext,
     directives: &DocumentDirectives,
 ) -> Vec<AotSnapshot> {
     let any_directive_aot = directives.doc.array_tables_order.is_some()
@@ -143,7 +141,6 @@ pub(crate) fn capture_sort_keys(
         .sort
         .array_of_tables
         .iter()
-        .filter(|rule| rule_matches_file(rule, file_context))
         .filter_map(|rule| {
             let segments = parse_json_path(&rule.path).ok()?;
             Some(CompiledRule { rule, segments })
@@ -437,75 +434,6 @@ fn sort_aot_with_keys(
     }
 
     *aot = sorted;
-}
-
-fn rule_matches_file(rule: &ArrayOfTablesRule, file_context: &FileContext) -> bool {
-    if rule.files.is_empty() {
-        return true;
-    }
-    let Some(target_path) = file_context.path.as_deref() else {
-        return false;
-    };
-
-    let abs_target = abs_path(target_path);
-    let file_name = abs_target
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let rel_path = rule
-        .base_dir
-        .as_deref()
-        .and_then(|base| abs_target.strip_prefix(base).ok())
-        .map(|rel| {
-            rel.components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect::<Vec<_>>()
-                .join("/")
-        });
-
-    let has_positive = rule.files.iter().any(|p| !p.starts_with('!'));
-    let mut included = !has_positive;
-
-    for raw in &rule.files {
-        let (negated, pat_raw) = match raw.strip_prefix('!') {
-            Some(p) => (true, p),
-            None => (false, raw.as_str()),
-        };
-        let pat = pat_raw
-            .strip_prefix("./")
-            .or_else(|| pat_raw.strip_prefix('/'))
-            .unwrap_or(pat_raw);
-        if pat.is_empty() {
-            continue;
-        }
-        let target = if pat.contains('/') {
-            rel_path.as_deref()
-        } else {
-            Some(file_name.as_str())
-        };
-        if let Some(target_str) = target
-            && match_glob_allowing_zero_dirs(pat, target_str)
-        {
-            included = !negated;
-        }
-    }
-
-    included
-}
-
-fn match_glob_allowing_zero_dirs(pattern: &str, target: &str) -> bool {
-    let pat_chars: Vec<char> = pattern.chars().collect();
-    let tgt_chars: Vec<char> = target.chars().collect();
-    if match_glob(&pat_chars, &tgt_chars) {
-        return true;
-    }
-    for (idx, _) in pattern.match_indices("**/") {
-        let collapsed = format!("{}{}", &pattern[..idx], &pattern[idx + 3..]);
-        if match_glob_allowing_zero_dirs(&collapsed, target) {
-            return true;
-        }
-    }
-    false
 }
 
 fn collect_positions(table: &Table, out: &mut Vec<isize>) {

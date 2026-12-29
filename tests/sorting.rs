@@ -305,7 +305,7 @@ fn disabled_table_stays_fixed_while_enabled_tables_sort() {
 [z]
 k = 1
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [a]
 b  =  2
 a = 1
@@ -317,7 +317,7 @@ k = 3
 [m]
 k = 3
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [a]
 b  =  2
 a = 1
@@ -336,7 +336,7 @@ fn disabled_entry_stays_fixed_with_dotted_keys_and_subtables() {
     };
     let input = "\
 z = 1
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\" = 2
 a = 3
 b.y = 4
@@ -347,7 +347,7 @@ c = 6
 ";
     let expected = "\
 a = 3
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\" = 2
 b.x = 5
 b.y = 4
@@ -583,7 +583,7 @@ fn partial_disabled_sort_tables_keeps_table_fixed_and_still_sorts_its_keys() {
 [z]
 k = 1
 
-# toml-fmt: disable-next-node = [\"sort_tables\"]
+# toml-fmt: disable = [\"sort_tables\"]
 [a]
 b = 2
 a = 1
@@ -595,7 +595,7 @@ k = 3
 [m]
 k = 3
 
-# toml-fmt: disable-next-node = [\"sort_tables\"]
+# toml-fmt: disable = [\"sort_tables\"]
 [a]
 a = 1
 b = 2

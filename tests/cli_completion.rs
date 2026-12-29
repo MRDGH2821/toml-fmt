@@ -211,7 +211,7 @@ fn literal_file_named_completion_can_still_be_formatted() {
 #[test]
 fn duplicate_scalar_and_invalid_bool_flags_exit_2() {
     for args in [
-        &["--indent-width", "2", "--indent-width", "4"][..],
+        &["--indent-size", "2", "--indent-size", "4"][..],
         &["--toml-version", "v1.0.0", "--toml-version", "v1.1.0"][..],
         &["--sort-keys=maybe"][..],
     ] {
@@ -223,7 +223,14 @@ fn duplicate_scalar_and_invalid_bool_flags_exit_2() {
 #[test]
 fn expand_tables_preserves_quoted_commas() {
     let out = common::run_with_stdin(
-        &["--table-depth", "0", "--expand-tables", "\"a,b\""],
+        &[
+            "--expand-table-depth",
+            "0",
+            "--collapse-table-depth",
+            "0",
+            "--expand-tables",
+            "\"a,b\"",
+        ],
         "\"a,b\".c = 1\n",
     );
     assert_ok_stdout(&out, "[\"a,b\"]\nc = 1\n");

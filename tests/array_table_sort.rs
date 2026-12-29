@@ -3,7 +3,8 @@ mod common;
 use common::{TempDir, aot_name_sort_config, fmt_with, run_isolated, run_stdin_isolated};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{
-    ArrayOfTablesRule, ArraySortBy, Config, FileContext, SortConfig, SortMethod, SortOrder, format,
+    ArrayOfTablesRule, ArraySortBy, CollapseConfig, Config, ExpandConfig, FileContext, SortConfig,
+    SortMethod, SortOrder, format,
 };
 
 fn rule(path: &str) -> ArrayOfTablesRule {
@@ -18,12 +19,9 @@ fn array_of_tables_config_defaults_and_strict_parsing() {
     let cfg = Config::default();
     assert!(cfg.sort.array_of_tables.is_empty());
 
-    let repo_root = std::env::current_dir().unwrap().join("repo");
-    let config_path = repo_root.join(".config").join("toml-fmt.toml");
     let parsed = parse_config_str(
         r#"
 [[sort.array_of_tables]]
-files = ["Cargo.toml", "!target/**"]
 path = "$.dependencies"
 
 [[sort.array_of_tables]]
@@ -32,7 +30,7 @@ by = "name"
 order = "descending"
 method = "version_sort"
 "#,
-        Some(&config_path),
+        None,
     )
     .unwrap();
 
@@ -42,8 +40,6 @@ method = "version_sort"
     assert_eq!(
         rules[0],
         ArrayOfTablesRule {
-            files: vec!["Cargo.toml".to_owned(), "!target/**".to_owned()],
-            base_dir: Some(repo_root.clone()),
             path: "$.dependencies".to_owned(),
             by: ArraySortBy::FirstKey,
             order: SortOrder::Ascending,
@@ -54,8 +50,6 @@ method = "version_sort"
     assert_eq!(
         rules[1],
         ArrayOfTablesRule {
-            files: Vec::new(),
-            base_dir: Some(repo_root),
             path: "$.services.*.routes[*].headers".to_owned(),
             by: ArraySortBy::Key("name".to_owned()),
             order: SortOrder::Descending,
@@ -64,18 +58,15 @@ method = "version_sort"
     );
 
     // Inline table array syntax is also accepted
-    let proj_root = std::env::current_dir().unwrap().join("proj");
-    let proj_cfg = proj_root.join("toml-fmt.toml");
     let inline = parse_config_str(
         r#"
 [sort]
 array_of_tables = [{ path = "$['items']", method = "lexicographic" }]
 "#,
-        Some(&proj_cfg),
+        None,
     )
     .unwrap();
     let inline_rules = inline.sort_array_of_tables.expect("expected rules");
-    assert_eq!(inline_rules[0].base_dir, Some(proj_root));
     assert_eq!(inline_rules[0].method, Some(SortMethod::Lexicographic));
 
     let invalid_cases = [
@@ -83,6 +74,11 @@ array_of_tables = [{ path = "$['items']", method = "lexicographic" }]
             "missing path",
             "[[sort.array_of_tables]]\nby = \"name\"\n",
             "path",
+        ),
+        (
+            "disallowed files field",
+            "[[sort.array_of_tables]]\nfiles = [\"*.toml\"]\npath = \"$.items\"\n",
+            "sort.array_of_tables.files",
         ),
         (
             "invalid jsonpath missing dollar",
@@ -123,21 +119,6 @@ array_of_tables = [{ path = "$['items']", method = "lexicographic" }]
             "unknown sort key",
             "[sort]\nunknown = true\n",
             "sort.unknown",
-        ),
-        (
-            "non-array files",
-            "[[sort.array_of_tables]]\nfiles = \"*.toml\"\npath = \"$.items\"\n",
-            "files",
-        ),
-        (
-            "non-string element in files",
-            "[[sort.array_of_tables]]\nfiles = [123]\npath = \"$.items\"\n",
-            "files",
-        ),
-        (
-            "empty pattern in files",
-            "[[sort.array_of_tables]]\nfiles = [\"\"]\npath = \"$.items\"\n",
-            "files",
         ),
     ];
 
@@ -523,9 +504,16 @@ v = \"item2\"
 #[test]
 fn sorts_array_of_tables_before_collapse_arrays_of_tables() {
     let cfg = Config {
-        table_depth: Some(1),
-        collapse_arrays_of_tables: true,
-        line_width: 100,
+        expand: ExpandConfig {
+            table_depth: Some(1),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            arrays_of_tables: true,
+            ..CollapseConfig::default()
+        },
+        max_line_length: toml_fmt::MaxLineLength::Columns(100),
         sort: SortConfig {
             array_of_tables: vec![ArrayOfTablesRule {
                 by: ArraySortBy::Key("name".to_owned()),
@@ -823,30 +811,34 @@ k = 1
 }
 
 #[test]
-fn cli_files_glob_matching_negation_precedence_and_errors() {
+fn cli_override_glob_matching_precedence_and_errors() {
     let dir = TempDir::new("toml-fmt-aot-sort-test", "globs");
     let xdg = TempDir::new("toml-fmt-aot-sort-test", "globs-xdg");
 
     dir.write(
         ".config/toml-fmt.toml",
         r#"
-# Rule 1: special.toml descends
-[[sort.array_of_tables]]
-files = ["special.toml"]
-path = "$.items"
-order = "descending"
+# Default rule (lowest priority, matches stdin too)
+[[default.sort.array_of_tables]]
+path = "$.fallback"
+order = "ascending"
 
-# Rule 2: packages/**/manifest.toml ascends (except excluded.toml / packages/skip/**)
-[[sort.array_of_tables]]
-files = ["**/manifest.toml", "!packages/skip/**", "!skip.toml"]
+# Earlier broad override: packages/**/manifest.toml ascends with version_sort
+[[override."**/manifest.toml".sort.array_of_tables]]
 path = "$.items"
 order = "ascending"
 method = "version_sort"
 
-# Rule 3: basename pattern without `/`
-[[sort.array_of_tables]]
-files = ["base.toml", "!base.toml"]
+# Later narrower override: packages/skip/** descends lexicographically (prepended ahead!)
+[[override."packages/skip/**".sort.array_of_tables]]
 path = "$.items"
+order = "descending"
+method = "lexicographic"
+
+# Basename pattern without `/`
+[[override."special.toml".sort.array_of_tables]]
+path = "$.items"
+order = "descending"
 "#,
     );
 
@@ -863,10 +855,9 @@ name = \"item1\"
     let special = dir.write("special.toml", sample);
     let root_manifest = dir.write("manifest.toml", sample);
     let nested_manifest = dir.write("packages/app/manifest.toml", sample);
-    let skipped_dir = dir.write("packages/skip/manifest.toml", sample);
-    let skipped_base = dir.write("base.toml", sample);
+    let override_skip = dir.write("packages/skip/manifest.toml", sample);
 
-    // special.toml hits Rule 1 (descending, default lexicographic -> item2, item10, item1)
+    // special.toml hits override."special.toml" (descending, default lexicographic -> item2, item10, item1)
     let out = run_isolated(xdg.path(), dir.path(), &[special.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
@@ -874,7 +865,7 @@ name = \"item1\"
         "[[items]]\nname = \"item2\"\n\n[[items]]\nname = \"item10\"\n\n[[items]]\nname = \"item1\"\n"
     );
 
-    // root manifest.toml hits Rule 2 (`**/manifest.toml` matches zero dirs, version_sort asc)
+    // root manifest.toml hits `**/manifest.toml` (matches zero dirs, version_sort asc)
     let out = run_isolated(xdg.path(), dir.path(), &[root_manifest.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
@@ -882,7 +873,7 @@ name = \"item1\"
         "[[items]]\nname = \"item1\"\n\n[[items]]\nname = \"item2\"\n\n[[items]]\nname = \"item10\"\n"
     );
 
-    // packages/app/manifest.toml hits Rule 2
+    // packages/app/manifest.toml hits `**/manifest.toml`
     let out = run_isolated(xdg.path(), dir.path(), &[nested_manifest.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
@@ -890,17 +881,15 @@ name = \"item1\"
         "[[items]]\nname = \"item1\"\n\n[[items]]\nname = \"item2\"\n\n[[items]]\nname = \"item10\"\n"
     );
 
-    // packages/skip/manifest.toml excluded by !packages/skip/**
-    let out = run_isolated(xdg.path(), dir.path(), &[skipped_dir.to_str().unwrap()]);
+    // packages/skip/manifest.toml hits later override."packages/skip/**" (prepended ahead of **/manifest.toml)
+    let out = run_isolated(xdg.path(), dir.path(), &[override_skip.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "[[items]]\nname = \"item2\"\n\n[[items]]\nname = \"item10\"\n\n[[items]]\nname = \"item1\"\n"
+    );
 
-    // base.toml negated by !base.toml
-    let out = run_isolated(xdg.path(), dir.path(), &[skipped_base.to_str().unwrap()]);
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
-
-    // Stdin does NOT match rules with non-empty `files`
+    // Stdin does NOT match [override."..."] entries
     let out = run_stdin_isolated(xdg.path(), dir.path(), &[], sample);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), sample);
@@ -930,7 +919,7 @@ fn disabled_aot_element_stays_fixed_while_rule_sorts_enabled_elements() {
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"array_tables_order\"]
+# toml-fmt: disable = [\"array_tables_order\"]
 [[items]]
 name = \"a\"
 
@@ -941,7 +930,7 @@ name = \"c\"
 [[items]]
 name = \"c\"
 
-# toml-fmt: disable-next-node = [\"array_tables_order\"]
+# toml-fmt: disable = [\"array_tables_order\"]
 [[items]]
 name = \"a\"
 
@@ -954,7 +943,7 @@ name = \"z\"
 #[test]
 fn document_disabled_array_tables_order_skips_sorting_rule() {
     let input = "\
-# toml-fmt: disable = [\"array_tables_order\"]
+# toml-fmt: disable-file = [\"array_tables_order\"]
 
 [[items]]
 name = \"z\"

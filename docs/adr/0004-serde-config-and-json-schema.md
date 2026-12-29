@@ -22,9 +22,10 @@ regenerates `docs/public/schema.json`, and plain `cargo test --locked` fails on
 drift.
 
 Public `Config` and `PartialConfig` structs do not derive `Deserialize` or
-`JsonSchema`, so internal `cli_overrides` and `.editorconfig`-only
-`trim_trailing_whitespace` remain structurally excluded from config files and
-the schema. Nested deserialization errors are prefixed with their dotted key
+`JsonSchema`, so internal `cli_overrides` remains structurally excluded from
+config files and the schema. (The earlier exclusion of `.editorconfig`-only
+`trim_trailing_whitespace` was superseded by
+[ADR 0007](./0007-file-overrides-and-editorconfig-parity.md).) Nested deserialization errors are prefixed with their dotted key
 paths so exit-`3` diagnostics continue to name offending keys such as
 `quote.unknown` and `sort.unknown`. `ArraySortBy` avoids `#[serde(untagged)]`;
 `by` deserializes as `Option<String>`, rejects `""`, and emits a custom

@@ -22,7 +22,7 @@ A throwaway spike against `usage-rs` 7.8.0 answered those questions directly:
    - `args_override_self = false` (reject duplicate scalar flags instead of last-one-wins),
    - `args_conflicts_with_subcommands = true` (reject combining formatting, mode, or `--config` flags with subcommands),
    - `completion` (enables the `__complete_word__` runtime endpoint).
-2. Keep `require_equals` + `default_missing = "true"` on all 12 `Option<bool>` flags, `conflicts("--check", "--diff")` on `-i` / `--in-place`, and `var` (no auto comma-splitting) on `--expand-tables` and `--collapse-tables` so `split_unquoted_commas()` keeps quoted TOML keys containing commas intact.
+2. Keep `require_equals` + `default_missing = "true"` on all 18 `Option<bool>` flags, `conflicts("--check", "--diff")` on `-i` / `--in-place`, and `var` (no auto comma-splitting) on `--expand-tables` and `--collapse-tables` so `split_unquoted_commas()` keeps quoted TOML keys containing commas intact.
 3. Pass full `argv` (including `argv[0]`) to `Cli::try_parse_from`, route `__complete_word__` and help/version flags through `Cli::parse()` (exit `0`), and render parse/usage failures via `usage_rs::render_failure_plain` with the `toml-fmt:` stderr prefix (respecting color detection) and exit code `2` (`EXIT_USAGE`).
 4. Mount `usage_rs::completion::Completion` as an optional `#[usage(subcommand)]` variant (`Commands::Completion`), leaving room for future subcommands (`Commands::Init` was later added in [ADR 0003](./0003-init-and-bare-tty.md)). Dispatch via `Completion::run_split` so scripts write strictly to stdout, `--install` reports write strictly to stderr, and install/IO/foreign-file failures exit `3`.
 5. Commit `docs/public/toml-fmt.usage.kdl` and guard it with unit tests in `src/main.rs`:

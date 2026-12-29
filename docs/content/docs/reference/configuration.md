@@ -26,7 +26,7 @@ defaults -> .editorconfig -> explicit config -> Comment Directives -> CLI flags
 ```
 
 Explicit CLI flags override Comment Directive formatting settings, except
-options listed in a Disable Mask (`disable` or `disable-next-node`).
+options listed in a Disable Mask (`disable-file` or `disable`).
 
 For stdin input, discovery starts from `cwd/_.toml`.
 
@@ -57,43 +57,111 @@ regenerate it; `cargo test --locked` fails if the committed file drifts.
 
 All config keys use `snake_case`.
 
-| Key                    | Type    | Default    | Valid values / constraints    |
-| ---------------------- | ------- | ---------- | ----------------------------- |
-| `toml_version`         | string  | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`        |
-| `indent_style`         | string  | `"space"`  | `"space"`, `"tab"`            |
-| `indent_width`         | integer | `2`        | Positive integer (`>= 1`)     |
-| `line_width`           | integer | `80`       | Positive integer (`>= 1`)     |
-| `end_of_line`          | string  | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`    |
-| `insert_final_newline` | boolean | `true`     | `true`, `false`               |
-| `array_trailing_comma` | boolean | `true`     | `true`, `false`               |
-| `table_blank_lines`    | integer | `1`        | Non-negative integer (`>= 0`) |
-| `allowed_blank_lines`  | integer | `2`        | Non-negative integer (`>= 0`) |
-| `align_entries`        | boolean | `false`    | `true`, `false`               |
-| `align_comments`       | boolean | `false`    | `true`, `false`               |
+| Key                        | Type              | Default    | Valid values / constraints                                   |
+| -------------------------- | ----------------- | ---------- | ------------------------------------------------------------ |
+| `toml_version`             | string            | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`                                       |
+| `indent_style`             | string            | `"space"`  | `"space"`, `"tab"`                                           |
+| `indent_size`              | integer or string | `2`        | Positive integer (`>= 1`) or `"tab"` (uses `tab_width`)      |
+| `tab_width`                | integer           | `2`        | Positive integer (`>= 1`); defaults to numeric `indent_size` |
+| `max_line_length`          | integer or string | `80`       | Positive integer (`>= 1`) or `"off"` (disables wrapping)     |
+| `respect_editorconfig`     | boolean           | `true`     | `true`, `false`                                              |
+| `end_of_line`              | string            | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`                                   |
+| `insert_final_newline`     | boolean           | `true`     | `true`, `false`                                              |
+| `trim_trailing_whitespace` | boolean           | `false`    | `true`, `false` (preserves multiline strings)                |
+| `array_trailing_comma`     | boolean           | `true`     | `true`, `false`                                              |
+| `table_blank_lines`        | integer           | `1`        | Non-negative integer (`>= 0`)                                |
+| `allowed_blank_lines`      | integer           | `2`        | Non-negative integer (`>= 0`)                                |
+| `align_entries`            | boolean           | `false`    | `true`, `false`                                              |
+| `align_comments`           | boolean           | `false`    | `true`, `false`                                              |
+| `ignore_files`             | array of strings  | `[]`       | Non-empty glob patterns; later `!` patterns un-ignore        |
 
 `end_of_line = "auto"` emits CRLF only when the input has strictly more CRLF
 endings than LF endings. Ties and single-line inputs emit LF.
 
-`trim_trailing_whitespace` is **not** a valid key in `toml-fmt.toml` (it is
-rejected as an unknown key). Configure it in `.editorconfig`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
-file.
+When `indent_size = "tab"`, the effective indentation column width resolves
+from `tab_width` (falling back to `2` when unset). When `tab_width` is unset
+and `indent_size` is numeric, `tab_width` defaults to `indent_size`.
+
+When `max_line_length = "off"`, line-width wrapping thresholds and
+`collapse.skip_on_max_line_length` are disabled.
+
+`respect_editorconfig` resolves per target path across
+`defaults (true) -> XDG ([default] + matching [override]) -> project or explicit --config ([default] + matching [override]) -> CLI`
+**before** `.editorconfig` is applied. When `false`, all `.editorconfig`
+settings are discarded, including keys unset in config files.
+
+Obsolete `indent_width`, `line_width`, `table_depth`, `expand_tables`,
+`collapse_tables`, `collapse_arrays_of_tables`, `collapse_empty_tables`,
+`skip_collapse_on_line_width`, and `collapse_commented_only_tables` keys are
+rejected with exit code `3`.
+
+## File layout and `[override."<path-or-glob>"]`
+
+A configuration file accepts either:
+
+- `[default]` (with `[default.expand]`, `[default.collapse]`, `[default.quote]`,
+  `[default.sort]`), or
+- bare top-level keys/tables (`[expand]`, `[collapse]`, `[quote]`, `[sort]`) as
+  shorthand for `[default]`.
+
+Mixing `[default]` with any bare top-level config key or table is rejected with
+exit code `3`.
+
+`[override."<path-or-glob>"]` is valid alongside either layout or on its own.
+Each key is a single non-empty path or glob pattern:
+
+- Patterns containing `/` resolve relative to the config file's directory (the
+  parent of `.config/` when the config is `.config/toml-fmt.toml`).
+- Patterns without `/` match the file basename.
+- Stdin never matches `[override."..."]`.
+- `files` is disallowed inside `[override."..."]` and `sort.array_of_tables`.
+- Matching overrides evaluate in **top-to-bottom source order** on top of
+  `[default]`:
+  - Scalar options use later-wins replacement.
+  - `expand.tables` and `collapse.tables` concatenate across matching overrides
+    and XDG -> project layers. The deepest matching ancestor wins; on an exact
+    same-path tie, the later override / higher layer wins; within one block,
+    `collapse.tables` wins ties.
+  - `sort.array_of_tables` prepends later matching override rules ahead of
+    earlier matching overrides and `[default]` rules so first-matching-rule-wins
+    honors override precedence.
+  - `ignore_files` concatenates across `[default]`, matching overrides, and
+    XDG -> project layers (or explicit `--config`). Each pattern keeps the
+    base directory of the config file that defined it. A later `!` pattern
+    un-ignores an earlier match.
+- Ignored files are skipped completely: exit `0` with no stdout, diff, or
+  in-place rewrite, including explicit file arguments and directory walks.
+- Stdin never matches `ignore_files`.
 
 ## Table reshaping keys
 
-| Key                              | Type             | Default | Valid values / constraints                                                      |
-| -------------------------------- | ---------------- | ------- | ------------------------------------------------------------------------------- |
-| `table_depth`                    | integer          | unset   | Non-negative integer (`>= 0`). `0` is root, `[a]` is `1`, `[a.b]` is `2`.       |
-| `expand_tables`                  | array of strings | `[]`    | Valid TOML key paths always emitted as `[table]` headers.                       |
-| `collapse_tables`                | array of strings | `[]`    | Valid TOML key paths always collapsed into dotted keys.                         |
-| `collapse_arrays_of_tables`      | boolean          | `false` | Fold `[[...]]` beyond `table_depth` into inline-table arrays.                   |
-| `collapse_empty_tables`          | boolean          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`.                   |
-| `skip_collapse_on_line_width`    | boolean          | `false` | Keep a header when any collapsed `key = value` entry would exceed `line_width`. |
-| `collapse_commented_only_tables` | boolean          | `false` | Allow collapsing tables that contain only comments.                             |
+| Key                                | Type    | Default | Valid values / constraints                                                                                                             |
+| ---------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `expand.table_depth`               | integer | unset   | Non-negative integer (`>= 0`). Expand dotted keys at or below this depth into `[table]` headers.                                       |
+| `expand.inline_tables`             | boolean | `false` | Expand eligible inline tables into `[table]` headers. Inline tables inside arrays stay inline.                                         |
+| `expand.empty_inline_tables`       | boolean | `false` | Expand empty `{}` inline tables into empty `[name]` headers. Still subject to `collapse.empty_tables`.                                 |
+| `expand.nested_inline_tables`      | boolean | `true`  | Recurse nested inline tables while they remain eligible. When `false`, only a root inline table expands.                               |
+| `expand.explicit_inline_tables`    | boolean | `false` | Expand inline tables matched by `expand.tables` while `expand.inline_tables` is `false`.                                               |
+| `collapse.table_depth`             | integer | unset   | Non-negative integer (`>= 0`). Collapse tables deeper than this depth into dotted keys. Must be `>= expand.table_depth` when both set. |
+| `collapse.arrays_of_tables`        | boolean | `false` | Fold `[[...]]` deeper than `collapse.table_depth` into inline-table arrays.                                                            |
+| `collapse.empty_tables`            | boolean | `true`  | Fold empty leaf tables deeper than `collapse.table_depth` into `name = {}`.                                                            |
+| `collapse.skip_on_max_line_length` | boolean | `false` | Keep a header when any collapsed `key = value` entry would exceed `max_line_length` (ignored when `max_line_length = "off"`).          |
+| `collapse.commented_only_tables`   | boolean | `false` | Allow collapsing tables that contain only comments.                                                                                    |
 
-Within each layer (CLI, directive, config), the deepest matching ancestor path
-wins. When `expand_tables` and `collapse_tables` match at the same depth,
-`collapse_tables` wins.
+Inside `[override."<path-or-glob>"]`, `[override."...".expand]` and
+`[override."...".collapse]` also accept:
+
+| Key               | Type             | Valid values / constraints                                |
+| ----------------- | ---------------- | --------------------------------------------------------- |
+| `expand.tables`   | array of strings | Valid TOML key paths always emitted as `[table]` headers. |
+| `collapse.tables` | array of strings | Valid TOML key paths always collapsed into dotted keys.   |
+
+`expand.inline_tables`, `expand.empty_inline_tables`,
+`expand.nested_inline_tables`, and `expand.explicit_inline_tables` are accepted
+in `[default.expand]`, bare `[expand]`, and `[override."...".expand]`.
+
+`expand.tables` and `collapse.tables` are disallowed in `[default]` and bare
+top-level shorthand (exit code `3`).
 
 ## Sorting keys
 
@@ -108,21 +176,20 @@ wins. When `expand_tables` and `collapse_tables` match at the same depth,
 ## Array-of-Tables Sort Rules (`[[sort.array_of_tables]]`)
 
 Define rules with `[[sort.array_of_tables]]` headers or as an inline-table
-array (`sort.array_of_tables = [{ path = "..." }]`). The first matching rule
+array (`sort.array_of_tables = [{ path = "..." }]`), and scope them to files
+using `[override."<path-or-glob>"]`. Later matching override rules prepend ahead
+of earlier matching overrides and `[default]` rules so the first matching rule
 wins.
 
-| Field    | Required | Type             | Default                | Behavior                                                                                                                                                                                        |
-| -------- | -------- | ---------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`   | yes      | string           | —                      | JSONPath subset selecting the `[[...]]` array to sort.                                                                                                                                          |
-| `files`  | no       | array of strings | `[]`                   | Glob patterns (with `!` negation). Empty matches all files, including stdin.                                                                                                                    |
-| `by`     | no       | string           | `"first_key"`          | `"first_key"` captures each element's first source key before `sort_keys` runs; any other non-empty string selects that key (missing keys fall back to the element's alphabetically first key). |
-| `order`  | no       | string           | `"ascending"`          | `"ascending"`, `"descending"`                                                                                                                                                                   |
-| `method` | no       | string           | inherits `sort_method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
+| Field    | Required | Type   | Default                | Behavior                                                                                                                                                                                        |
+| -------- | -------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`   | yes      | string | —                      | JSONPath subset selecting the `[[...]]` array to sort.                                                                                                                                          |
+| `by`     | no       | string | `"first_key"`          | `"first_key"` captures each element's first source key before `sort_keys` runs; any other non-empty string selects that key (missing keys fall back to the element's alphabetically first key). |
+| `order`  | no       | string | `"ascending"`          | `"ascending"`, `"descending"`                                                                                                                                                                   |
+| `method` | no       | string | inherits `sort_method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
 
-Relative `files` globs resolve from the config file's directory. When the
-config file is `.config/toml-fmt.toml`, relative globs resolve from the parent
-directory of `.config/` (the repository root). Patterns without `/` match the
-file basename.
+`files` is disallowed inside `sort.array_of_tables` (exit code `3`); use
+`[override."<path-or-glob>"]` instead.
 
 ### JSONPath subset
 
@@ -151,16 +218,16 @@ the source representation.
 
 ## Supported `.editorconfig` properties
 
-| Property                   | Values handled                          | Maps to                                                                                              |
-| -------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `root`                     | `true` / `false` (preamble only)        | Stops upward `.editorconfig` walk                                                                    |
-| `indent_style`             | `space`, `tab`, `unset`                 | `indent_style`                                                                                       |
-| `indent_size`              | positive integer, `tab`, `unset`        | `indent_width` (uses `tab_width` when `tab` or when `indent_style = tab` and `indent_size` is unset) |
-| `tab_width`                | positive integer, `unset`               | `indent_width` (when tab-indented)                                                                   |
-| `end_of_line`              | `lf`, `crlf`, `unset` (`cr` is ignored) | `end_of_line`                                                                                        |
-| `insert_final_newline`     | `true`, `false`, `unset`                | `insert_final_newline`                                                                               |
-| `trim_trailing_whitespace` | `true`, `false`, `unset`                | `trim_trailing_whitespace` (defaults to `false`; preserves multiline strings)                        |
-| `max_line_length`          | positive integer, `off`, `unset`        | `line_width`                                                                                         |
+| Property                   | Values handled                          | Maps to                                                        |
+| -------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| `root`                     | `true` / `false` (preamble only)        | Stops upward `.editorconfig` walk                              |
+| `indent_style`             | `space`, `tab`, `unset`                 | `indent_style`                                                 |
+| `indent_size`              | positive integer, `tab`, `unset`        | `indent_size`                                                  |
+| `tab_width`                | positive integer, `unset`               | `tab_width`                                                    |
+| `end_of_line`              | `lf`, `crlf`, `unset` (`cr` is ignored) | `end_of_line`                                                  |
+| `insert_final_newline`     | `true`, `false`, `unset`                | `insert_final_newline`                                         |
+| `trim_trailing_whitespace` | `true`, `false`, `unset`                | `trim_trailing_whitespace` (preserves multiline strings)       |
+| `max_line_length`          | positive integer, `off`, `unset`        | `max_line_length` (`off` sets `"off"`, `unset` clears setting) |
 
 Section globs support `*`, `**`, `?`, `[...]`, `[!...]`, `{a,b}`, and numeric
 ranges `{1..10}` (zero-padded when either bound has a leading zero, up to span

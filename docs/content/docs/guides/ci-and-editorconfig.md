@@ -25,7 +25,9 @@ toml-fmt --check --diff .
 
 When discovering files in a directory, `toml-fmt` skips `.git`, follows symlinks
 to regular files, and checks only files ending in `.toml`. Explicit file
-arguments are checked regardless of extension.
+arguments are checked regardless of extension. Files matching `ignore_files`
+from project, XDG, or explicit config are skipped completely, including
+`--check`, `--diff`, `-i`, and explicit file arguments. Stdin is never ignored.
 
 ### GitHub Actions example
 
@@ -60,19 +62,25 @@ Precedence order:
 defaults -> XDG config -> .editorconfig -> project config -> Comment Directives -> CLI flags
 ```
 
-Explicit CLI flags override Comment Directive settings except options in a Disable Mask (`disable` or `disable-next-node`).
+Explicit CLI flags override Comment Directive settings except options in a Disable Mask (`disable-file` or `disable`).
 
 Important notes:
 
-- `trim_trailing_whitespace` defaults to `false` and is configured only via
-  `.editorconfig` (it has no `toml-fmt.toml` key or CLI flag). Document-level
-  `# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for
-  a file. Whitespace inside multiline strings is preserved.
+- `trim_trailing_whitespace` defaults to `false` and can be set in
+  `.editorconfig`, `toml-fmt.toml`, or with `--trim-trailing-whitespace`.
+  Document-level `# toml-fmt: disable-file = ["trim_trailing_whitespace"]`
+  suppresses trimming for a file. Whitespace inside multiline strings is
+  preserved.
+- Set `respect_editorconfig = false` (or pass `--respect-editorconfig=false`) to
+  disable `.editorconfig` discovery completely. It resolves across
+  `defaults (true) -> XDG -> project (or explicit --config) -> CLI` before
+  `.editorconfig` is applied.
 - Bare `end_of_line = cr` is ignored because CR alone is not a valid TOML
   newline.
-- `max_line_length = off` or `unset` clears an inherited line-width limit.
+- `max_line_length = off` sets `max_line_length = "off"` (disabling wrapping);
+  `unset` clears an inherited `.editorconfig` limit.
 - Passing `--config <PATH>` skips XDG and project configs, but `.editorconfig`
-  still runs below the explicit config file.
+  still runs below the explicit config file unless `respect_editorconfig = false`.
 
 See [Supported `.editorconfig` properties](/toml-fmt/reference/configuration/#supported-editorconfig-properties)
 for the complete mapping table.

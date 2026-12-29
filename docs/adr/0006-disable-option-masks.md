@@ -1,26 +1,40 @@
-# Use `disable` option masks and `disable-next-node`
+# Use `disable-file` and node-level `disable` option masks
 
 Status: accepted
 
-`# toml-fmt: disable = [...]` is a document-level **Comment Directive**. It applies a
-**Disable Mask** to the whole file. `# toml-fmt: disable-next-node = [...]` attaches to the
-immediately following node: a key-value entry, a whole `[table]` subtree, or one `[[...]]`
-element without affecting the rest of the group. Each mask is an array of formatter option
-names. `all` disables every formatter option in a document mask and every node-scoped
-option in a node mask; an empty array disables nothing.
+`# toml-fmt: disable-file = [...]` is a document-level **Comment Directive**
+that applies a **Disable Mask** to the whole file. It is valid anywhere in the
+leading comment block before the first TOML content token (no separating blank
+line required) and rejected after TOML content. `# toml-fmt: disable = [...]`
+is always node-level and attaches to the immediately following node: a key-value
+entry, a whole `[table]` subtree, or one `[[...]]` element without affecting the
+rest of the group. Placing `disable` with a separating blank line or at EOF is
+an error pointing to `disable-file`. Each mask is an array of formatter option
+names. `all` disables every formatter option in `disable-file` and every
+node-scoped option in `disable`; an empty array disables nothing.
 
-A disabled option takes precedence over config files and explicit CLI flags. Masks combine
-by union down the scope chain. Each disabled option acts as a barrier for its matching pass.
-For example, an entry with `sort_keys` disabled keeps its position while enabled siblings
-sort, and a table with `table_depth` disabled is not collapsed while enabled sibling tables
+A disabled option takes precedence over config files and explicit CLI flags.
+Masks combine by union down the scope chain. Each disabled option acts as a
+barrier for its matching pass. For example, an entry with `sort_keys` disabled
+keeps its position while enabled siblings sort, and a table with
+`collapse.table_depth` disabled is not collapsed while enabled sibling tables
 still reshape. Other formatter options still run.
 
-Validation still runs: TOML syntax, Comment Directive syntax, and the requested `toml_version` are checked. `toml_version` is validation-only and `sort_method` selects a comparison method for sorting passes, so neither is accepted in a mask. `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are file-level passes and are rejected as individual entries inside `disable-next-node`.
+Validation still runs: TOML syntax, Comment Directive syntax, and the requested
+`toml_version` are checked. `toml_version` is validation-only and `sort_method`
+selects a comparison method for sorting passes, so neither is accepted in a
+mask. `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are
+file-level passes and are rejected as individual entries inside node-level
+`disable`.
 
-This follows the naming pattern used by other tools: ESLint and Stylelint use `disable-next-line` comments with a list of rules, and Prettier's `prettier-ignore` targets the next syntax-tree node. TOML nodes can span multiple lines and tables contain entries, so `disable-next-node` is the accurate name.
+Separating `disable-file` from `disable` avoids any scope collision while
+keeping the common node-level directive concise. This follows the naming
+pattern of `ryl`/`yamllint` (`disable-file`) and AST-scoped tools such as
+Prettier, Biome, `rustc`/`rustfmt`, and ShellCheck.
 
 ## Considered Options
 
 - **Boolean `disabled = true` at each scope.** Rejected because it cannot skip one pass while keeping the others, and `disabled` does not match the `disable` naming used by other formatter tools.
-- **A single node-level `disable` key.** Rejected because `disable` would mix file scope and node scope. `disable-next-node` makes the target explicit.
+- **`disable` for file scope and `disable-next-node` for node scope.** Revised before shipping: `disable-file` makes file scope explicit and leaves shorter `disable` for the attached node scope.
 - **`disable-next-line`.** Rejected because a TOML table spans multiple lines and nested headers. The directive targets the next node, including a whole table subtree.
+- **Allow `disable-file` anywhere after TOML content.** Rejected to keep document-level directives anchored in the leading comment block like `ryl`/`yamllint`, Biome, and ShellCheck.

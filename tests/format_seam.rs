@@ -3,7 +3,8 @@ mod common;
 use common::{aot_name_sort_config, fmt_with};
 use std::path::PathBuf;
 use toml_fmt::{
-    Config, FileContext, KeyQuote, QuoteConfig, QuoteStyle, SortMethod, TomlVersion, format,
+    CollapseConfig, Config, ExpandConfig, FileContext, KeyQuote, QuoteConfig, QuoteStyle,
+    SortMethod, TomlVersion, format,
 };
 
 #[test]
@@ -140,7 +141,14 @@ fn formatting_matrix_is_idempotent_and_preserves_headers() {
         sort_arrays: true,
         sort_inline_tables: true,
         sort_method: SortMethod::VersionSort,
-        table_depth: Some(1),
+        expand: ExpandConfig {
+            table_depth: Some(1),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            ..CollapseConfig::default()
+        },
         sort: aot_rule.sort.clone(),
         ..Config::default()
     };
@@ -175,7 +183,7 @@ name = \"a\"
             "\
 #:schema https://example.com/schema.json
 
-# toml-fmt: table_depth = 1, sort_method = \"version_sort\"
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, sort_method = \"version_sort\"
 
 [server.tls]
 enabled = true
@@ -210,12 +218,12 @@ name = \"c\"
             None,
         ),
         (
-            "element-scoped disable-next-node",
+            "element-scoped disable",
             "\
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"a\"
 
@@ -227,13 +235,13 @@ name = \"c\"
         (
             "document disable mask",
             "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]
 
 [items]
 z = 1
 a = 2
 ",
-            Some("# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]"),
+            Some("# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]"),
         ),
     ];
 

@@ -23,7 +23,7 @@ fn formats_stdin_with_no_args_and_with_dash() {
 
 #[test]
 fn cli_flags_do_not_format_disabled_document() {
-    let input = "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
+    let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
     let out = run_with_stdin(
         &[
             "--sort-keys",
@@ -32,11 +32,13 @@ fn cli_flags_do_not_format_disabled_document() {
             "remove",
             "--quote-style",
             "single",
-            "--indent-width",
+            "--indent-size",
             "4",
-            "--line-width",
+            "--max-line-length",
             "20",
-            "--table-depth",
+            "--expand-table-depth",
+            "0",
+            "--collapse-table-depth",
             "0",
             "--array-trailing-comma=false",
         ],
@@ -48,7 +50,7 @@ fn cli_flags_do_not_format_disabled_document() {
 
 #[test]
 fn cli_flag_does_not_override_matching_disabled_option() {
-    let input = "# toml-fmt: disable = [\"sort_keys\"]\n\nz = 1\na = 2\n";
+    let input = "# toml-fmt: disable-file = [\"sort_keys\"]\n\nz = 1\na = 2\n";
     let out = run_with_stdin(&["--sort-keys"], input);
     assert_ok_stdout(&out, input);
     assert!(out.stderr.is_empty());
@@ -171,7 +173,10 @@ fn early_closed_stdout_exits_cleanly_without_panic() {
         large.push_str(&format!("key_{i} = \"value_{i}\"\n"));
     }
 
-    let mut child = Command::new(BIN)
+    let dir = temp_dir("broken-pipe");
+    let xdg = temp_dir("broken-pipe-xdg");
+    let mut child = common::cmd_isolated(&xdg.0)
+        .current_dir(&dir.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

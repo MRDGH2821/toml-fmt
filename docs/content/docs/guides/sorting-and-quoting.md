@@ -32,11 +32,10 @@ toml-fmt --sort-keys --sort-method version_sort config.toml
 ## Sort specific `[[...]]` arrays
 
 Add one or more `[[sort.array_of_tables]]` Array-of-Tables Sort Rules to
-`.config/toml-fmt.toml`:
+`.config/toml-fmt.toml`, scoped to files with `[override."<path-or-glob>"]`:
 
 ```toml
-[[sort.array_of_tables]]
-files = ["Cargo.toml", "!target/**"]
+[[override."Cargo.toml".sort.array_of_tables]]
 path = "$.dependencies"
 by = "first_key"       # default; or an explicit key name
 order = "ascending"    # default; or "descending"
@@ -45,11 +44,13 @@ method = "version_sort" # optional; inherits global sort_method
 
 Key behaviors:
 
-- `files` globs resolve relative to the repository root when placed in
-  `.config/toml-fmt.toml` (or the config file's directory otherwise). Patterns
-  without `/` match the basename.
-- Omitting `files` (or setting `files = []`) matches all files, including
-  stdin.
+- Patterns in `[override."<path-or-glob>"]` containing `/` resolve relative to
+  the repository root when placed in `.config/toml-fmt.toml` (or the config
+  file's directory otherwise). Patterns without `/` match the basename.
+- Rules in `[default]` (or bare top-level `[[sort.array_of_tables]]`) match all
+  files, including stdin.
+- Later matching override rules prepend ahead of earlier matching overrides and
+  `[default]` rules so the first matching rule wins.
 - `by = "first_key"` records each element's first key as written in source
   before `sort_keys` runs.
 - If an explicit `by` key is missing from an element, `toml-fmt` falls back to
@@ -58,7 +59,6 @@ Key behaviors:
   value (such as empty tables), stay at the end in source order.
 - Elements with an element-scoped Comment Directive stay fixed while other
   elements sort around them.
-- When multiple rules match the same array, the first matching rule wins.
 
 See the [JSONPath subset](/toml-fmt/reference/configuration/#jsonpath-subset)
 for supported `path` segments (`$`, `.name`, `['name']`, `[*]`, `.*`).

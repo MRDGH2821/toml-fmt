@@ -15,22 +15,27 @@ document root:
 | `[server.tls]`       | `2`         |
 | `[server.tls.certs]` | `3`         |
 
-When `table_depth` is unset and no `expand_tables` or `collapse_tables` path
-overrides apply, `toml-fmt` preserves the existing header and dotted-key shape
-of the input.
+When both `expand.table_depth` and `collapse.table_depth` are unset and no
+`expand.tables` or `collapse.tables` path overrides apply, `toml-fmt`
+preserves the existing header and dotted-key shape of the input.
 
 ## Table Collapse and Table Expansion
 
-When you set `table_depth`:
+When you set `expand.table_depth` and/or `collapse.table_depth`
+(`expand.table_depth <= collapse.table_depth` when both are set):
 
 - **Table Collapse** converts eligible `[table]` headers whose Table Depth
-  exceeds the target depth into dotted keys inside their nearest ancestor table
-  at or within that depth. Child tables under repeated `[[...]]` elements, and
-  parents that still contain child tables, remain explicit headers.
-- **Table Expansion** converts dotted keys whose path depth is at or within the
-  target Table Depth back into explicit `[table]` headers.
+  exceeds `collapse.table_depth` into dotted keys inside their nearest ancestor
+  table at or within that depth. Child tables under repeated `[[...]]`
+  elements, and parents that still contain child tables, remain explicit
+  headers.
+- **Table Expansion** converts dotted keys whose path depth is at or within
+  `expand.table_depth` back into explicit `[table]` headers. When
+  `expand.inline_tables` is true, eligible inline tables expand the same way.
+- When `expand.table_depth < collapse.table_depth`, depths between them are
+  preserved as written.
 
-For example, with `table_depth = 1`:
+For example, with `[collapse] table_depth = 1`:
 
 ```toml
 # Input
@@ -42,10 +47,11 @@ enabled = true
 tls.enabled = true
 ```
 
-Path overrides (`expand_tables` and `collapse_tables`) adjust individual
-subtrees within each precedence layer (CLI, Comment Directive, config file).
-Inside a layer, the deepest matching ancestor path wins; when both lists match
-at the same depth, `collapse_tables` wins.
+Path overrides (`expand.tables` and `collapse.tables`) adjust individual
+subtrees within `[override."<path-or-glob>"]`, Comment Directives, and CLI
+flags. Deepest matching ancestor wins; across matching overrides and config
+layers, lists concatenate and later overrides / higher layers win exact
+same-path ties, while within a single block `collapse.tables` wins ties.
 
 ## Configuration precedence
 
@@ -64,8 +70,8 @@ When `--config <PATH>` is passed, steps 2 and 4 are skipped, while
 
 Explicit CLI flags track only flags you actually passed. Leaving a flag off
 the command line lets Comment Directives override config files, while passing a
-CLI flag explicitly (such as `--table-depth 1`) overrides a directive. Options
-listed in a **Disable Mask** (`disable` or `disable-next-node`) are the
+CLI flag explicitly (such as `--collapse-table-depth 1`) overrides a directive. Options
+listed in a **Disable Mask** (`disable-file` or `disable`) are the
 exception: CLI flags cannot re-enable them.
 
 ## Formatting pass order
@@ -75,7 +81,7 @@ For each input, `toml-fmt` runs these passes in order:
 1. Parse TOML (normalizing CRLF to LF internally).
 2. Validate strict TOML v1.0.0 rules when `toml_version = "v1.0.0"`.
 3. Parse and validate Comment Directives. Return input unchanged if
-   document-level `# toml-fmt: disable = ["all"]` is present, regardless of
+   document-level `# toml-fmt: disable-file = ["all"]` is present, regardless of
    CLI flags. Otherwise, disabled options are skipped by each later pass for
    their scope; masks on tables, entries, and array-of-tables elements inherit
    by union.
@@ -86,7 +92,7 @@ For each input, `toml-fmt` runs these passes in order:
 7. Sort keys, tables, arrays, and inline tables.
 8. Format spacing, indentation, trailing commas, line width, and alignment.
 9. Trim trailing whitespace outside multiline strings (when enabled via
-   `.editorconfig` and not disabled by a document-level `disable` mask), apply
+   `.editorconfig` and not disabled by a `disable-file` mask), apply
    final newline policy, and emit the resolved line ending.
 
 ## `version_sort` vs `lexicographic`

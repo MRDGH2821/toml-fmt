@@ -43,11 +43,17 @@ flag --indent-style help="Indentation character style (default: space)." {
         }
     }
 }
-flag --indent-width help="Indentation width in columns (default: 2)." {
+flag --indent-size help="Indentation column width, or `tab` to use `--tab-width` (default: 2)." {
+    arg <N|tab>
+}
+flag --tab-width help="Width of a tab character in columns (defaults to numeric `--indent-size`, else 2)." {
     arg <N>
 }
-flag --line-width help="Maximum line width before arrays and inline tables expand (default: 80)." {
-    arg <N>
+flag --max-line-length help="Maximum line length before arrays and inline tables expand, or `off` (default: 80)." {
+    arg <N|off>
+}
+flag --respect-editorconfig help="Discover and apply `.editorconfig` files (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
 }
 flag --end-of-line help="Output line ending style (default: auto)." {
     arg <END_OF_LINE> {
@@ -59,6 +65,9 @@ flag --end-of-line help="Output line ending style (default: auto)." {
     }
 }
 flag --insert-final-newline help="Ensure non-empty output ends with a single newline (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --trim-trailing-whitespace help="Strip trailing spaces and tabs outside multiline strings (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --array-trailing-comma help="Include trailing commas on multiline arrays (default: true)." require_equals=#true value_optional=#true default_missing="true" {
@@ -76,7 +85,10 @@ flag --align-entries help="Align `=` across consecutive key-value entries (defau
 flag --align-comments help="Align trailing `#` comments across consecutive lines (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --table-depth help="Target Table Depth for collapse/expansion (unset preserves source shape)." {
+flag --expand-table-depth help="Target Table Depth at or below which dotted keys expand into `[table]` headers." {
+    arg <N>
+}
+flag --collapse-table-depth help="Target Table Depth above which tables collapse into dotted keys." {
     arg <N>
 }
 flag --expand-tables help="Table key paths always written with explicit `[table]` headers (repeatable or comma-separated)." var=#true {
@@ -85,16 +97,28 @@ flag --expand-tables help="Table key paths always written with explicit `[table]
 flag --collapse-tables help="Table key paths always collapsed into dotted keys (repeatable or comma-separated)." var=#true {
     arg <PATH>
 }
-flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper than `--collapse-table-depth` into inline-table arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--collapse-table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--line-width` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --skip-collapse-on-max-line-length help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-inline-tables help="Expand eligible inline tables into `[table]` headers (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-empty-inline-tables help="Expand empty `{}` inline tables into empty `[name]` headers (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-nested-inline-tables help="Recurse nested inline tables while they remain eligible to expand (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+    arg "[BOOL]" required=#false
+}
+flag --expand-explicit-inline-tables help="Expand inline tables matched by `--expand-tables` while `--expand-inline-tables` is false (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --sort-keys help="Sort keys inside tables (default: false)." require_equals=#true value_optional=#true default_missing="true" {

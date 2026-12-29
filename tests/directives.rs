@@ -4,9 +4,23 @@ use std::fs;
 
 use common::{TempDir as SharedTempDir, aot_name_sort_config, cmd_isolated, run_stdin_isolated};
 use toml_fmt::{
-    ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, PartialConfig, QuoteConfig,
-    QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
+    ArrayOfTablesRule, ArraySortBy, CollapseConfig, Config, ExpandConfig, FileContext, KeyQuote,
+    PartialConfig, QuoteConfig, QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
 };
+
+fn depth_cfg(depth: usize) -> Config {
+    Config {
+        expand: ExpandConfig {
+            table_depth: Some(depth),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(depth),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    }
+}
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-directives-test", name)
@@ -46,10 +60,42 @@ fn rejects_invalid_directives_with_exit_3() {
     let cases = [
         ("# toml-fmt:\na = 1\n", "empty"),
         ("# toml-fmt: unknown_key = true\n\na = 1\n", "unknown_key"),
-        ("# toml-fmt: table_depth = -1\n\na = 1\n", "table_depth"),
         (
-            "# toml-fmt: table_depth = \"two\"\n\na = 1\n",
-            "table_depth",
+            "# toml-fmt: expand.table_depth = -1\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.table_depth = \"two\"\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: collapse.table_depth = -1\n\na = 1\n",
+            "collapse.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.table_depth = 2, collapse.table_depth = 1\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.unknown = 1\n\na = 1\n",
+            "expand.unknown",
+        ),
+        (
+            "# toml-fmt: collapse.unknown = 1\n\na = 1\n",
+            "collapse.unknown",
+        ),
+        (
+            "# toml-fmt: collapse.empty_tables = \"yes\"\n\na = 1\n",
+            "collapse.empty_tables",
+        ),
+        ("# toml-fmt: table_depth = 1\n\na = 1\n", "table_depth"),
+        (
+            "# toml-fmt: expand_tables = [\"a.b\"]\n\na = 1\n",
+            "expand_tables",
+        ),
+        (
+            "# toml-fmt: collapse_tables = [\"a.b\"]\n\na = 1\n",
+            "collapse_tables",
         ),
         (
             "# toml-fmt: sort_method = \"natural\"\n\na = 1\n",
@@ -73,40 +119,73 @@ fn rejects_invalid_directives_with_exit_3() {
             "quote.style",
         ),
         ("# toml-fmt: quote.other = \"x\"\n\na = 1\n", "quote.other"),
-        ("# toml-fmt: disable = \"yes\"\n\na = 1\n", "disable"),
-        ("# toml-fmt: disable = true\n\na = 1\n", "disable"),
         (
-            "# toml-fmt: disable = [\"sort_method\"]\n\na = 1\n",
+            "# toml-fmt: disable-file = \"yes\"\n\na = 1\n",
+            "disable-file",
+        ),
+        ("# toml-fmt: disable-file = true\n\na = 1\n", "disable-file"),
+        (
+            "# toml-fmt: disable-file = [\"sort_method\"]\n\na = 1\n",
             "sort_method",
         ),
         (
-            "# toml-fmt: disable = [\"toml_version\"]\n\na = 1\n",
+            "# toml-fmt: disable-file = [\"toml_version\"]\n\na = 1\n",
             "toml_version",
         ),
-        ("# toml-fmt: disable = [\"bogus\"]\n\na = 1\n", "bogus"),
-        ("# toml-fmt: disable = [\"sort_keys\"]\na = 1\n", "disable"),
+        ("# toml-fmt: disable-file = [\"bogus\"]\n\na = 1\n", "bogus"),
         (
-            "# toml-fmt: disable-next-node = [\"sort_keys\"]\n\na = 1\n",
-            "disable-next-node",
+            "a = 1\n# toml-fmt: disable-file = [\"sort_keys\"]\nb = 2\n",
+            "disable-file",
         ),
         (
-            "# toml-fmt: disable-next-node = [\"end_of_line\"]\na = 1\n",
+            "a = 1\n\n# toml-fmt: disable-file = [\"all\"]\n",
+            "disable-file",
+        ),
+        ("# toml-fmt: disable = \"yes\"\na = 1\n", "disable"),
+        ("# toml-fmt: disable = true\na = 1\n", "disable"),
+        (
+            "# toml-fmt: disable = [\"sort_keys\"]\n\na = 1\n",
+            "disable-file",
+        ),
+        (
+            "a = 1\n\n# toml-fmt: disable = [\"sort_keys\"]\n\nb = 2\n",
+            "disable-file",
+        ),
+        (
+            "a = 1\n# toml-fmt: disable = [\"sort_keys\"]\n",
+            "disable-file",
+        ),
+        ("# toml-fmt: disable = [\"all\"]\n", "disable-file"),
+        (
+            "# toml-fmt: disable = [\"end_of_line\"]\na = 1\n",
             "end_of_line",
         ),
         (
-            "a = 1\n\n# toml-fmt: disable-next-node = [\"sort_keys\"]\n\nb = 2\n",
-            "disable-next-node",
+            "# toml-fmt: disable = [\"insert_final_newline\"]\na = 1\n",
+            "insert_final_newline",
         ),
         (
-            "# toml-fmt: expand_tables = \"a.b\"\n\na = 1\n",
-            "expand_tables",
+            "# toml-fmt: disable = [\"trim_trailing_whitespace\"]\na = 1\n",
+            "trim_trailing_whitespace",
         ),
         (
-            "# toml-fmt: collapse_tables = [\"a..b\"]\n\na = 1\n",
-            "collapse_tables",
+            "# toml-fmt: disable-next-node = [\"sort_keys\"]\na = 1\n",
+            "unknown directive key 'disable-next-node'",
+        ),
+        (
+            "# toml-fmt: disable-next-node = [\"all\"]\n\na = 1\n",
+            "unknown directive key 'disable-next-node'",
+        ),
+        (
+            "# toml-fmt: expand.tables = \"a.b\"\n\na = 1\n",
+            "expand.tables",
+        ),
+        (
+            "# toml-fmt: collapse.tables = [\"a..b\"]\n\na = 1\n",
+            "collapse.tables",
         ),
         ("# toml-fmt: bogus = 1\na = 1\n", "bogus"),
-        ("# toml-fmt: table_depth = \na = 1\n", "invalid"),
+        ("# toml-fmt: expand.table_depth = \na = 1\n", "invalid"),
     ];
 
     for (input, expected) in cases {
@@ -144,7 +223,7 @@ inline = \"# toml-fmt: not_a_directive = 1\"
 #[test]
 fn doc_directive_controls_reshape_and_quote_and_sort() {
     let input = "\
-# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.tables = [\"a.keep\"]
 # toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
 # toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
@@ -159,7 +238,14 @@ y = 2
 k = \"val\"
 ";
     let cfg = Config {
-        table_depth: Some(3),
+        expand: ExpandConfig {
+            table_depth: Some(3),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(3),
+            ..CollapseConfig::default()
+        },
         quote: QuoteConfig {
             keys: KeyQuote::Preserve,
             style: QuoteStyle::Double,
@@ -171,7 +257,7 @@ k = \"val\"
     assert_eq!(
         output,
         "\
-# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.tables = [\"a.keep\"]
 # toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
 # toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
@@ -186,26 +272,57 @@ drop.y = 2
 k = 'val'
 "
     );
+
+    // Inline table syntax `expand = { table_depth = 1 }` also works.
+    let inline_input = "# toml-fmt: expand = { table_depth = 1 }, collapse = { table_depth = 1 }\n\n[a.b]\nx = 1\n";
+    let inline_out = assert_idempotent(inline_input, &Config::default());
+    assert_eq!(
+        inline_out,
+        "# toml-fmt: expand = { table_depth = 1 }, collapse = { table_depth = 1 }\n\n[a]\nb.x = 1\n"
+    );
+
+    // Inversion across doc directive and config returns an error.
+    let inv_cfg = Config {
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    let inv_err = format(
+        "# toml-fmt: expand.table_depth = 2\n\na = 1\n",
+        &inv_cfg,
+        &FileContext::default(),
+    )
+    .unwrap_err();
+    assert!(inv_err.to_string().contains("expand.table_depth"));
 }
 
 #[test]
 fn doc_directive_collapse_tables_overrides_config_expand() {
     let input = "\
-# toml-fmt: collapse_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a.b\"]
 
 [a.b]
 x = 1
 ";
     let cfg = Config {
-        table_depth: Some(3),
-        expand_tables: vec!["a.b".to_owned()],
+        expand: ExpandConfig {
+            table_depth: Some(3),
+            tables: vec!["a.b".to_owned()],
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(3),
+            ..CollapseConfig::default()
+        },
         ..Config::default()
     };
     let output = assert_idempotent(input, &cfg);
     assert_eq!(
         output,
         "\
-# toml-fmt: collapse_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a.b\"]
 
 [a]
 b.x = 1
@@ -288,10 +405,16 @@ id = 1
 
 #[test]
 fn doc_directive_disabled_preserves_file_verbatim() {
-    let input =
-        "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
+    let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
     let cfg = Config {
-        table_depth: Some(1),
+        expand: ExpandConfig {
+            table_depth: Some(1),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            ..CollapseConfig::default()
+        },
         sort_keys: true,
         sort_arrays: true,
         quote: QuoteConfig {
@@ -303,6 +426,9 @@ fn doc_directive_disabled_preserves_file_verbatim() {
     };
     let output = assert_idempotent(input, &cfg);
     assert_eq!(output, input);
+
+    let no_blank = "# toml-fmt: disable-file = [\"all\"]\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
+    assert_eq!(assert_idempotent(no_blank, &cfg), no_blank);
 }
 
 #[test]
@@ -338,17 +464,14 @@ a = 2
 #[test]
 fn inline_directive_controls_table_reshape_and_is_idempotent() {
     let input = "\
-# toml-fmt: table_depth = 2
+# toml-fmt: expand.table_depth = 2, collapse.table_depth = 2
 [a.b]
 x = 1
 
 [a.other]
 y = 2
 ";
-    let cfg = Config {
-        table_depth: Some(1),
-        ..Config::default()
-    };
+    let cfg = depth_cfg(1);
     let output = assert_idempotent(input, &cfg);
     assert_eq!(
         output,
@@ -356,45 +479,39 @@ y = 2
 [a]
 other.y = 2
 
-# toml-fmt: table_depth = 2
+# toml-fmt: expand.table_depth = 2, collapse.table_depth = 2
 [a.b]
 x = 1
 "
     );
 
     let expand_input = "\
-# toml-fmt: expand_tables = [\"x.y\"]
+# toml-fmt: expand.tables = [\"x.y\"]
 x.y.z = 1
 ";
-    let expand_cfg = Config {
-        table_depth: Some(0),
-        ..Config::default()
-    };
+    let expand_cfg = depth_cfg(0);
     let expand_out = assert_idempotent(expand_input, &expand_cfg);
     assert_eq!(
         expand_out,
         "\
-# toml-fmt: expand_tables = [\"x.y\"]
+# toml-fmt: expand.tables = [\"x.y\"]
 [x.y]
 z = 1
 "
     );
 
     let collapse_input = "\
-# toml-fmt: collapse_tables = [\"p.q\"]
+# toml-fmt: collapse.tables = [\"p.q\"]
 [p.q]
 val = 1
 ";
-    let collapse_cfg = Config {
-        table_depth: Some(3),
-        ..Config::default()
-    };
+    let collapse_cfg = depth_cfg(3);
     let collapse_out = assert_idempotent(collapse_input, &collapse_cfg);
     assert_eq!(
         collapse_out,
         "\
 [p]
-# toml-fmt: collapse_tables = [\"p.q\"]
+# toml-fmt: collapse.tables = [\"p.q\"]
 q.val = 1
 "
     );
@@ -447,7 +564,6 @@ name = \"v2\"
                 by: ArraySortBy::Key("name".to_owned()),
                 order: SortOrder::Descending,
                 method: Some(SortMethod::Lexicographic),
-                ..ArrayOfTablesRule::default()
             }],
         },
         ..Config::default()
@@ -467,9 +583,9 @@ name = \"v10\"
 "
     );
 
-    // disabled-next-node on the first [[...]] element keeps that element fixed.
+    // disable on the first [[...]] element keeps that element fixed.
     let disabled_input = "\
-# toml-fmt: disable-next-node = [\"array_tables_order\"]
+# toml-fmt: disable = [\"array_tables_order\"]
 [[items]]
 name = \"z\"
 
@@ -483,11 +599,11 @@ name = \"a\"
 #[test]
 fn inline_directive_disabled_skips_entry_array_and_table_formatting() {
     let input = "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\" = [3,   1,2]
 \"clean\" = [3, 1, 2]
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [keep]
 \"z\"  =  \"double\"
 \"a\" = 1
@@ -509,11 +625,11 @@ fn inline_directive_disabled_skips_entry_array_and_table_formatting() {
     assert_eq!(
         output,
         "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\" = [3,   1,2]
 clean = [1, 2, 3]
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [keep]
 \"z\"  =  \"double\"
 \"a\" = 1
@@ -548,14 +664,19 @@ fn full_six_layer_precedence_defaults_xdg_editorconfig_project_directive_cli() {
     let root = temp_dir("six-layers");
     let xdg = temp_dir("six-layers-xdg");
 
-    // Layer 2 (XDG): table_blank_lines=2, indent_width=6, end_of_line=crlf, table_depth=3
+    // Layer 2 (XDG): table_blank_lines=2, indent_size=6, end_of_line=crlf, expand/collapse table_depth=3
     fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
     fs::write(
         xdg.path().join("toml-fmt/config.toml"),
         "\
 table_blank_lines = 2
-indent_width = 6
+indent_size = 6
 end_of_line = \"crlf\"
+
+[expand]
+table_depth = 3
+
+[collapse]
 table_depth = 3
 ",
     )
@@ -573,14 +694,19 @@ end_of_line = lf
 ",
     );
 
-    // Layer 4 (project config): indent_width=3, quote.keys="remove", quote.style="double",
-    // sort_keys=true, sort_method="lexicographic", table_depth=2
+    // Layer 4 (project config): indent_size=3, quote.keys="remove", quote.style="double",
+    // sort_keys=true, sort_method="lexicographic", expand/collapse table_depth=2
     root.write(
         "proj/.config/toml-fmt.toml",
         "\
-indent_width = 3
+indent_size = 3
 sort_keys = true
 sort_method = \"lexicographic\"
+
+[expand]
+table_depth = 2
+
+[collapse]
 table_depth = 2
 
 [quote]
@@ -589,11 +715,11 @@ style = \"double\"
 ",
     );
 
-    // Layer 5 (Comment Directive): overrides quote.style="single", sort_method="version_sort", table_depth=1
+    // Layer 5 (Comment Directive): overrides quote.style="single", sort_method="version_sort", collapse.table_depth=1, expand.table_depth=1
     let file = root.write(
         "proj/sub/data.toml",
         "\
-# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1
+# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1
 
 \"k10\" = \"ten\"
 \"k2\" = \"two\"
@@ -621,7 +747,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_dir.stdout),
-        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
     );
 
     // Layer 6 (CLI flags): explicit flags — including ones matching defaults
@@ -635,7 +761,9 @@ x = \"deep\"
             "preserve",
             "--quote-style",
             "double",
-            "--table-depth",
+            "--expand-table-depth",
+            "2",
+            "--collapse-table-depth",
             "2",
         ])
         .arg(&file)
@@ -649,7 +777,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_cli.stdout),
-        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
     );
 
     // Explicit CLI flag matching default (`--quote-style preserve`) beats directive `single`.
@@ -669,7 +797,7 @@ x = \"deep\"
 
 #[test]
 fn cli_flags_do_not_override_doc_disabled_directive() {
-    let input = "# toml-fmt: disable = [\"all\"]\n\n\"z\" = \"hello\"\n\"a\" = 1\n";
+    let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\" = \"hello\"\n\"a\" = 1\n";
     let cfg = sort_and_quote_config(QuoteStyle::Preserve, false);
     let output = assert_idempotent(input, &cfg);
     assert_eq!(output, input);
@@ -677,11 +805,11 @@ fn cli_flags_do_not_override_doc_disabled_directive() {
 
 #[test]
 fn disabled_scope_ignores_config_and_cli_value_settings() {
-    let input = "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
+    let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [\"alpha\", \"beta\", \"gamma\"]\n\n\n[a.b]\nx  =  1\n";
     let cfg = Config {
         indent_style: toml_fmt::IndentStyle::Tab,
-        indent_width: 4,
-        line_width: 20,
+        indent_size: toml_fmt::IndentSize::Spaces(4),
+        max_line_length: toml_fmt::MaxLineLength::Columns(20),
         array_trailing_comma: false,
         table_blank_lines: 3,
         allowed_blank_lines: 0,
@@ -691,16 +819,23 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
         sort_tables: true,
         sort_arrays: true,
         sort_inline_tables: true,
-        table_depth: Some(0),
-        collapse_arrays_of_tables: true,
+        expand: ExpandConfig {
+            table_depth: Some(0),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(0),
+            arrays_of_tables: true,
+            ..CollapseConfig::default()
+        },
         quote: QuoteConfig {
             keys: KeyQuote::Remove,
             style: QuoteStyle::Single,
         },
         cli_overrides: PartialConfig {
             indent_style: Some(toml_fmt::IndentStyle::Tab),
-            indent_width: Some(4),
-            line_width: Some(20),
+            indent_size: Some(toml_fmt::IndentSize::Spaces(4)),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(20)),
             array_trailing_comma: Some(false),
             table_blank_lines: Some(3),
             allowed_blank_lines: Some(0),
@@ -710,7 +845,8 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
             sort_tables: Some(true),
             sort_arrays: Some(true),
             sort_inline_tables: Some(true),
-            table_depth: Some(1),
+            expand_table_depth: Some(1),
+            collapse_table_depth: Some(1),
             quote_keys: Some(KeyQuote::Remove),
             quote_style: Some(QuoteStyle::Single),
             ..PartialConfig::default()
@@ -725,7 +861,7 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
 fn disabled_entry_stays_fixed_while_siblings_sort() {
     let input = "\
 z = 1
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\"  =  2
 a = 3
 ";
@@ -735,7 +871,7 @@ a = 3
         output,
         "\
 a = 3
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\"  =  2
 z = 1
 "
@@ -747,7 +883,7 @@ fn disabled_entry_breaks_alignment_groups() {
     let input = "\
 a = 1
 longer = 2
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\"  =  2
 x = 3
 yy = 4
@@ -761,7 +897,7 @@ yy = 4
         "\
 a      = 1
 longer = 2
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 \"raw\"  =  2
 x  = 3
 yy = 4
@@ -772,7 +908,7 @@ yy = 4
 #[test]
 fn disabled_table_ignores_cli_and_enabled_sibling_formats() {
     let input = "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [keep]
 \"z\"  =  \"double\"
 \"a\"=1
@@ -788,7 +924,7 @@ fn disabled_table_ignores_cli_and_enabled_sibling_formats() {
     assert_eq!(
         assert_idempotent(input, &cfg),
         "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [keep]
 \"z\"  =  \"double\"
 \"a\"=1
@@ -803,9 +939,9 @@ z = 'double'
 #[test]
 fn empty_next_node_mask_does_not_reenable_disabled_table() {
     let input = "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [raw]
-# toml-fmt: disable-next-node = []
+# toml-fmt: disable = []
 b  =  2
 a = 1
 ";
@@ -827,7 +963,7 @@ fn doc_disabled_still_validates_v1_0_and_directives() {
         ..Config::default()
     };
     let err = format(
-        "# toml-fmt: disable = [\"all\"]\n\ns = \"\\e\"\n",
+        "# toml-fmt: disable-file = [\"all\"]\n\ns = \"\\e\"\n",
         &v1,
         &FileContext::default(),
     )
@@ -839,7 +975,7 @@ fn doc_disabled_still_validates_v1_0_and_directives() {
     );
 
     let err = format(
-        "# toml-fmt: disable = [\"all\"]\n\n# toml-fmt: bogus = 1\na = 1\n",
+        "# toml-fmt: disable-file = [\"all\"]\n\n# toml-fmt: bogus = 1\na = 1\n",
         &Config::default(),
         &FileContext::default(),
     )
@@ -908,7 +1044,7 @@ fn inline_directive_inside_inline_table_and_array() {
 # toml-fmt: table_keys_order = \"descending\"
 inline = { a = 1, c = 3, b = 2 }
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 unsorted = [3, 1, 2]
 
 sorted = [3, 1, 2]
@@ -924,7 +1060,7 @@ sorted = [3, 1, 2]
 # toml-fmt: table_keys_order = \"descending\"
 inline = { c = 3, b = 2, a = 1 }
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 unsorted = [3, 1, 2]
 
 sorted = [1, 2, 3]
@@ -935,7 +1071,7 @@ sorted = [1, 2, 3]
 #[test]
 fn directive_nearest_ancestor_collapse_and_expand() {
     let input = "\
-# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a\"], expand.tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -950,7 +1086,7 @@ y = 2
     assert_eq!(
         output,
         "\
-# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a\"], expand.tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -964,17 +1100,16 @@ x = 1
 
 #[test]
 fn doc_disabled_does_not_run_unrelated_formatting_passes_on_cli_flag() {
-    let input =
-        "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
+    let input = "# toml-fmt: disable-file = [\"all\"]\n\n\"z\"  =  \"hello\"   \n\n\n\n[a]\nx = 1\n[b]\ny = 2\n";
     let cfg = Config {
-        line_width: 40,
+        max_line_length: toml_fmt::MaxLineLength::Columns(40),
         table_blank_lines: 1,
         allowed_blank_lines: 2,
         align_entries: true,
         trim_trailing_whitespace: true,
         insert_final_newline: true,
         cli_overrides: PartialConfig {
-            line_width: Some(40),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(40)),
             ..PartialConfig::default()
         },
         ..Config::default()
@@ -982,9 +1117,9 @@ fn doc_disabled_does_not_run_unrelated_formatting_passes_on_cli_flag() {
     let output = assert_idempotent(input, &cfg);
     assert_eq!(output, input);
 
-    // Node-level disabled-next-node ignores CLI flags too.
+    // Node-level disable ignores CLI flags too.
     let tbl_input = "\
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [keep]
 a  =  1
 longer = 2
@@ -1004,16 +1139,16 @@ b = 3
     assert_eq!(tbl_out, tbl_input);
 
     // Missing final newline preserved when doc is disabled and CLI did not pass --insert-final-newline.
-    let no_nl_input = "# toml-fmt: disable = [\"all\"]\n\na = 1";
+    let no_nl_input = "# toml-fmt: disable-file = [\"all\"]\n\na = 1";
     let no_nl_out = assert_idempotent(no_nl_input, &cfg);
     assert_eq!(no_nl_out, no_nl_input);
 
     // CRLF preserved when doc is disabled and CLI did not pass --end-of-line.
-    let crlf_input = "# toml-fmt: disable = [\"all\"]\r\n\r\na = 1\r\n";
+    let crlf_input = "# toml-fmt: disable-file = [\"all\"]\r\n\r\na = 1\r\n";
     let crlf_cfg = Config {
         end_of_line: toml_fmt::EndOfLine::Lf,
         cli_overrides: PartialConfig {
-            line_width: Some(40),
+            max_line_length: Some(toml_fmt::MaxLineLength::Columns(40)),
             ..PartialConfig::default()
         },
         ..Config::default()
@@ -1047,12 +1182,12 @@ name = 'a'
 "
     );
 
-    // A `disabled-next-node` directive on element 1 must NOT disable sorting the whole [[items]] group.
+    // A `disable` directive on element 1 must NOT disable sorting the whole [[items]] group.
     let disable_second = "\
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [[items]]
 name = \"a\"
 
@@ -1066,7 +1201,7 @@ name = \"c\"
 [[items]]
 name = \"c\"
 
-# toml-fmt: disable-next-node = [\"all\"]
+# toml-fmt: disable = [\"all\"]
 [[items]]
 name = \"a\"
 
@@ -1145,10 +1280,7 @@ y = 2
 [a.b]
 x = 1
 ";
-    let reshape_cfg = Config {
-        table_depth: Some(1),
-        ..Config::default()
-    };
+    let reshape_cfg = depth_cfg(1);
     let reshape_out = assert_idempotent(reshape_input, &reshape_cfg);
     assert!(
         reshape_out.starts_with("#:schema https://example.com/schema.json\n"),
@@ -1171,7 +1303,7 @@ x = 1
 #[test]
 fn partial_document_option_mask_formats_enabled_options() {
     let input = "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]
 
 \"z\" = \"x\"
 \"a\" = 1
@@ -1179,7 +1311,7 @@ arr = [\"b\", \"a\"]
 ";
     let cfg = sort_and_quote_config(QuoteStyle::Single, true);
     let expected = "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]
 
 z = \"x\"
 a = 1
@@ -1191,7 +1323,7 @@ arr = [\"a\", \"b\"]
 #[test]
 fn partial_document_value_layout_options_preserve_source() {
     let input = "\
-# toml-fmt: disable = [\"indent_style\", \"line_width\", \"array_trailing_comma\"]
+# toml-fmt: disable-file = [\"indent_style\", \"max_line_length\", \"array_trailing_comma\"]
 
 arr = [
   \"alpha\",
@@ -1201,37 +1333,53 @@ long = [\"alpha\", \"beta\", \"gamma\", \"delta\"]
 ";
     let cfg = Config {
         indent_style: toml_fmt::IndentStyle::Tab,
-        indent_width: 4,
-        line_width: 10,
+        indent_size: toml_fmt::IndentSize::Spaces(4),
+        max_line_length: toml_fmt::MaxLineLength::Columns(10),
         array_trailing_comma: true,
         ..Config::default()
     };
     assert_eq!(assert_idempotent(input, &cfg), input);
 
     let width_input = "\
-# toml-fmt: disable = [\"indent_width\"]
+# toml-fmt: disable-file = [\"indent_size\"]
 
 arr = [
     \"a\",
 ]
 ";
     let width_cfg = Config {
-        indent_width: 2,
+        indent_size: toml_fmt::IndentSize::Spaces(2),
         ..Config::default()
     };
     assert_eq!(assert_idempotent(width_input, &width_cfg), width_input);
 
+    let tab_width_input = "\
+# toml-fmt: disable-file = [\"tab_width\"]
+
+arr = [
+    \"a\",
+]
+";
+    let tab_width_cfg = Config {
+        tab_width: 2,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(tab_width_input, &tab_width_cfg),
+        tab_width_input
+    );
+
     let comma_input = "\
-# toml-fmt: disable = [\"array_trailing_comma\"]
+# toml-fmt: disable-file = [\"array_trailing_comma\"]
 
 arr = [\"alpha\", \"beta\", \"gamma\"]
 ";
     let comma_cfg = Config {
-        line_width: 15,
+        max_line_length: toml_fmt::MaxLineLength::Columns(15),
         ..Config::default()
     };
     let comma_expected = "\
-# toml-fmt: disable = [\"array_trailing_comma\"]
+# toml-fmt: disable-file = [\"array_trailing_comma\"]
 
 arr = [
   \"alpha\",
@@ -1244,7 +1392,7 @@ arr = [
 
 #[test]
 fn partial_document_file_end_options_preserve_source() {
-    let input = "# toml-fmt: disable = [\"end_of_line\", \"insert_final_newline\", \"trim_trailing_whitespace\"]\r\n\r\na = 1   ";
+    let input = "# toml-fmt: disable-file = [\"end_of_line\", \"insert_final_newline\", \"trim_trailing_whitespace\"]\r\n\r\na = 1   ";
     let cfg = Config {
         end_of_line: toml_fmt::EndOfLine::Lf,
         insert_final_newline: true,
@@ -1255,9 +1403,32 @@ fn partial_document_file_end_options_preserve_source() {
 }
 
 #[test]
+fn rejects_obsolete_directive_option_names_with_error() {
+    for obsolete in [
+        "indent_width",
+        "line_width",
+        "table_depth",
+        "expand_tables",
+        "collapse_tables",
+        "collapse_arrays_of_tables",
+        "collapse_empty_tables",
+        "skip_collapse_on_line_width",
+        "collapse_commented_only_tables",
+    ] {
+        let input = format!("# toml-fmt: disable-file = [\"{obsolete}\"]\n\na = 1\n");
+        let err = toml_fmt::format(&input, &Config::default(), &FileContext::default())
+            .expect_err("expected obsolete option name to be rejected");
+        assert!(
+            err.to_string().contains(obsolete),
+            "expected error mentioning {obsolete}, got: {err}"
+        );
+    }
+}
+
+#[test]
 fn partial_document_blank_line_options_preserve_source() {
     let input = "\
-# toml-fmt: disable = [\"table_blank_lines\", \"allowed_blank_lines\"]
+# toml-fmt: disable-file = [\"table_blank_lines\", \"allowed_blank_lines\"]
 
 a=1
 
@@ -1278,7 +1449,7 @@ x=2
 #[test]
 fn partial_document_align_options_skip_alignment() {
     let input = "\
-# toml-fmt: disable = [\"align_entries\", \"align_comments\"]
+# toml-fmt: disable-file = [\"align_entries\", \"align_comments\"]
 
 a = 1 # one
 longer = 2 # two
@@ -1294,20 +1465,20 @@ longer = 2 # two
 #[test]
 fn disabled_masks_union_across_scopes_and_match_specific_passes() {
     let input = "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.keys\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.keys\"]
 
 \"z\" = 1
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 \"raw\" = \"x\"
 s = \"y\"
 \"a\" = 2
 ";
     let cfg = sort_and_quote_config(QuoteStyle::Single, false);
     let expected = "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.keys\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.keys\"]
 
 \"z\" = 1
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 \"raw\" = \"x\"
 s = 'y'
 \"a\" = 2
@@ -1318,7 +1489,7 @@ s = 'y'
 #[test]
 fn disabled_next_node_on_first_aot_element_affects_only_that_element() {
     let input = "\
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"first\"
 
@@ -1333,7 +1504,7 @@ name = \"second\"
         ..Config::default()
     };
     let expected = "\
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"first\"
 
@@ -1347,14 +1518,14 @@ name = 'second'
 fn partial_disabled_sort_keys_keeps_entry_fixed_but_allows_quote_edits() {
     let input = "\
 z = 1
-# toml-fmt: disable-next-node = [\"sort_keys\"]
+# toml-fmt: disable = [\"sort_keys\"]
 \"raw\" = 2
 a = 3
 ";
     let cfg = sort_and_quote_config(QuoteStyle::Preserve, false);
     let expected = "\
 a = 3
-# toml-fmt: disable-next-node = [\"sort_keys\"]
+# toml-fmt: disable = [\"sort_keys\"]
 raw = 2
 z = 1
 ";
@@ -1424,12 +1595,12 @@ name = \"z\"
 }
 
 #[test]
-fn aot_rule_keeps_disable_next_node_attached_to_its_element() {
+fn aot_rule_keeps_disable_attached_to_its_element() {
     let input = "\
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"a\"
 
@@ -1449,12 +1620,327 @@ name = \"c\"
 [[items]]
 name = 'c'
 
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"a\"
 
 [[items]]
 name = 'z'
+"
+    );
+}
+
+#[test]
+fn disable_file_without_blank_line_applies_to_whole_file_and_stays_anchored() {
+    // 1. Applies to whole file (not just first node) without a blank line, and stays at top on sort_keys.
+    let sort_keys_input = "\
+# toml-fmt: disable-file = [\"quote.style\"]
+z = \"keep\"
+a = \"also_keep\"
+";
+    let sort_keys_cfg = sort_and_quote_config(QuoteStyle::Single, false);
+    assert_eq!(
+        assert_idempotent(sort_keys_input, &sort_keys_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"]
+a = \"also_keep\"
+z = \"keep\"
+"
+    );
+
+    // 2. Stays anchored at top across sort_tables without a blank line.
+    let sort_tables_input = "\
+# toml-fmt: disable-file = [\"quote.style\"]
+[zeta]
+k = \"z\"
+
+[alpha]
+k = \"a\"
+";
+    let sort_tables_cfg = Config {
+        sort_tables: true,
+        quote: QuoteConfig {
+            keys: KeyQuote::Preserve,
+            style: QuoteStyle::Single,
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(sort_tables_input, &sort_tables_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"]
+[alpha]
+k = \"a\"
+
+[zeta]
+k = \"z\"
+"
+    );
+
+    // 3. Stays anchored at top when first table collapses into root dotted keys (sorted after root entries).
+    let collapse_table_input = "\
+# toml-fmt: disable-file = [\"quote.style\"]
+[zeta]
+k = \"z\"
+
+[alpha]
+k = \"a\"
+";
+    let collapse_cfg = Config {
+        expand: ExpandConfig {
+            table_depth: Some(0),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(0),
+            arrays_of_tables: true,
+            ..CollapseConfig::default()
+        },
+        sort_keys: true,
+        quote: QuoteConfig {
+            keys: KeyQuote::Preserve,
+            style: QuoteStyle::Single,
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(collapse_table_input, &collapse_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"]
+alpha.k = \"a\"
+zeta.k = \"z\"
+"
+    );
+
+    // 4. Stays anchored at top when first empty table collapses into `zeta = {}` and sorts after `alpha = {}`.
+    let collapse_empty_input = "\
+# toml-fmt: disable-file = [\"quote.style\"]
+[zeta]
+
+[alpha]
+";
+    assert_eq!(
+        assert_idempotent(collapse_empty_input, &collapse_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"]
+alpha = {}
+zeta = {}
+"
+    );
+
+    // 5. Stays anchored at top when first [[zeta]] array of tables collapses and sorts after `alpha = 1`.
+    let collapse_aot_input = "\
+# toml-fmt: disable-file = [\"quote.style\"]
+[[zeta]]
+k = \"z\"
+
+[alpha]
+k = \"a\"
+";
+    assert_eq!(
+        assert_idempotent(collapse_aot_input, &collapse_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"]
+alpha.k = \"a\"
+zeta = [{ k = \"z\" }]
+"
+    );
+
+    // 6. Mixed line `# toml-fmt: disable-file = ["quote.style"], quote.keys = "remove"` without blank line:
+    // `disable-file` applies to whole file, `quote.keys` applies only to the first node!
+    let mixed_input = "\
+# toml-fmt: disable-file = [\"quote.style\"], quote.keys = \"remove\"
+\"first\" = \"one\"
+\"second\" = \"two\"
+";
+    let mixed_cfg = Config {
+        quote: QuoteConfig {
+            keys: KeyQuote::Preserve,
+            style: QuoteStyle::Single,
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(mixed_input, &mixed_cfg),
+        "\
+# toml-fmt: disable-file = [\"quote.style\"], quote.keys = \"remove\"
+first = \"one\"
+\"second\" = \"two\"
+"
+    );
+}
+
+#[test]
+fn expand_inline_tables_directive_is_overridden_by_cli_and_beaten_by_disable_mask() {
+    let input = "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools]
+rust = { version = \"1\" }
+";
+    assert_eq!(
+        assert_idempotent(input, &Config::default()),
+        "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools.rust]
+version = \"1\"
+"
+    );
+
+    let dir = temp_dir("inline-cli");
+    let xdg = temp_dir("inline-cli-xdg");
+    let file = dir.write("sample.toml", input);
+    let cli_out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--expand-inline-tables=false"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_eq!(cli_out.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&cli_out.stdout),
+        "\
+# toml-fmt: expand.inline_tables = true, expand.table_depth = 2, collapse.table_depth = 2
+
+[tools]
+rust = { version = \"1\" }
+"
+    );
+
+    let disabled = "\
+# toml-fmt: disable-file = [\"expand.inline_tables\"]
+
+[tools]
+rust = { version = \"1\" }
+";
+    let disabled_cfg = Config {
+        expand: ExpandConfig {
+            table_depth: Some(2),
+            inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(2),
+            ..CollapseConfig::default()
+        },
+        cli_overrides: PartialConfig {
+            expand_table_depth: Some(2),
+            collapse_table_depth: Some(2),
+            expand_inline_tables: Some(true),
+            ..PartialConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(assert_idempotent(disabled, &disabled_cfg), disabled);
+
+    let node_disabled = "\
+[tools]
+# toml-fmt: disable = [\"expand.inline_tables\"]
+rust = { version = \"1\" }
+node = { version = \"20\" }
+";
+    assert_eq!(
+        assert_idempotent(node_disabled, &disabled_cfg),
+        "\
+[tools]
+# toml-fmt: disable = [\"expand.inline_tables\"]
+rust = { version = \"1\" }
+
+[tools.node]
+version = \"20\"
+"
+    );
+}
+
+#[test]
+fn edge_inline_table_booleans_are_disable_mask_only() {
+    for key in [
+        "expand.empty_inline_tables",
+        "expand.nested_inline_tables",
+        "expand.explicit_inline_tables",
+    ] {
+        let input = format!("# toml-fmt: {key} = true\n\na = 1\n");
+        let err = format(&input, &Config::default(), &FileContext::default())
+            .expect_err("edge inline-table booleans are not settable directives");
+        assert!(
+            err.to_string().contains(key),
+            "expected error mentioning {key}, got: {err}"
+        );
+
+        let mask = format!("# toml-fmt: disable-file = [\"{key}\"]\n\na = 1\n");
+        assert_eq!(assert_idempotent(&mask, &Config::default()), mask);
+    }
+
+    let empty_disabled = "\
+# toml-fmt: disable-file = [\"expand.empty_inline_tables\"]
+
+[tools]
+empty = {}
+";
+    let empty_cfg = Config {
+        expand: ExpandConfig {
+            table_depth: Some(2),
+            inline_tables: true,
+            empty_inline_tables: true,
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(2),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(empty_disabled, &empty_cfg),
+        empty_disabled
+    );
+}
+
+#[test]
+fn mixed_disable_file_and_node_directive_stays_stationary_at_top() {
+    let input = "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+z = 'last'
+a = 1
+";
+    let cfg = Config {
+        sort_keys: true,
+        align_entries: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+a = 1
+z = \"last\"
+"
+    );
+
+    // Also test with table sorting so the header block moves across tables if not anchored.
+    let tbl_input = "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+[z]
+k = 'v'
+
+[a]
+m = 1
+";
+    let tbl_cfg = Config {
+        sort_tables: true,
+        align_entries: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(tbl_input, &tbl_cfg),
+        "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+[a]
+m = 1
+
+[z]
+k = \"v\"
 "
     );
 }

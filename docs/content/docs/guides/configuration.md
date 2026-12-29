@@ -10,15 +10,18 @@ single run, and handle stdin input.
 
 Place project settings in `.config/toml-fmt.toml` (preferred) or
 `toml-fmt.toml` at the repository root. `toml-fmt` walks upward from each
-input file's directory until it finds one.
+input file's directory until it finds one. You can group defaults under
+`[default]` or use bare top-level keys as shorthand (never mixed in the same
+file), and add `[override."<path-or-glob>"]` sections evaluated top to bottom:
 
 ```toml
 #:schema https://mrdgh2821.github.io/toml-fmt/schema.json
 # .config/toml-fmt.toml
+[default]
 toml_version = "v1.1.0"
 indent_style = "space"
-indent_width = 2
-line_width = 80
+indent_size = 2
+max_line_length = 80
 end_of_line = "lf"
 insert_final_newline = true
 array_trailing_comma = true
@@ -26,6 +29,11 @@ table_blank_lines = 1
 allowed_blank_lines = 2
 align_entries = false
 align_comments = false
+ignore_files = ["*.gen.toml", "!keep.gen.toml"]
+
+[override."Cargo.toml"]
+respect_editorconfig = false
+indent_size = 4
 ```
 
 If both `.config/toml-fmt.toml` and `toml-fmt.toml` exist in the same
@@ -51,7 +59,7 @@ create `$XDG_CONFIG_HOME/toml-fmt/config.toml` (or
 or relative):
 
 ```toml
-indent_width = 4
+indent_size = 4
 sort_method = "version_sort"
 ```
 
@@ -74,7 +82,7 @@ Every scalar TOML config key in `snake_case` maps to a `kebab-case` CLI flag.
 Array-of-Tables Sort Rules have no CLI flag:
 
 ```sh
-toml-fmt --line-width 100 --align-entries --sort-keys=false config.toml
+toml-fmt --max-line-length 100 --align-entries --sort-keys=false config.toml
 ```
 
 Use `=` when supplying an explicit boolean value (`--sort-keys=false`). Passing
@@ -91,10 +99,10 @@ cat Cargo.toml | toml-fmt --diff
 
 ## Verify key spelling
 
-`toml-fmt` rejects unknown keys and invalid values with exit code `3`. Note
-that `trim_trailing_whitespace` is only valid as a configuration setting in
-`.editorconfig`, not in `toml-fmt.toml`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+`toml-fmt` rejects unknown keys and invalid values with exit code `3`.
+`trim_trailing_whitespace` can be set in `.editorconfig`, `toml-fmt.toml`, or
+with `--trim-trailing-whitespace`. Document-level
+`# toml-fmt: disable-file = ["trim_trailing_whitespace"]` suppresses trimming for a
 file.
 
 See the [Configuration reference](/toml-fmt/reference/configuration/) for
