@@ -1,22 +1,8 @@
 mod common;
 
-use common::{assert_ok_stdout, fmt_with, run_with_stdin};
+use common::{assert_ok_stdout, depth_cfg, fmt_with, run_with_stdin};
 use toml_fmt::config::parse_config_str;
 use toml_fmt::{CollapseConfig, Config, ExpandConfig, PartialConfig, TomlVersion};
-
-fn depth_cfg(depth: usize) -> Config {
-    Config {
-        expand: ExpandConfig {
-            table_depth: Some(depth),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(depth),
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    }
-}
 
 #[test]
 fn reshape_config_defaults_match_spec() {
@@ -444,18 +430,8 @@ c.y = 2
 
 #[test]
 fn expand_and_collapse_tables_nearest_ancestor_and_tie_win() {
-    let expand_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            tables: vec!["a.b".to_owned()],
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut expand_cfg = depth_cfg(1);
+    expand_cfg.expand.tables = vec!["a.b".to_owned()];
     let input = "\
 [a]
 k = 1
@@ -540,18 +516,8 @@ x = 1
 
 #[test]
 fn overrides_parse_quoted_toml_key_paths_distinguishing_dots() {
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            tables: vec!["a.\"b.c\"".to_owned()],
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(1);
+    cfg.expand.tables = vec!["a.\"b.c\"".to_owned()];
     let input = "\
 [a]
 top = 1
@@ -614,18 +580,8 @@ stay = true
 
 #[test]
 fn expand_override_reaches_nested_dotted_key_when_parent_collapses() {
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(0),
-            tables: vec!["a.b".to_owned()],
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(0),
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(0);
+    cfg.expand.tables = vec!["a.b".to_owned()];
     let input = "a.b.x = 1\n";
     assert_eq!(fmt_with(input, &cfg), "[a.b]\nx = 1\n");
 
@@ -643,19 +599,9 @@ fn expand_override_reaches_nested_dotted_key_when_parent_collapses() {
 
 #[test]
 fn empty_parent_with_child_tables_is_never_collapsed() {
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(0),
-            tables: vec!["a.b".to_owned()],
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(0),
-            empty_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(0);
+    cfg.expand.tables = vec!["a.b".to_owned()];
+    cfg.collapse.empty_tables = true;
     let input = "\
 [a]
 
@@ -711,18 +657,8 @@ x = 1
 # Empty section
 [a.empty]
 ";
-    let on = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            empty_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut on = depth_cfg(1);
+    on.collapse.empty_tables = true;
     assert_eq!(
         fmt_with(input, &on),
         "[a]\nx = 1\n# Empty section\nempty = {}\n"
@@ -772,19 +708,9 @@ val = 2
     };
     assert_eq!(fmt_with(input, &off), input);
 
-    let on = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            arrays_of_tables: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Columns(80),
-        ..Config::default()
-    };
+    let mut on = depth_cfg(1);
+    on.collapse.arrays_of_tables = true;
+    on.max_line_length = toml_fmt::MaxLineLength::Columns(80);
     let out = fmt_with(input, &on);
     assert_eq!(
         out,
@@ -797,20 +723,10 @@ items = [{ name = \"one\", val = 1 }, { name = \"two\", val = 2 }]
     );
 
     // TOML v1.0.0: never emit multiline inline tables or trailing commas in inline tables
-    let v100 = Config {
-        toml_version: TomlVersion::V1_0_0,
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            arrays_of_tables: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Columns(24),
-        ..Config::default()
-    };
+    let mut v100 = depth_cfg(1);
+    v100.toml_version = TomlVersion::V1_0_0;
+    v100.collapse.arrays_of_tables = true;
+    v100.max_line_length = toml_fmt::MaxLineLength::Columns(24);
     let v100_out = fmt_with(input, &v100);
     assert!(
         !v100_out.contains(", }"),
@@ -838,19 +754,9 @@ certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
 [server.short]
 ok = true
 ";
-    let skip_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            skip_on_max_line_length: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Columns(40),
-        ..Config::default()
-    };
+    let mut skip_cfg = depth_cfg(1);
+    skip_cfg.collapse.skip_on_max_line_length = true;
+    skip_cfg.max_line_length = toml_fmt::MaxLineLength::Columns(40);
     let expected = "\
 [server]
 host = \"localhost\"
@@ -881,19 +787,9 @@ certificate_path = \"/etc/ssl/certs/very/long/path.pem\"
     );
 
     // max_line_length = "off" disables collapse.skip_on_max_line_length
-    let off_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            skip_on_max_line_length: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Off,
-        ..Config::default()
-    };
+    let mut off_cfg = depth_cfg(1);
+    off_cfg.collapse.skip_on_max_line_length = true;
+    off_cfg.max_line_length = toml_fmt::MaxLineLength::Off;
     let off_out = fmt_with(input, &off_cfg);
     assert!(
         off_out.contains("tls.certificate_path = \"/etc/ssl/certs/very/long/path.pem\""),
@@ -914,18 +810,8 @@ x = 1
 [a.next]
 y = 2
 ";
-    let default_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            commented_only_tables: false,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut default_cfg = depth_cfg(1);
+    default_cfg.collapse.commented_only_tables = false;
     let kept = fmt_with(input, &default_cfg);
     assert!(
         kept.contains("[a.optional]\n# enabled = true\n# retries = 3"),
@@ -936,18 +822,8 @@ y = 2
         "expected normal [a.next] collapsed:\n{kept}"
     );
 
-    let collapse_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            commented_only_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut collapse_cfg = depth_cfg(1);
+    collapse_cfg.collapse.commented_only_tables = true;
     let out = fmt_with(input, &collapse_cfg);
     assert!(
         out.contains("optional = {}"),
@@ -991,18 +867,8 @@ x = 1
 [a.next]
 y = 2
 ";
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            commented_only_tables: false,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(1);
+    cfg.collapse.commented_only_tables = false;
     let out = fmt_with(input, &cfg);
     assert!(
         out.contains("[a.optional]\n# enabled = true"),
@@ -1114,18 +980,8 @@ name = \"one\"
 [[a.items]]
 name = \"two\"
 ";
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            arrays_of_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(1);
+    cfg.collapse.arrays_of_tables = true;
     let out = fmt_with(input, &cfg);
     assert!(
         out.contains("# First") && out.contains("# Second"),
@@ -1253,19 +1109,9 @@ top = 1
 [root.alpha.beta.gamma]
 k = \"v\"
 ";
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            skip_on_max_line_length: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Columns(20),
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(1);
+    cfg.collapse.skip_on_max_line_length = true;
+    cfg.max_line_length = toml_fmt::MaxLineLength::Columns(20);
     let out = fmt_with(input, &cfg);
     assert_eq!(out, input);
 
@@ -1279,22 +1125,12 @@ x = 1
 \"longkey\" = \"123456\"
 ";
     // `sub.longkey = "123456"` is 22 chars; quoted `"sub"."longkey" = "123456"` is 26 chars.
-    let quote_cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            skip_on_max_line_length: true,
-            ..CollapseConfig::default()
-        },
-        max_line_length: toml_fmt::MaxLineLength::Columns(23),
-        quote: toml_fmt::QuoteConfig {
-            keys: toml_fmt::KeyQuote::Remove,
-            style: toml_fmt::QuoteStyle::Preserve,
-        },
-        ..Config::default()
+    let mut quote_cfg = depth_cfg(1);
+    quote_cfg.collapse.skip_on_max_line_length = true;
+    quote_cfg.max_line_length = toml_fmt::MaxLineLength::Columns(23);
+    quote_cfg.quote = toml_fmt::QuoteConfig {
+        keys: toml_fmt::KeyQuote::Remove,
+        style: toml_fmt::QuoteStyle::Preserve,
     };
     let quote_out = fmt_with(quote_input, &quote_cfg);
     assert_eq!(
@@ -1343,18 +1179,8 @@ a.c  =  2
 
 #[test]
 fn document_disabled_collapse_arrays_of_tables_is_not_collapsed() {
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(0),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(0),
-            arrays_of_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(0);
+    cfg.collapse.arrays_of_tables = true;
     let input = "\
 # toml-fmt: disable-file = [\"collapse.arrays_of_tables\"]
 
@@ -1369,18 +1195,8 @@ name = \"a\"
 
 #[test]
 fn disabled_aot_element_blocks_group_collapse() {
-    let cfg = Config {
-        expand: ExpandConfig {
-            table_depth: Some(0),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(0),
-            arrays_of_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut cfg = depth_cfg(0);
+    cfg.collapse.arrays_of_tables = true;
     let input = "\
 [[items]]
 name = \"b\"
@@ -1528,20 +1344,10 @@ keep = 1
 
     // `pkg.empty` is deeper than both depths, so the empty table stays `{}`.
     let nested_empty = "pkg = { empty = {} }\n";
-    let shallow = Config {
-        expand: ExpandConfig {
-            table_depth: Some(1),
-            inline_tables: true,
-            empty_inline_tables: true,
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            empty_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut shallow = depth_cfg(1);
+    shallow.expand.inline_tables = true;
+    shallow.expand.empty_inline_tables = true;
+    shallow.collapse.empty_tables = true;
     assert_eq!(
         fmt_with(nested_empty, &shallow),
         "\
@@ -1583,20 +1389,8 @@ keep = 1
 
     // An exact `expand.tables` match wins over collapse depth, so the empty
     // header stays even when `collapse.empty_tables` is true.
-    let listed = Config {
-        expand: ExpandConfig {
-            tables: vec!["tools.empty".to_owned()],
-            inline_tables: true,
-            empty_inline_tables: true,
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(1),
-            empty_tables: true,
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    };
+    let mut listed = descendant.clone();
+    listed.expand.tables = vec!["tools.empty".to_owned()];
     assert_eq!(
         fmt_with(input, &listed),
         "\

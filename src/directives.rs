@@ -233,22 +233,7 @@ impl Directive {
         ] {
             merge_opt(dst, src);
         }
-        merge_opt(
-            &mut self.collapse_arrays_of_tables,
-            &other.collapse_arrays_of_tables,
-        );
-        merge_opt(
-            &mut self.collapse_empty_tables,
-            &other.collapse_empty_tables,
-        );
-        merge_opt(
-            &mut self.collapse_skip_on_max_line_length,
-            &other.collapse_skip_on_max_line_length,
-        );
-        merge_opt(
-            &mut self.collapse_commented_only_tables,
-            &other.collapse_commented_only_tables,
-        );
+        crate::config::merge_collapse_bools!(self, other);
         if let Some(src) = other.disabled {
             self.disabled = Some(self.disabled.map_or(src, |dst| dst.union(src)));
         }

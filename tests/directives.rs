@@ -2,25 +2,13 @@ mod common;
 
 use std::fs;
 
-use common::{TempDir as SharedTempDir, aot_name_sort_config, cmd_isolated, run_stdin_isolated};
+use common::{
+    TempDir as SharedTempDir, aot_name_sort_config, cmd_isolated, depth_cfg, run_stdin_isolated,
+};
 use toml_fmt::{
     ArrayOfTablesRule, ArraySortBy, CollapseConfig, Config, ExpandConfig, FileContext, KeyQuote,
     PartialConfig, QuoteConfig, QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
 };
-
-fn depth_cfg(depth: usize) -> Config {
-    Config {
-        expand: ExpandConfig {
-            table_depth: Some(depth),
-            ..ExpandConfig::default()
-        },
-        collapse: CollapseConfig {
-            table_depth: Some(depth),
-            ..CollapseConfig::default()
-        },
-        ..Config::default()
-    }
-}
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-directives-test", name)

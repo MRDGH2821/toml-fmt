@@ -279,7 +279,7 @@ Across the inspected tools, three distinct precedence models appear:
    - CLI `--cap-lints` overrides everything downward (for third-party dependencies).
 3. **Inline always wins (or no documented escape hatch)**:
    - Tombi documents comment directives above schemas and `tombi.toml` (no kill-switch verified).
-   - `toml-fmt` splits precedence by directive kind ([src/directives.rs](../../src/directives.rs#L253-L289), [README.md](../../README.md#L64-L65)):
+   - `toml-fmt` splits precedence by directive kind ([src/directives.rs](../../src/directives.rs#L253-L289), [README.md](../../README.md)):
      - **Soft directives** (`table_depth = 1`, `quote.keys = "remove"`, etc.): config file < directive < **CLI flag**.
      - **Hard `DisableMask`** (`disable` / `disable-next-node`): config file < CLI flag < **`DisableMask`** — and no `--no-inline-config` flag exists in [src/main.rs](../../src/main.rs#L176-L300).
 
@@ -381,7 +381,7 @@ concrete reasons grounded in `toml-fmt`'s option model:
    - **`disable-next-node = ["all"]` bitmask detail:** In
      [src/directives.rs](../../src/directives.rs#L668-L672), `name == "all"` assigns
      `DisableMask::all()`, which sets all 25 bits including the 3 document-only options
-     (`end_of_line`, `insert_final_newline`, `trim_trailing_whitespace`). [README.md](../../README.md#L204-L209)
+     (`end_of_line`, `insert_final_newline`, `trim_trailing_whitespace`). [README.md](../../README.md)
      documents that file-level options remain controlled only by document-level `disable`; that
      holds as long as those 3 passes inspect `document_disabled_mask()` rather than
      `disabled_options(path)`. (We did not audit those call sites during this research pass.)

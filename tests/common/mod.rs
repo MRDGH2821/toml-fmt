@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use toml_fmt::{ArrayOfTablesRule, ArraySortBy, Config, FileContext, SortConfig, format};
+use toml_fmt::{
+    ArrayOfTablesRule, ArraySortBy, CollapseConfig, Config, ExpandConfig, FileContext, SortConfig,
+    format,
+};
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_toml-fmt");
 
@@ -102,6 +105,20 @@ pub fn fmt_with(input: &str, config: &Config) -> String {
     let again = format(&out, config, &FileContext::default()).unwrap();
     assert_eq!(out, again, "formatting is not idempotent for:\n{input:?}");
     out
+}
+
+pub fn depth_cfg(depth: usize) -> Config {
+    Config {
+        expand: ExpandConfig {
+            table_depth: Some(depth),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(depth),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    }
 }
 
 pub fn aot_name_sort_config() -> Config {
