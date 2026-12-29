@@ -16,9 +16,9 @@ node-scoped option in `disable`; an empty array disables nothing.
 A disabled option takes precedence over config files and explicit CLI flags.
 Masks combine by union down the scope chain. Each disabled option acts as a
 barrier for its matching pass. For example, an entry with `sort_keys` disabled
-keeps its position while enabled siblings sort, and a table with `table_depth`
-disabled is not collapsed while enabled sibling tables still reshape. Other
-formatter options still run.
+keeps its position while enabled siblings sort, and a table with
+`collapse.table_depth` disabled is not collapsed while enabled sibling tables
+still reshape. Other formatter options still run.
 
 Validation still runs: TOML syntax, Comment Directive syntax, and the requested
 `toml_version` are checked. `toml_version` is validation-only and `sort_method`

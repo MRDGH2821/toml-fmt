@@ -4,12 +4,12 @@ Status: accepted
 
 `toml-fmt init` writes a complete, commented-out starter configuration to
 `.config/toml-fmt.toml` by default. Every key accepted by strict config
-parsing is present with its documented default, except `table_depth`, which is
-shown as a commented example value because its default is unset. A commented
-Array-of-Tables Sort Rule example is included, while `.editorconfig`-only
-`trim_trailing_whitespace` is excluded. Commenting out every key means running
-`init` never overrides existing `.editorconfig` or XDG user settings until the
-user enables a key.
+parsing is present with its documented default, except `expand.table_depth`
+and `collapse.table_depth`, which are shown as commented example values
+because their defaults are unset. A commented Array-of-Tables Sort Rule
+example and commented `[override."..."]` examples are included.
+Commenting out every key means running `init` never overrides existing
+`.editorconfig` or XDG user settings until the user enables a key.
 
 The default target is the project-level `.config/toml-fmt.toml` path, and
 missing parent directories are created automatically. Without `--force`, an

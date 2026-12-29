@@ -3,7 +3,7 @@ description: Collapse deep table headers into dotted keys or expand dotted keys 
 title: Reshape Tables with expand and collapse
 ---
 
-This guide shows how to standardize table nesting using `[expand]`,
+This guide shows how to standardize Table Depth using `[expand]`,
 `[collapse]`, `expand.tables`, `collapse.tables`, and edge-case flags. For the
 definition of Table Depth, see [Core Concepts](/toml-fmt/explanation/concepts/).
 
