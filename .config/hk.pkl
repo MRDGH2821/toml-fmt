@@ -62,13 +62,27 @@ local text_style = new Group {
   }
 }
 
+local generated_cli_doc = "docs/content/docs/reference/cli-generated.md"
+
 local markdown = new Group {
   steps {
-    ["rumdl-format"] = Builtins.rumdl_format
-    ["rumdl"] = (Builtins.rumdl) { depends = List("rumdl-format") }
-    ["ryl-markdown-format"] = Builtins.ryl_markdown_format
-    ["ryl-markdown"] = (Builtins.ryl_markdown) { depends = List("ryl-markdown-format") }
-    ["sort-markdown-tables"] = MrHkHooks.sort_markdown_tables
+    ["rumdl-format"] = (Builtins.rumdl_format) {
+      exclude = generated_cli_doc
+    }
+    ["rumdl"] = (Builtins.rumdl) {
+      depends = List("rumdl-format")
+      exclude = generated_cli_doc
+    }
+    ["ryl-markdown-format"] = (Builtins.ryl_markdown_format) {
+      exclude = generated_cli_doc
+    }
+    ["ryl-markdown"] = (Builtins.ryl_markdown) {
+      depends = List("ryl-markdown-format")
+      exclude = generated_cli_doc
+    }
+    ["sort-markdown-tables"] = (MrHkHooks.sort_markdown_tables) {
+      exclude = generated_cli_doc
+    }
   }
 }
 
@@ -103,7 +117,9 @@ local spelling = new Group {
 
 local formatting = new Group {
   steps {
-    ["bun-fmt"] = Builtins.bun_fmt
+    ["bun-fmt"] = (Builtins.bun_fmt) {
+      exclude = generated_cli_doc
+    }
   }
 }
 

@@ -27,6 +27,10 @@ stdout. Pass `--` before paths that begin with `-` (for example,
 `toml-fmt` writes formatted TOML to stdout by default for both stdin and file
 paths. Diagnostics go to stderr with the prefix `toml-fmt:`.
 
+For the complete flag-and-choice reference generated directly from
+`docs/public/toml-fmt.usage.kdl`, see
+[CLI Reference (Auto-generated)](/toml-fmt/reference/cli-generated/).
+
 ## Modes and meta flags
 
 | Flag              | Short | Conflicts with      | Behavior                                                                                                                 |

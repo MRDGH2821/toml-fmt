@@ -13,6 +13,8 @@ pre_bump_hooks = [
   "echo 'bumping from {{latest_tag|0.0.0}} to {{version_tag|0.0.1}}'",
   "bun pm version {{version}} --no-git-tag-version",
   "cargo set-version {{version}}",
+  "UPDATE_USAGE_SPEC=1 cargo test --locked usage_spec_matches_committed_kdl",
+  "mise run gen-cli-docs",
   "bunx git-cliff -o CHANGELOG.md --tag {{version_tag}}",
   "hk fix CHANGELOG.md"
 ]

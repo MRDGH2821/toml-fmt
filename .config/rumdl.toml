@@ -16,5 +16,10 @@ punctuation = ".,;:!。，；:"
 disable = ["MD004", "MD029", "MD033", "MD036"]
 editorconfig = true
 # tombi: format.rules.array-values-order = "ascending"
-exclude = ["**/.agents/skills/**", "AGENTS.md", "CLAUDE.md"]
+exclude = [
+  "**/.agents/skills/**",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "docs/content/docs/reference/cli-generated.md"
+]
 extend-enable = ["MD047"]

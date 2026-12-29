@@ -14,6 +14,8 @@ defaults:
         os: windows
     formats:
       - tar.gz
+    manpages:
+      copy: man/toml-fmt.1
     name_template: toml-fmt-{{ Version }}-{{ Os }}-{{ Arch }}
   crates:
     tag_template: v{{ Version }}

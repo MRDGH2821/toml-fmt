@@ -50,6 +50,10 @@ export default defineConfig({
           label: "Reference",
           items: [
             { label: "CLI", slug: "reference/cli" },
+            {
+              label: "CLI Reference (Auto-generated)",
+              slug: "reference/cli-generated"
+            },
             { label: "Configuration", slug: "reference/configuration" },
             {
               label: "Comment Directives",
