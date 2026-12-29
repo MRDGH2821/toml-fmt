@@ -1,0 +1,176 @@
+.TH TOML-FMT 1
+.SH NAME
+toml\-fmt \- Format TOML files to stdout without modifying them on disk.
+.SH SYNOPSIS
+\fBtoml\-fmt\fR [OPTIONS] [<PATH>] ... [COMMAND]
+.SH DESCRIPTION
+Format TOML files to stdout without modifying them on disk.
+.PP
+.SH OPTIONS
+.TP
+\fB\-i, \-\-in\-place\fR
+Rewrite files atomically in place instead of writing to stdout.
+.TP
+\fB\-\-check\fR
+Exit with code 1 if any input needs formatting, without modifying files.
+.TP
+\fB\-\-diff\fR
+Print a unified diff for inputs needing formatting and exit 1 if changes exist.
+.TP
+\fB\-\-config\fR \fI<PATH>\fR
+Path to an explicit configuration file (skips XDG and project config discovery).
+.TP
+\fB\-\-toml\-version\fR \fI<TOML_VERSION>\fR
+Target TOML specification version (default: v1.1.0).
+.TP
+\fB\-\-indent\-style\fR \fI<INDENT_STYLE>\fR
+Indentation character style (default: space).
+.TP
+\fB\-\-indent\-size\fR \fI<N|tab>\fR
+Indentation column width, or `tab` to use `\-\-tab\-width` (default: 2).
+.TP
+\fB\-\-tab\-width\fR \fI<N>\fR
+Width of a tab character in columns (defaults to numeric `\-\-indent\-size`, else 2).
+.TP
+\fB\-\-max\-line\-length\fR \fI<N|off>\fR
+Maximum line length before arrays and inline tables expand, or `off` (default: 80).
+.TP
+\fB\-\-respect\-editorconfig\fR \fI<BOOL>\fR
+Discover and apply `.editorconfig` files (default: true).
+.TP
+\fB\-\-end\-of\-line\fR \fI<END_OF_LINE>\fR
+Output line ending style (default: auto).
+.TP
+\fB\-\-insert\-final\-newline\fR \fI<BOOL>\fR
+Ensure non\-empty output ends with a single newline (default: true).
+.TP
+\fB\-\-trim\-trailing\-whitespace\fR \fI<BOOL>\fR
+Strip trailing spaces and tabs outside multiline strings (default: false).
+.TP
+\fB\-\-array\-trailing\-comma\fR \fI<BOOL>\fR
+Include trailing commas on multiline arrays (default: true).
+.TP
+\fB\-\-table\-blank\-lines\fR \fI<N>\fR
+Number of blank lines between table blocks (default: 1).
+.TP
+\fB\-\-allowed\-blank\-lines\fR \fI<N>\fR
+Maximum consecutive blank lines kept elsewhere (default: 2).
+.TP
+\fB\-\-align\-entries\fR \fI<BOOL>\fR
+Align `=` across consecutive key\-value entries (default: false).
+.TP
+\fB\-\-align\-comments\fR \fI<BOOL>\fR
+Align trailing `#` comments across consecutive lines (default: false).
+.TP
+\fB\-\-expand\-table\-depth\fR \fI<N>\fR
+Target Table Depth at or below which dotted keys expand into `[table]` headers.
+.TP
+\fB\-\-collapse\-table\-depth\fR \fI<N>\fR
+Target Table Depth above which tables collapse into dotted keys.
+.TP
+\fB\-\-expand\-tables\fR \fI<PATH>\fR
+Table key paths always written with explicit `[table]` headers (repeatable or comma\-separated).
+.TP
+\fB\-\-collapse\-tables\fR \fI<PATH>\fR
+Table key paths always collapsed into dotted keys (repeatable or comma\-separated).
+.TP
+\fB\-\-collapse\-arrays\-of\-tables\fR \fI<BOOL>\fR
+Collapse `[[array_of_tables]]` deeper than `\-\-collapse\-table\-depth` into inline\-table arrays (default: false).
+.TP
+\fB\-\-collapse\-empty\-tables\fR \fI<BOOL>\fR
+Collapse empty leaf tables deeper than `\-\-collapse\-table\-depth` into `name = {}` (default: true).
+.TP
+\fB\-\-skip\-collapse\-on\-max\-line\-length\fR \fI<BOOL>\fR
+Skip collapsing a table if any collapsed `key = value` entry would exceed `\-\-max\-line\-length` (default: false).
+.TP
+\fB\-\-collapse\-commented\-only\-tables\fR \fI<BOOL>\fR
+Allow collapsing tables containing only comments (default: false).
+.TP
+\fB\-\-expand\-inline\-tables\fR \fI<BOOL>\fR
+Expand eligible inline tables into `[table]` headers (default: false).
+.TP
+\fB\-\-expand\-empty\-inline\-tables\fR \fI<BOOL>\fR
+Expand empty `{}` inline tables into empty `[name]` headers (default: false).
+.TP
+\fB\-\-expand\-nested\-inline\-tables\fR \fI<BOOL>\fR
+Recurse nested inline tables while they remain eligible to expand (default: true).
+.TP
+\fB\-\-expand\-explicit\-inline\-tables\fR \fI<BOOL>\fR
+Expand inline tables matched by `\-\-expand\-tables` while `\-\-expand\-inline\-tables` is false (default: false).
+.TP
+\fB\-\-sort\-keys\fR \fI<BOOL>\fR
+Sort keys inside tables (default: false).
+.TP
+\fB\-\-sort\-tables\fR \fI<BOOL>\fR
+Sort `[table]` and `[[array_of_tables]]` sections by header name (default: false).
+.TP
+\fB\-\-sort\-arrays\fR \fI<BOOL>\fR
+Sort elements inside arrays (default: false).
+.TP
+\fB\-\-sort\-inline\-tables\fR \fI<BOOL>\fR
+Sort keys inside inline tables (default: false).
+.TP
+\fB\-\-sort\-method\fR \fI<SORT_METHOD>\fR
+String comparison method used for sorting (default: lexicographic).
+.TP
+\fB\-\-quote\-keys\fR \fI<QUOTE_KEYS>\fR
+Key unquoting policy (default: preserve).
+.TP
+\fB\-\-quote\-style\fR \fI<QUOTE_STYLE>\fR
+Quote style for string values and non\-bare keys (default: preserve).
+.TP
+\fB\-h, \-\-help\fR
+Print help
+.TP
+\fB\-V, \-\-version\fR
+Print version
+.SH ARGUMENTS
+.TP
+\fB<PATH>\fR
+TOML file or directory paths to format (use `\-` or omit to read from stdin).
+.SH COMMANDS
+.TP
+\fBcompletion\fR
+Generate or install shell completion scripts.
+.TP
+\fBinit\fR
+Write a commented\-out starter configuration file.
+.SH "TOML-FMT COMPLETION"
+Generate or install shell completion scripts.
+.PP
+\fBUsage:\fR toml\-fmt completion [OPTIONS] <SHELL>
+.PP
+\fBOptions:\fR
+.PP
+.TP
+\fB\-\-install\fR
+Write the script where the shell looks for it instead of printing it
+.TP
+\fB\-\-force\fR
+With \-\-install, replace a file that was not generated by usage
+
+The file is overwritten without a backup, which is why this is labeled destructive.
+.TP
+\fB\-h, \-\-help\fR
+Print help
+\fBArguments:\fR
+.PP
+.TP
+\fB<SHELL>\fR
+Shell to generate completions for
+.SH "TOML-FMT INIT"
+Write a commented\-out starter configuration file.
+.PP
+\fBUsage:\fR toml\-fmt init [OPTIONS]
+.PP
+\fBOptions:\fR
+.PP
+.TP
+\fB\-\-force\fR
+Overwrite an existing target file.
+.TP
+\fB\-o, \-\-output\fR \fI<PATH>\fR
+Destination path (use `\-` to write the starter config to stdout).
+.TP
+\fB\-h, \-\-help\fR
+Print help

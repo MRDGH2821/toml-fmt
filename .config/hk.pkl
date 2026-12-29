@@ -62,7 +62,10 @@ local text_style = new Group {
   }
 }
 
+local generated_cli_doc = "docs/content/docs/reference/cli-generated.md"
+
 local markdown = new Group {
+  exclude = generated_cli_doc
   steps {
     ["rumdl-format"] = Builtins.rumdl_format
     ["rumdl"] = (Builtins.rumdl) { depends = List("rumdl-format") }

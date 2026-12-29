@@ -19,12 +19,44 @@ lockfile_auto_prune = true
 use_git_credentials = true
 
 [tasks]
-check = ["hk check --all --quiet", "cog check"]
+check = ["hk check --all --quiet", "cog check", "mise run check-cli-docs"]
 prepare-ci = ["bun ci", "bun run astro sync"]
+
+[tasks.check-cli-docs]
+description = "Verify committed man page and auto-generated CLI reference match docs/public/toml-fmt.usage.kdl"
+run = '''
+set -eu
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+OUT_DIR="$tmp" mise run gen-cli-docs
+diff -u man/toml-fmt.1 "$tmp/man/toml-fmt.1"
+diff -u docs/content/docs/reference/cli-generated.md "$tmp/docs/content/docs/reference/cli-generated.md"
+'''
 
 [tasks.format]
 alias = "fmt"
 run = ["hk fix --all --quiet"]
+
+[tasks.gen-cli-docs]
+description = "Generate man/toml-fmt.1 and docs/content/docs/reference/cli-generated.md from docs/public/toml-fmt.usage.kdl"
+run = '''
+set -eu
+out_dir="${OUT_DIR:-.}"
+mkdir -p "$out_dir/man" "$out_dir/docs/content/docs/reference"
+usage generate manpage --file docs/public/toml-fmt.usage.kdl --out-file "$out_dir/man/toml-fmt.1"
+{
+  cat <<'EOF'
+---
+description: Auto-generated CLI reference produced from docs/public/toml-fmt.usage.kdl by the usage CLI.
+title: CLI Reference (Auto-generated)
+---
+
+> Auto-generated from `docs/public/toml-fmt.usage.kdl`. See the [CLI Reference](/toml-fmt/reference/cli/) for narrative documentation, boolean syntax, config key mappings, discovery rules, signals, color, and exit codes.
+
+EOF
+  usage generate markdown --file docs/public/toml-fmt.usage.kdl
+} > "$out_dir/docs/content/docs/reference/cli-generated.md"
+'''
 
 [tasks.prepare]
 interactive = true

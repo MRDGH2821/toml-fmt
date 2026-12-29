@@ -80,7 +80,12 @@ mise run check
 ```
 
 The `fmt` task formats the repository. Review its diff before committing.
-The `check` task runs hk checks and validates commit history with cocogitto.
+The `check` task runs hk checks, validates commit history with cocogitto, and
+checks that generated CLI docs (`man/toml-fmt.1` and
+`docs/content/docs/reference/cli-generated.md`) match
+`docs/public/toml-fmt.usage.kdl`. Use `mise run gen-cli-docs` to regenerate
+those files after updating the spec, and `mise run check-cli-docs` to run only
+the freshness check.
 These tasks are defined in `.config/mise/config.toml`.
 
 For a smaller formatting change, pass the affected files to
@@ -97,7 +102,8 @@ CI also runs MegaLinter. Read its reports and `.config/mega-linter.yml` when a c
 
 Run `cargo test --locked` for Rust changes, `bun test` for the docs tests, and
 `bun run docs:build` to build the documentation site. `mise run check` runs hk
-checks (including the Cargo and Bun tests) and `cog check`.
+checks (including the Cargo and Bun tests), `cog check`, and
+`mise run check-cli-docs`.
 
 For a behavior change, add or update tests when a test suite exists.
 If no relevant test command exists, describe how you tested the behavior directly.
