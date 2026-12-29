@@ -58,6 +58,20 @@ pub fn run_isolated(xdg: &Path, cwd: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
+pub fn run_args<I, S>(args: I) -> Output
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    let cwd = TempDir::new("toml-fmt-cmd", "cwd");
+    let xdg = TempDir::new("toml-fmt-cmd", "xdg");
+    cmd_isolated(xdg.path())
+        .current_dir(cwd.path())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
 fn spawn_with_stdin(mut cmd: Command, input: &str) -> Output {
     let mut child = cmd
         .stdin(Stdio::piped())

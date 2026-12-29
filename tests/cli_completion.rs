@@ -1,9 +1,8 @@
 mod common;
 
 use std::fs;
-use std::process::Command;
 
-use common::{BIN, TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated};
+use common::{TempDir as SharedTempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_args};
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-completion-test", name)
@@ -21,10 +20,7 @@ fn completion_generates_self_contained_scripts_for_all_supported_shells() {
         "pwsh",
         "elvish",
     ] {
-        let out = Command::new(BIN)
-            .args(["completion", shell])
-            .output()
-            .unwrap();
+        let out = run_args(["completion", shell]);
         assert_eq!(
             out.status.code(),
             Some(0),
@@ -54,16 +50,13 @@ fn completion_generates_self_contained_scripts_for_all_supported_shells() {
 
 #[test]
 fn complete_word_completes_flags_and_value_enum_choices() {
-    let flag_out = Command::new(BIN)
-        .args([
-            "__complete_word__",
-            "--shell",
-            "fish",
-            "--line",
-            "toml-fmt --sort-k",
-        ])
-        .output()
-        .unwrap();
+    let flag_out = run_args([
+        "__complete_word__",
+        "--shell",
+        "fish",
+        "--line",
+        "toml-fmt --sort-k",
+    ]);
     assert_eq!(
         flag_out.status.code(),
         Some(0),
@@ -76,16 +69,13 @@ fn complete_word_completes_flags_and_value_enum_choices() {
         "expected --sort-keys in completion output, got: {flags:?}"
     );
 
-    let enum_out = Command::new(BIN)
-        .args([
-            "__complete_word__",
-            "--shell",
-            "fish",
-            "--line",
-            "toml-fmt --toml-version ",
-        ])
-        .output()
-        .unwrap();
+    let enum_out = run_args([
+        "__complete_word__",
+        "--shell",
+        "fish",
+        "--line",
+        "toml-fmt --toml-version ",
+    ]);
     assert_eq!(
         enum_out.status.code(),
         Some(0),
@@ -107,15 +97,13 @@ fn completion_install_splits_streams_refuses_foreign_file_and_supports_force() {
     fs::create_dir_all(&xdg).unwrap();
     let target = xdg.join("fish/completions/toml-fmt.fish");
 
-    let script_out = Command::new(BIN)
-        .args(["completion", "fish"])
-        .output()
-        .unwrap();
+    let script_out = run_args(["completion", "fish"]);
     assert_eq!(script_out.status.code(), Some(0));
     let expected_script = String::from_utf8_lossy(&script_out.stdout).into_owned();
 
     // First install succeeds: empty stdout, status on stderr, file created.
     let installed = cmd_isolated(&xdg)
+        .current_dir(home.path())
         .args(["completion", "fish", "--install"])
         .output()
         .unwrap();
@@ -140,6 +128,7 @@ fn completion_install_splits_streams_refuses_foreign_file_and_supports_force() {
     // Replace with a foreign file; --install without --force refuses with exit 3.
     fs::write(&target, "# custom user completion\n").unwrap();
     let refused = cmd_isolated(&xdg)
+        .current_dir(home.path())
         .args(["completion", "fish", "--install"])
         .output()
         .unwrap();
@@ -151,6 +140,7 @@ fn completion_install_splits_streams_refuses_foreign_file_and_supports_force() {
 
     // --install --force replaces the foreign file with exit 0.
     let forced = cmd_isolated(&xdg)
+        .current_dir(home.path())
         .args(["completion", "fish", "--install", "--force"])
         .output()
         .unwrap();
@@ -186,7 +176,7 @@ fn completion_usage_errors_exit_2_with_prefixed_stderr() {
         &["completion", "zsh", "--in-place"][..],
         &["completion", "zsh", "--config", "toml-fmt.toml"][..],
     ] {
-        let out = Command::new(BIN).args(args).output().unwrap();
+        let out = run_args(args);
         assert_err_exit(&out, 2, None);
     }
 }
@@ -194,11 +184,12 @@ fn completion_usage_errors_exit_2_with_prefixed_stderr() {
 #[test]
 fn literal_file_named_completion_can_still_be_formatted() {
     let dir = temp_dir("literal-completion");
+    let xdg = temp_dir("literal-completion-xdg");
     let content = "name = \"literal\"\n";
     dir.write("completion", content);
 
     for args in [&["./completion"][..], &["--", "completion"][..]] {
-        let out = Command::new(BIN)
+        let out = cmd_isolated(xdg.path())
             .current_dir(dir.path())
             .args(args)
             .output()
@@ -215,7 +206,7 @@ fn duplicate_scalar_and_invalid_bool_flags_exit_2() {
         &["--toml-version", "v1.0.0", "--toml-version", "v1.1.0"][..],
         &["--sort-keys=maybe"][..],
     ] {
-        let out = Command::new(BIN).args(args).output().unwrap();
+        let out = run_args(args);
         assert_err_exit(&out, 2, None);
     }
 }
