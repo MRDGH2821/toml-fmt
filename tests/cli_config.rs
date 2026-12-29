@@ -778,6 +778,29 @@ fn cross_layer_depth_inversion_exits_3_and_mixed_layout_exits_3() {
         .output()
         .unwrap();
     assert_err_exit(&out_obs, 3, Some("table_depth"));
+
+    // Empty [override.""] key -> exit 3
+    let empty_ov = dir.write("empty-ov.toml", "[override.\"\"]\nindent_size = 4\n");
+    let out_empty = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&empty_ov)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_err_exit(&out_empty, 3, Some("override"));
+
+    // files is not a valid key inside [override."..."] -> exit 3
+    let ov_files = dir.write(
+        "ov-files.toml",
+        "[override.\"a.toml\"]\nfiles = [\"a.toml\"]\n",
+    );
+    let out_files = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&ov_files)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_err_exit(&out_files, 3, Some("files"));
 }
 
 #[test]
