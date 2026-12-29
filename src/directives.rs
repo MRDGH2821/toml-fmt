@@ -88,8 +88,8 @@ impl FormatterOption {
         Self::TrimTrailingWhitespace,
     ];
 
-    fn bit(self) -> u32 {
-        1u32 << (self as u32)
+    fn bit(self) -> u64 {
+        1u64 << (self as u32)
     }
 
     pub(crate) fn parse(name: &str) -> Option<Self> {
@@ -139,7 +139,9 @@ impl FormatterOption {
 
 /// Set of formatter options disabled for one scope.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct DisableMask(u32);
+pub(crate) struct DisableMask(u64);
+
+const _: () = assert!(FormatterOption::COUNT <= u64::BITS);
 
 impl DisableMask {
     pub(crate) fn all() -> Self {
@@ -163,7 +165,7 @@ impl DisableMask {
     }
 
     pub(crate) fn is_all(self) -> bool {
-        let mut all_bits = 0u32;
+        let mut all_bits = 0u64;
         for opt in FormatterOption::ALL {
             all_bits |= opt.bit();
         }
