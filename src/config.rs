@@ -48,63 +48,78 @@ impl Default for IndentSize {
     }
 }
 
+fn deserialize_positive_or_keyword<'de, D, T>(
+    deserializer: D,
+    expected: &'static str,
+    keyword: &'static str,
+    keyword_value: T,
+    int_ctor: fn(usize) -> T,
+) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Copy,
+{
+    struct Visitor<T> {
+        expected: &'static str,
+        keyword: &'static str,
+        keyword_value: T,
+        int_ctor: fn(usize) -> T,
+    }
+
+    impl<T: Copy> serde::de::Visitor<'_> for Visitor<T> {
+        type Value = T;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str(self.expected)
+        }
+
+        fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
+            u64::try_from(v)
+                .map_err(|_| E::custom(format!("expected {}, got {v}", self.expected)))
+                .and_then(|u| self.visit_u64(u))
+        }
+
+        fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
+            if v < 1 {
+                return Err(E::custom(format!("expected {}, got {v}", self.expected)));
+            }
+            usize::try_from(v)
+                .map(self.int_ctor)
+                .map_err(|_| E::custom(format!("integer out of range: {v}")))
+        }
+
+        fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+            if v == self.keyword {
+                Ok(self.keyword_value)
+            } else {
+                Err(E::custom(format!(
+                    "expected {}, got \"{v}\"",
+                    self.expected
+                )))
+            }
+        }
+    }
+
+    deserializer.deserialize_any(Visitor {
+        expected,
+        keyword,
+        keyword_value,
+        int_ctor,
+    })
+}
+
 impl<'de> Deserialize<'de> for IndentSize {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        struct IndentSizeVisitor;
-
-        impl serde::de::Visitor<'_> for IndentSizeVisitor {
-            type Value = IndentSize;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a positive integer or \"tab\"")
-            }
-
-            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v < 1 {
-                    return Err(E::custom(format!(
-                        "expected a positive integer or \"tab\", got {v}"
-                    )));
-                }
-                usize::try_from(v)
-                    .map(IndentSize::Spaces)
-                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
-            }
-
-            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v < 1 {
-                    return Err(E::custom(format!(
-                        "expected a positive integer or \"tab\", got {v}"
-                    )));
-                }
-                usize::try_from(v)
-                    .map(IndentSize::Spaces)
-                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
-            }
-
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v == "tab" {
-                    Ok(IndentSize::Tab)
-                } else {
-                    Err(E::custom(format!(
-                        "expected a positive integer or \"tab\", got \"{v}\""
-                    )))
-                }
-            }
-        }
-
-        deserializer.deserialize_any(IndentSizeVisitor)
+        deserialize_positive_or_keyword(
+            deserializer,
+            "a positive integer or \"tab\"",
+            "tab",
+            IndentSize::Tab,
+            IndentSize::Spaces,
+        )
     }
 }
 
@@ -138,58 +153,13 @@ impl<'de> Deserialize<'de> for MaxLineLength {
     where
         D: serde::Deserializer<'de>,
     {
-        struct MaxLineLengthVisitor;
-
-        impl serde::de::Visitor<'_> for MaxLineLengthVisitor {
-            type Value = MaxLineLength;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a positive integer or \"off\"")
-            }
-
-            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v < 1 {
-                    return Err(E::custom(format!(
-                        "expected a positive integer or \"off\", got {v}"
-                    )));
-                }
-                usize::try_from(v)
-                    .map(MaxLineLength::Columns)
-                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
-            }
-
-            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v < 1 {
-                    return Err(E::custom(format!(
-                        "expected a positive integer or \"off\", got {v}"
-                    )));
-                }
-                usize::try_from(v)
-                    .map(MaxLineLength::Columns)
-                    .map_err(|_| E::custom(format!("integer out of range: {v}")))
-            }
-
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                if v == "off" {
-                    Ok(MaxLineLength::Off)
-                } else {
-                    Err(E::custom(format!(
-                        "expected a positive integer or \"off\", got \"{v}\""
-                    )))
-                }
-            }
-        }
-
-        deserializer.deserialize_any(MaxLineLengthVisitor)
+        deserialize_positive_or_keyword(
+            deserializer,
+            "a positive integer or \"off\"",
+            "off",
+            MaxLineLength::Off,
+            MaxLineLength::Columns,
+        )
     }
 }
 
@@ -526,6 +496,25 @@ pub(crate) fn merge_opt<T: Clone>(dst: &mut Option<T>, src: &Option<T>) {
     }
 }
 
+macro_rules! merge_collapse_bools {
+    ($dst:expr, $src:expr) => {
+        merge_opt(
+            &mut $dst.collapse_arrays_of_tables,
+            &$src.collapse_arrays_of_tables,
+        );
+        merge_opt(&mut $dst.collapse_empty_tables, &$src.collapse_empty_tables);
+        merge_opt(
+            &mut $dst.collapse_skip_on_max_line_length,
+            &$src.collapse_skip_on_max_line_length,
+        );
+        merge_opt(
+            &mut $dst.collapse_commented_only_tables,
+            &$src.collapse_commented_only_tables,
+        );
+    };
+}
+pub(crate) use merge_collapse_bools;
+
 impl PartialConfig {
     /// Merge `other` on top of `self`; any `Some` field in `other` overrides `self`.
     pub fn merge_from(&mut self, other: &PartialConfig) {
@@ -561,36 +550,25 @@ impl PartialConfig {
         merge_opt(&mut self.quote_keys, &other.quote_keys);
         merge_opt(&mut self.quote_style, &other.quote_style);
         merge_opt(&mut self.expand_table_depth, &other.expand_table_depth);
-        merge_opt(&mut self.expand_inline_tables, &other.expand_inline_tables);
-        merge_opt(
-            &mut self.expand_empty_inline_tables,
-            &other.expand_empty_inline_tables,
-        );
-        merge_opt(
-            &mut self.expand_nested_inline_tables,
-            &other.expand_nested_inline_tables,
-        );
-        merge_opt(
-            &mut self.expand_explicit_inline_tables,
-            &other.expand_explicit_inline_tables,
-        );
         merge_opt(&mut self.collapse_table_depth, &other.collapse_table_depth);
-        merge_opt(
-            &mut self.collapse_arrays_of_tables,
-            &other.collapse_arrays_of_tables,
-        );
-        merge_opt(
-            &mut self.collapse_empty_tables,
-            &other.collapse_empty_tables,
-        );
-        merge_opt(
-            &mut self.collapse_skip_on_max_line_length,
-            &other.collapse_skip_on_max_line_length,
-        );
-        merge_opt(
-            &mut self.collapse_commented_only_tables,
-            &other.collapse_commented_only_tables,
-        );
+        for (dst, src) in [
+            (&mut self.expand_inline_tables, &other.expand_inline_tables),
+            (
+                &mut self.expand_empty_inline_tables,
+                &other.expand_empty_inline_tables,
+            ),
+            (
+                &mut self.expand_nested_inline_tables,
+                &other.expand_nested_inline_tables,
+            ),
+            (
+                &mut self.expand_explicit_inline_tables,
+                &other.expand_explicit_inline_tables,
+            ),
+        ] {
+            merge_opt(dst, src);
+        }
+        merge_collapse_bools!(self, other);
     }
 
     /// Apply all set fields onto `config`.
@@ -841,6 +819,22 @@ impl std::error::Error for ConfigError {}
 ///   `defaults → XDG user config → .editorconfig → project config → CLI flags`
 /// - With `explicit_config`:
 ///   `defaults → .editorconfig → explicit config → CLI flags`
+fn load_config_layers(
+    discovery_path: Option<&Path>,
+    explicit_config: Option<&Path>,
+) -> Result<(Option<ParsedConfigFile>, Option<ParsedConfigFile>), ConfigError> {
+    let xdg_doc = if explicit_config.is_none()
+        && let Some(xdg_path) = xdg_config_path()
+        && xdg_path.is_file()
+    {
+        Some(load_config_doc(&xdg_path)?)
+    } else {
+        None
+    };
+    let layer_doc = load_layer_doc(discovery_path, explicit_config)?;
+    Ok((xdg_doc, layer_doc))
+}
+
 pub fn resolve_config(
     target_path: Option<&Path>,
     explicit_config: Option<&Path>,
@@ -853,16 +847,7 @@ pub fn resolve_config(
         None => std::env::current_dir().ok().map(|cwd| cwd.join("_.toml")),
     };
 
-    let xdg_doc = if explicit_config.is_none()
-        && let Some(xdg_path) = xdg_config_path()
-        && xdg_path.is_file()
-    {
-        Some(load_config_doc(&xdg_path)?)
-    } else {
-        None
-    };
-
-    let layer_doc = load_layer_doc(discovery_path.as_deref(), explicit_config)?;
+    let (xdg_doc, layer_doc) = load_config_layers(discovery_path.as_deref(), explicit_config)?;
 
     let mut next_rank = 0u32;
     let xdg_layer = xdg_doc
@@ -948,15 +933,7 @@ pub fn file_is_ignored(
     };
 
     let discovery_path = Some(abs_path(target_path));
-    let xdg_doc = if explicit_config.is_none()
-        && let Some(xdg_path) = xdg_config_path()
-        && xdg_path.is_file()
-    {
-        Some(load_config_doc(&xdg_path)?)
-    } else {
-        None
-    };
-    let layer_doc = load_layer_doc(discovery_path.as_deref(), explicit_config)?;
+    let (xdg_doc, layer_doc) = load_config_layers(discovery_path.as_deref(), explicit_config)?;
 
     let mut ignored = false;
     if let Some(ref doc) = xdg_doc {
@@ -1135,562 +1112,353 @@ impl<'de> Deserialize<'de> for OrderedOverrides {
     }
 }
 
-/// Configuration file schema for `toml-fmt` (`.config/toml-fmt.toml` or `toml-fmt.toml`).
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[cfg_attr(test, schemars(title = "toml-fmt configuration"))]
-#[serde(deny_unknown_fields)]
-struct RawConfigFile {
-    /// Default configuration block applied to all files (cannot be mixed with bare top-level keys/tables).
-    #[serde(default, deserialize_with = "deserialize_default")]
-    #[cfg_attr(test, schemars(with = "RawDefaultConfig"))]
-    default: Option<RawDefaultConfig>,
-    /// File-glob-scoped configuration overrides keyed by a single non-empty path or glob pattern.
-    #[serde(rename = "override", default)]
-    #[cfg_attr(test, schemars(schema_with = "overrides_schema"))]
-    overrides: Option<OrderedOverrides>,
-    /// TOML specification version to accept and emit.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "TomlVersion", extend("default" = "v1.1.0"))
-    )]
-    toml_version: Option<TomlVersion>,
-    /// Indentation character (`space` or `tab`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "IndentStyle", extend("default" = "space"))
-    )]
-    indent_style: Option<IndentStyle>,
-    /// Columns per indentation level, or `"tab"` to use `tab_width`.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "indent_size_schema", extend("default" = 2))
-    )]
-    indent_size: Option<IndentSize>,
-    /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 1), extend("default" = 2))
-    )]
-    tab_width: Option<usize>,
-    /// Target maximum line length before arrays and inline tables expand, or `"off"` to disable wrapping.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "max_line_length_schema", extend("default" = 80))
-    )]
-    max_line_length: Option<MaxLineLength>,
-    /// Whether `.editorconfig` files are discovered and applied.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    respect_editorconfig: Option<bool>,
-    /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "EndOfLine", extend("default" = "auto"))
-    )]
-    end_of_line: Option<EndOfLine>,
-    /// Whether non-empty output ends with a single newline.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    insert_final_newline: Option<bool>,
-    /// Strip trailing spaces/tabs outside multiline strings.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    trim_trailing_whitespace: Option<bool>,
-    /// Whether multiline arrays include a trailing comma on the last element.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    array_trailing_comma: Option<bool>,
-    /// Number of blank lines between table blocks.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 1))
-    )]
-    table_blank_lines: Option<usize>,
-    /// Maximum consecutive blank lines retained elsewhere.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 2))
-    )]
-    allowed_blank_lines: Option<usize>,
-    /// Align `=` across consecutive key-value entries in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_entries: Option<bool>,
-    /// Align trailing `#` comments across consecutive lines in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_comments: Option<bool>,
-    /// Sort keys inside tables (including dotted keys and nested tables).
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_keys: Option<bool>,
-    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_tables: Option<bool>,
-    /// Sort elements inside arrays.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_arrays: Option<bool>,
-    /// Sort keys inside inline tables.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_inline_tables: Option<bool>,
-    /// String comparison method used for sorting.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "SortMethod", extend("default" = "lexicographic"))
-    )]
-    sort_method: Option<SortMethod>,
-    /// Key unquoting and quote-style normalization options (`[quote]`).
-    #[serde(default, deserialize_with = "deserialize_quote")]
-    #[cfg_attr(test, schemars(with = "RawQuoteConfig"))]
-    quote: Option<RawQuoteConfig>,
-    /// Targeted sorting options (`[sort]`).
-    #[serde(default, deserialize_with = "deserialize_sort")]
-    #[cfg_attr(test, schemars(with = "RawSortConfig"))]
-    sort: Option<RawSortConfig>,
-    /// Table expansion options (`[expand]`).
-    #[serde(default, deserialize_with = "deserialize_expand")]
-    #[cfg_attr(test, schemars(with = "RawDefaultExpandConfig"))]
-    expand: Option<RawDefaultExpandConfig>,
-    /// Table collapse options (`[collapse]`).
-    #[serde(default, deserialize_with = "deserialize_collapse")]
-    #[cfg_attr(test, schemars(with = "RawDefaultCollapseConfig"))]
-    collapse: Option<RawDefaultCollapseConfig>,
-    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(
-            schema_with = "non_empty_string_array_schema",
-            extend("default" = [])
-        )
-    )]
-    ignore_files: Option<Vec<String>>,
+macro_rules! define_raw_config_struct {
+    (
+        $(#[$meta:meta])*
+        struct $name:ident {
+            $(
+                $(#[$extra_meta:meta])*
+                $extra_field:ident : $extra_ty:ty,
+            )*
+        },
+        quote_doc = $quote_doc:literal,
+        sort_doc = $sort_doc:literal,
+        expand_doc = $expand_doc:literal,
+        expand_ty = $expand_ty:ty,
+        expand_schema = $expand_schema:literal,
+        collapse_doc = $collapse_doc:literal,
+        collapse_ty = $collapse_ty:ty,
+        collapse_schema = $collapse_schema:literal,
+    ) => {
+        #[derive(Debug, Deserialize)]
+        #[cfg_attr(test, derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        $(#[$meta])*
+        struct $name {
+            $(
+                $(#[$extra_meta])*
+                $extra_field: $extra_ty,
+            )*
+            /// TOML specification version to accept and emit.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "TomlVersion", extend("default" = "v1.1.0"))
+            )]
+            toml_version: Option<TomlVersion>,
+            /// Indentation character (`space` or `tab`).
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "IndentStyle", extend("default" = "space"))
+            )]
+            indent_style: Option<IndentStyle>,
+            /// Columns per indentation level, or `"tab"` to use `tab_width`.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(schema_with = "indent_size_schema", extend("default" = 2))
+            )]
+            indent_size: Option<IndentSize>,
+            /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "usize", range(min = 1), extend("default" = 2))
+            )]
+            tab_width: Option<usize>,
+            /// Target maximum line length before arrays and inline tables expand, or `"off"` to disable wrapping.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(schema_with = "max_line_length_schema", extend("default" = 80))
+            )]
+            max_line_length: Option<MaxLineLength>,
+            /// Whether `.editorconfig` files are discovered and applied.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+            respect_editorconfig: Option<bool>,
+            /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "EndOfLine", extend("default" = "auto"))
+            )]
+            end_of_line: Option<EndOfLine>,
+            /// Whether non-empty output ends with a single newline.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+            insert_final_newline: Option<bool>,
+            /// Strip trailing spaces/tabs outside multiline strings.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            trim_trailing_whitespace: Option<bool>,
+            /// Whether multiline arrays include a trailing comma on the last element.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
+            array_trailing_comma: Option<bool>,
+            /// Number of blank lines between table blocks.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "usize", range(min = 0), extend("default" = 1))
+            )]
+            table_blank_lines: Option<usize>,
+            /// Maximum consecutive blank lines retained elsewhere.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "usize", range(min = 0), extend("default" = 2))
+            )]
+            allowed_blank_lines: Option<usize>,
+            /// Align `=` across consecutive key-value entries in the same group.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            align_entries: Option<bool>,
+            /// Align trailing `#` comments across consecutive lines in the same group.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            align_comments: Option<bool>,
+            /// Sort keys inside tables (including dotted keys and nested tables).
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            sort_keys: Option<bool>,
+            /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            sort_tables: Option<bool>,
+            /// Sort elements inside arrays.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            sort_arrays: Option<bool>,
+            /// Sort keys inside inline tables.
+            #[serde(default)]
+            #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+            sort_inline_tables: Option<bool>,
+            /// String comparison method used for sorting.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "SortMethod", extend("default" = "lexicographic"))
+            )]
+            sort_method: Option<SortMethod>,
+            #[doc = $quote_doc]
+            #[serde(default, deserialize_with = "deserialize_quote")]
+            #[cfg_attr(test, schemars(with = "RawQuoteConfig"))]
+            quote: Option<RawQuoteConfig>,
+            #[doc = $sort_doc]
+            #[serde(default, deserialize_with = "deserialize_sort")]
+            #[cfg_attr(test, schemars(with = "RawSortConfig"))]
+            sort: Option<RawSortConfig>,
+            #[doc = $expand_doc]
+            #[serde(default, deserialize_with = "deserialize_expand")]
+            #[cfg_attr(test, schemars(with = $expand_schema))]
+            expand: Option<$expand_ty>,
+            #[doc = $collapse_doc]
+            #[serde(default, deserialize_with = "deserialize_collapse")]
+            #[cfg_attr(test, schemars(with = $collapse_schema))]
+            collapse: Option<$collapse_ty>,
+            /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(
+                    schema_with = "non_empty_string_array_schema",
+                    extend("default" = [])
+                )
+            )]
+            ignore_files: Option<Vec<String>>,
+        }
+    };
 }
 
-/// Configuration block allowed in `[default]`.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawDefaultConfig {
-    /// TOML specification version to accept and emit.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "TomlVersion", extend("default" = "v1.1.0"))
-    )]
-    toml_version: Option<TomlVersion>,
-    /// Indentation character (`space` or `tab`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "IndentStyle", extend("default" = "space"))
-    )]
-    indent_style: Option<IndentStyle>,
-    /// Columns per indentation level, or `"tab"` to use `tab_width`.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "indent_size_schema", extend("default" = 2))
-    )]
-    indent_size: Option<IndentSize>,
-    /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 1), extend("default" = 2))
-    )]
-    tab_width: Option<usize>,
-    /// Target maximum line length before arrays and inline tables expand, or `"off"` to disable wrapping.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "max_line_length_schema", extend("default" = 80))
-    )]
-    max_line_length: Option<MaxLineLength>,
-    /// Whether `.editorconfig` files are discovered and applied.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    respect_editorconfig: Option<bool>,
-    /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "EndOfLine", extend("default" = "auto"))
-    )]
-    end_of_line: Option<EndOfLine>,
-    /// Whether non-empty output ends with a single newline.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    insert_final_newline: Option<bool>,
-    /// Strip trailing spaces/tabs outside multiline strings.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    trim_trailing_whitespace: Option<bool>,
-    /// Whether multiline arrays include a trailing comma on the last element.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    array_trailing_comma: Option<bool>,
-    /// Number of blank lines between table blocks.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 1))
-    )]
-    table_blank_lines: Option<usize>,
-    /// Maximum consecutive blank lines retained elsewhere.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 2))
-    )]
-    allowed_blank_lines: Option<usize>,
-    /// Align `=` across consecutive key-value entries in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_entries: Option<bool>,
-    /// Align trailing `#` comments across consecutive lines in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_comments: Option<bool>,
-    /// Sort keys inside tables (including dotted keys and nested tables).
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_keys: Option<bool>,
-    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_tables: Option<bool>,
-    /// Sort elements inside arrays.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_arrays: Option<bool>,
-    /// Sort keys inside inline tables.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_inline_tables: Option<bool>,
-    /// String comparison method used for sorting.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "SortMethod", extend("default" = "lexicographic"))
-    )]
-    sort_method: Option<SortMethod>,
-    /// Key unquoting and quote-style normalization options (`[default.quote]`).
-    #[serde(default, deserialize_with = "deserialize_quote")]
-    #[cfg_attr(test, schemars(with = "RawQuoteConfig"))]
-    quote: Option<RawQuoteConfig>,
-    /// Targeted sorting options (`[default.sort]`).
-    #[serde(default, deserialize_with = "deserialize_sort")]
-    #[cfg_attr(test, schemars(with = "RawSortConfig"))]
-    sort: Option<RawSortConfig>,
-    /// Table expansion options (`[default.expand]`).
-    #[serde(default, deserialize_with = "deserialize_expand")]
-    #[cfg_attr(test, schemars(with = "RawDefaultExpandConfig"))]
-    expand: Option<RawDefaultExpandConfig>,
-    /// Table collapse options (`[default.collapse]`).
-    #[serde(default, deserialize_with = "deserialize_collapse")]
-    #[cfg_attr(test, schemars(with = "RawDefaultCollapseConfig"))]
-    collapse: Option<RawDefaultCollapseConfig>,
-    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(
-            schema_with = "non_empty_string_array_schema",
-            extend("default" = [])
-        )
-    )]
-    ignore_files: Option<Vec<String>>,
+define_raw_config_struct!(
+    /// Configuration file schema for `toml-fmt` (`.config/toml-fmt.toml` or `toml-fmt.toml`).
+    #[cfg_attr(test, schemars(title = "toml-fmt configuration"))]
+    struct RawConfigFile {
+        /// Default configuration block applied to all files (cannot be mixed with bare top-level keys/tables).
+        #[serde(default, deserialize_with = "deserialize_default")]
+        #[cfg_attr(test, schemars(with = "RawDefaultConfig"))]
+        default: Option<RawDefaultConfig>,
+        /// File-glob-scoped configuration overrides keyed by a single non-empty path or glob pattern.
+        #[serde(rename = "override", default)]
+        #[cfg_attr(test, schemars(schema_with = "overrides_schema"))]
+        overrides: Option<OrderedOverrides>,
+    },
+    quote_doc = "Key unquoting and quote-style normalization options (`[quote]`).",
+    sort_doc = "Targeted sorting options (`[sort]`).",
+    expand_doc = "Table expansion options (`[expand]`).",
+    expand_ty = RawDefaultExpandConfig,
+    expand_schema = "RawDefaultExpandConfig",
+    collapse_doc = "Table collapse options (`[collapse]`).",
+    collapse_ty = RawDefaultCollapseConfig,
+    collapse_schema = "RawDefaultCollapseConfig",
+);
+
+define_raw_config_struct!(
+    /// Configuration block allowed in `[default]`.
+    struct RawDefaultConfig {},
+    quote_doc = "Key unquoting and quote-style normalization options (`[default.quote]`).",
+    sort_doc = "Targeted sorting options (`[default.sort]`).",
+    expand_doc = "Table expansion options (`[default.expand]`).",
+    expand_ty = RawDefaultExpandConfig,
+    expand_schema = "RawDefaultExpandConfig",
+    collapse_doc = "Table collapse options (`[default.collapse]`).",
+    collapse_ty = RawDefaultCollapseConfig,
+    collapse_schema = "RawDefaultCollapseConfig",
+);
+
+define_raw_config_struct!(
+    /// Configuration block allowed in `[override."<path-or-glob>"]`.
+    struct RawOverrideConfig {},
+    quote_doc = "Key unquoting and quote-style normalization options.",
+    sort_doc = "Targeted sorting options.",
+    expand_doc = "Table expansion options.",
+    expand_ty = RawOverrideExpandConfig,
+    expand_schema = "RawOverrideExpandConfig",
+    collapse_doc = "Table collapse options.",
+    collapse_ty = RawOverrideCollapseConfig,
+    collapse_schema = "RawOverrideCollapseConfig",
+);
+
+macro_rules! define_raw_table_config {
+    (
+        $(#[$meta:meta])*
+        struct $name:ident {
+            depth_doc = $depth_doc:literal,
+            bools = [$(($bool_doc:literal, $bool_field:ident, $bool_default:literal),)*],
+            $(tables = ($tables_doc:literal, $tables_examples:expr),)?
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Deserialize)]
+        #[cfg_attr(test, derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        struct $name {
+            #[doc = $depth_doc]
+            #[serde(default)]
+            #[cfg_attr(
+                test,
+                schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
+            )]
+            table_depth: Option<usize>,
+            $(
+                #[doc = $bool_doc]
+                #[serde(default)]
+                #[cfg_attr(test, schemars(with = "bool", extend("default" = $bool_default)))]
+                $bool_field: Option<bool>,
+            )*
+            $(
+                #[doc = $tables_doc]
+                #[serde(default)]
+                #[cfg_attr(
+                    test,
+                    schemars(
+                        schema_with = "non_empty_string_array_schema",
+                        extend("default" = [], "examples" = $tables_examples)
+                    )
+                )]
+                tables: Option<Vec<String>>,
+            )?
+        }
+    };
 }
 
-/// Configuration block allowed in `[override."<path-or-glob>"]`.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawOverrideConfig {
-    /// TOML specification version to accept and emit.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "TomlVersion", extend("default" = "v1.1.0"))
-    )]
-    toml_version: Option<TomlVersion>,
-    /// Indentation character (`space` or `tab`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "IndentStyle", extend("default" = "space"))
-    )]
-    indent_style: Option<IndentStyle>,
-    /// Columns per indentation level, or `"tab"` to use `tab_width`.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "indent_size_schema", extend("default" = 2))
-    )]
-    indent_size: Option<IndentSize>,
-    /// Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 1), extend("default" = 2))
-    )]
-    tab_width: Option<usize>,
-    /// Target maximum line length before arrays and inline tables expand, or `"off"` to disable wrapping.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(schema_with = "max_line_length_schema", extend("default" = 80))
-    )]
-    max_line_length: Option<MaxLineLength>,
-    /// Whether `.editorconfig` files are discovered and applied.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    respect_editorconfig: Option<bool>,
-    /// Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "EndOfLine", extend("default" = "auto"))
-    )]
-    end_of_line: Option<EndOfLine>,
-    /// Whether non-empty output ends with a single newline.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    insert_final_newline: Option<bool>,
-    /// Strip trailing spaces/tabs outside multiline strings.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    trim_trailing_whitespace: Option<bool>,
-    /// Whether multiline arrays include a trailing comma on the last element.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    array_trailing_comma: Option<bool>,
-    /// Number of blank lines between table blocks.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 1))
-    )]
-    table_blank_lines: Option<usize>,
-    /// Maximum consecutive blank lines retained elsewhere.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("default" = 2))
-    )]
-    allowed_blank_lines: Option<usize>,
-    /// Align `=` across consecutive key-value entries in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_entries: Option<bool>,
-    /// Align trailing `#` comments across consecutive lines in the same group.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    align_comments: Option<bool>,
-    /// Sort keys inside tables (including dotted keys and nested tables).
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_keys: Option<bool>,
-    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_tables: Option<bool>,
-    /// Sort elements inside arrays.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_arrays: Option<bool>,
-    /// Sort keys inside inline tables.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    sort_inline_tables: Option<bool>,
-    /// String comparison method used for sorting.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "SortMethod", extend("default" = "lexicographic"))
-    )]
-    sort_method: Option<SortMethod>,
-    /// Key unquoting and quote-style normalization options.
-    #[serde(default, deserialize_with = "deserialize_quote")]
-    #[cfg_attr(test, schemars(with = "RawQuoteConfig"))]
-    quote: Option<RawQuoteConfig>,
-    /// Targeted sorting options.
-    #[serde(default, deserialize_with = "deserialize_sort")]
-    #[cfg_attr(test, schemars(with = "RawSortConfig"))]
-    sort: Option<RawSortConfig>,
-    /// Table expansion options.
-    #[serde(default, deserialize_with = "deserialize_expand")]
-    #[cfg_attr(test, schemars(with = "RawOverrideExpandConfig"))]
-    expand: Option<RawOverrideExpandConfig>,
-    /// Table collapse options.
-    #[serde(default, deserialize_with = "deserialize_collapse")]
-    #[cfg_attr(test, schemars(with = "RawOverrideCollapseConfig"))]
-    collapse: Option<RawOverrideCollapseConfig>,
-    /// Glob patterns for files to skip completely; later `!` patterns un-ignore earlier matches.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(
-            schema_with = "non_empty_string_array_schema",
-            extend("default" = [])
-        )
-    )]
-    ignore_files: Option<Vec<String>>,
+macro_rules! define_raw_table_pair {
+    (
+        default_doc = $default_doc:literal,
+        default_name = $default_name:ident,
+        override_doc = $override_doc:literal,
+        override_name = $override_name:ident,
+        depth_doc = $depth_doc:literal,
+        bools = [$($bools:tt)*],
+        tables = ($tables_doc:literal, $tables_examples:expr),
+    ) => {
+        define_raw_table_config!(
+            #[doc = $default_doc]
+            struct $default_name {
+                depth_doc = $depth_doc,
+                bools = [$($bools)*],
+            }
+        );
+        define_raw_table_config!(
+            #[doc = $override_doc]
+            struct $override_name {
+                depth_doc = $depth_doc,
+                bools = [$($bools)*],
+                tables = ($tables_doc, $tables_examples),
+            }
+        );
+    };
 }
 
-/// Table expansion options allowed in `[default]` and bare top-level shorthand.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawDefaultExpandConfig {
-    /// Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
-    )]
-    table_depth: Option<usize>,
-    /// Whether eligible inline tables expand into `[table]` headers.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    inline_tables: Option<bool>,
-    /// Whether empty `{}` inline tables expand into empty `[name]` headers.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    empty_inline_tables: Option<bool>,
-    /// Whether nested inline tables recurse while still eligible to expand.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    nested_inline_tables: Option<bool>,
-    /// Whether `expand.tables` paths expand inline tables while `inline_tables` is false.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    explicit_inline_tables: Option<bool>,
-}
+define_raw_table_pair!(
+    default_doc = "Table expansion options allowed in `[default]` and bare top-level shorthand.",
+    default_name = RawDefaultExpandConfig,
+    override_doc = "Table expansion options allowed in `[override.\"<path-or-glob>\"]`.",
+    override_name = RawOverrideExpandConfig,
+    depth_doc = "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+    bools = [
+        (
+            "Whether eligible inline tables expand into `[table]` headers.",
+            inline_tables,
+            false
+        ),
+        (
+            "Whether empty `{}` inline tables expand into empty `[name]` headers.",
+            empty_inline_tables,
+            false
+        ),
+        (
+            "Whether nested inline tables recurse while still eligible to expand.",
+            nested_inline_tables,
+            true
+        ),
+        (
+            "Whether `expand.tables` paths expand inline tables while `inline_tables` is false.",
+            explicit_inline_tables,
+            false
+        ),
+    ],
+    tables = (
+        "Table key paths always emitted with explicit `[table]` headers.",
+        [["a.b", "a.\"c.d\""]]
+    ),
+);
 
-/// Table expansion options allowed in `[override."<path-or-glob>"]`.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawOverrideExpandConfig {
-    /// Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
-    )]
-    table_depth: Option<usize>,
-    /// Whether eligible inline tables expand into `[table]` headers.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    inline_tables: Option<bool>,
-    /// Whether empty `{}` inline tables expand into empty `[name]` headers.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    empty_inline_tables: Option<bool>,
-    /// Whether nested inline tables recurse while still eligible to expand.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    nested_inline_tables: Option<bool>,
-    /// Whether `expand.tables` paths expand inline tables while `inline_tables` is false.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    explicit_inline_tables: Option<bool>,
-    /// Table key paths always emitted with explicit `[table]` headers.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(
-            schema_with = "non_empty_string_array_schema",
-            extend("default" = [], "examples" = [["a.b", "a.\"c.d\""]])
-        )
-    )]
-    tables: Option<Vec<String>>,
-}
-
-/// Table collapse options allowed in `[default]` and bare top-level shorthand.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawDefaultCollapseConfig {
-    /// Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
-    )]
-    table_depth: Option<usize>,
-    /// Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    arrays_of_tables: Option<bool>,
-    /// Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    empty_tables: Option<bool>,
-    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    skip_on_max_line_length: Option<bool>,
-    /// Whether tables containing only comments (no active keys) may collapse.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    commented_only_tables: Option<bool>,
-}
-
-/// Table collapse options allowed in `[override."<path-or-glob>"]`.
-#[derive(Debug, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-struct RawOverrideCollapseConfig {
-    /// Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(with = "usize", range(min = 0), extend("examples" = [0, 1, 2]))
-    )]
-    table_depth: Option<usize>,
-    /// Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    arrays_of_tables: Option<bool>,
-    /// Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = true)))]
-    empty_tables: Option<bool>,
-    /// Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    skip_on_max_line_length: Option<bool>,
-    /// Whether tables containing only comments (no active keys) may collapse.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
-    commented_only_tables: Option<bool>,
-    /// Table key paths always collapsed into dotted keys.
-    #[serde(default)]
-    #[cfg_attr(
-        test,
-        schemars(
-            schema_with = "non_empty_string_array_schema",
-            extend("default" = [], "examples" = [["x.y"]])
-        )
-    )]
-    tables: Option<Vec<String>>,
-}
+define_raw_table_pair!(
+    default_doc = "Table collapse options allowed in `[default]` and bare top-level shorthand.",
+    default_name = RawDefaultCollapseConfig,
+    override_doc = "Table collapse options allowed in `[override.\"<path-or-glob>\"]`.",
+    override_name = RawOverrideCollapseConfig,
+    depth_doc = "Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+    bools = [
+        (
+            "Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.",
+            arrays_of_tables,
+            false
+        ),
+        (
+            "Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.",
+            empty_tables,
+            true
+        ),
+        (
+            "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
+            skip_on_max_line_length,
+            false
+        ),
+        (
+            "Whether tables containing only comments (no active keys) may collapse.",
+            commented_only_tables,
+            false
+        ),
+    ],
+    tables = (
+        "Table key paths always collapsed into dotted keys.",
+        [["x.y"]]
+    ),
+);
 
 /// Key unquoting and quote-style normalization options (`[quote]`).
 #[derive(Debug, Deserialize)]
@@ -2013,15 +1781,11 @@ impl RawConfigFile {
     }
 }
 
-impl RawDefaultConfig {
-    fn into_partial(
-        self,
-        source: Option<&Path>,
-        prefix: &str,
-    ) -> Result<PartialConfig, ConfigError> {
-        let tab_width = self
+macro_rules! raw_config_into_partial {
+    ($self:ident, $source:expr, $prefix:expr, $expand_tables:expr, $collapse_tables:expr) => {{
+        let tab_width = $self
             .tab_width
-            .map(|v| require_positive(source, &format!("{prefix}tab_width"), v))
+            .map(|v| require_positive($source, &format!("{}tab_width", $prefix), v))
             .transpose()?;
         let (
             expand_table_depth,
@@ -2029,7 +1793,7 @@ impl RawDefaultConfig {
             expand_empty_inline_tables,
             expand_nested_inline_tables,
             expand_explicit_inline_tables,
-        ) = match self.expand {
+        ) = match &$self.expand {
             Some(e) => (
                 e.table_depth,
                 e.inline_tables,
@@ -2045,7 +1809,7 @@ impl RawDefaultConfig {
             collapse_empty_tables,
             collapse_skip_on_max_line_length,
             collapse_commented_only_tables,
-        ) = match self.collapse {
+        ) = match &$self.collapse {
             Some(c) => (
                 c.table_depth,
                 c.arrays_of_tables,
@@ -2055,18 +1819,18 @@ impl RawDefaultConfig {
             ),
             None => (None, None, None, None, None),
         };
-        validate_depth_pair(expand_table_depth, collapse_table_depth, prefix)
-            .map_err(|msg| config_error(source, &msg))?;
+        validate_depth_pair(expand_table_depth, collapse_table_depth, $prefix)
+            .map_err(|msg| config_error($source, &msg))?;
 
-        let (quote_keys, quote_style) = match self.quote {
+        let (quote_keys, quote_style) = match $self.quote {
             Some(q) => (q.keys, q.style),
             None => (None, None),
         };
-        let sort_array_of_tables = match self.sort.and_then(|s| s.array_of_tables) {
+        let sort_array_of_tables = match $self.sort.and_then(|s| s.array_of_tables) {
             Some(raw_rules) => {
                 let mut rules = Vec::with_capacity(raw_rules.len());
                 for raw_rule in raw_rules {
-                    rules.push(raw_rule.into_rule(source, prefix)?);
+                    rules.push(raw_rule.into_rule($source, $prefix)?);
                 }
                 Some(rules)
             }
@@ -2074,41 +1838,51 @@ impl RawDefaultConfig {
         };
 
         Ok(PartialConfig {
-            toml_version: self.toml_version,
-            indent_style: self.indent_style,
-            indent_size: self.indent_size,
+            toml_version: $self.toml_version,
+            indent_style: $self.indent_style,
+            indent_size: $self.indent_size,
             tab_width,
-            max_line_length: self.max_line_length,
-            respect_editorconfig: self.respect_editorconfig,
-            end_of_line: self.end_of_line,
-            insert_final_newline: self.insert_final_newline,
-            array_trailing_comma: self.array_trailing_comma,
-            table_blank_lines: self.table_blank_lines,
-            allowed_blank_lines: self.allowed_blank_lines,
-            align_entries: self.align_entries,
-            align_comments: self.align_comments,
-            sort_keys: self.sort_keys,
-            sort_tables: self.sort_tables,
-            sort_arrays: self.sort_arrays,
-            sort_inline_tables: self.sort_inline_tables,
-            sort_method: self.sort_method,
-            trim_trailing_whitespace: self.trim_trailing_whitespace,
+            max_line_length: $self.max_line_length,
+            respect_editorconfig: $self.respect_editorconfig,
+            end_of_line: $self.end_of_line,
+            insert_final_newline: $self.insert_final_newline,
+            array_trailing_comma: $self.array_trailing_comma,
+            table_blank_lines: $self.table_blank_lines,
+            allowed_blank_lines: $self.allowed_blank_lines,
+            align_entries: $self.align_entries,
+            align_comments: $self.align_comments,
+            sort_keys: $self.sort_keys,
+            sort_tables: $self.sort_tables,
+            sort_arrays: $self.sort_arrays,
+            sort_inline_tables: $self.sort_inline_tables,
+            sort_method: $self.sort_method,
+            trim_trailing_whitespace: $self.trim_trailing_whitespace,
             quote_keys,
             quote_style,
             sort_array_of_tables,
             expand_table_depth,
-            expand_tables: None,
+            expand_tables: $expand_tables,
             expand_inline_tables,
             expand_empty_inline_tables,
             expand_nested_inline_tables,
             expand_explicit_inline_tables,
             collapse_table_depth,
-            collapse_tables: None,
+            collapse_tables: $collapse_tables,
             collapse_arrays_of_tables,
             collapse_empty_tables,
             collapse_skip_on_max_line_length,
             collapse_commented_only_tables,
         })
+    }};
+}
+
+impl RawDefaultConfig {
+    fn into_partial(
+        self,
+        source: Option<&Path>,
+        prefix: &str,
+    ) -> Result<PartialConfig, ConfigError> {
+        raw_config_into_partial!(self, source, prefix, None, None)
     }
 }
 
@@ -2118,116 +1892,19 @@ impl RawOverrideConfig {
         source: Option<&Path>,
         prefix: &str,
     ) -> Result<PartialConfig, ConfigError> {
-        let tab_width = self
-            .tab_width
-            .map(|v| require_positive(source, &format!("{prefix}tab_width"), v))
+        let expand_tables = self
+            .expand
+            .as_ref()
+            .and_then(|e| e.tables.clone())
+            .map(|paths| validate_key_paths(source, &format!("{prefix}expand.tables"), paths))
             .transpose()?;
-        let (
-            expand_table_depth,
-            expand_tables,
-            expand_inline_tables,
-            expand_empty_inline_tables,
-            expand_nested_inline_tables,
-            expand_explicit_inline_tables,
-        ) = match self.expand {
-            Some(e) => {
-                let tables = e
-                    .tables
-                    .map(|paths| {
-                        validate_key_paths(source, &format!("{prefix}expand.tables"), paths)
-                    })
-                    .transpose()?;
-                (
-                    e.table_depth,
-                    tables,
-                    e.inline_tables,
-                    e.empty_inline_tables,
-                    e.nested_inline_tables,
-                    e.explicit_inline_tables,
-                )
-            }
-            None => (None, None, None, None, None, None),
-        };
-        let (
-            collapse_table_depth,
-            collapse_tables,
-            collapse_arrays_of_tables,
-            collapse_empty_tables,
-            collapse_skip_on_max_line_length,
-            collapse_commented_only_tables,
-        ) = match self.collapse {
-            Some(c) => {
-                let tables = c
-                    .tables
-                    .map(|paths| {
-                        validate_key_paths(source, &format!("{prefix}collapse.tables"), paths)
-                    })
-                    .transpose()?;
-                (
-                    c.table_depth,
-                    tables,
-                    c.arrays_of_tables,
-                    c.empty_tables,
-                    c.skip_on_max_line_length,
-                    c.commented_only_tables,
-                )
-            }
-            None => (None, None, None, None, None, None),
-        };
-        validate_depth_pair(expand_table_depth, collapse_table_depth, prefix)
-            .map_err(|msg| config_error(source, &msg))?;
-
-        let (quote_keys, quote_style) = match self.quote {
-            Some(q) => (q.keys, q.style),
-            None => (None, None),
-        };
-        let sort_array_of_tables = match self.sort.and_then(|s| s.array_of_tables) {
-            Some(raw_rules) => {
-                let mut rules = Vec::with_capacity(raw_rules.len());
-                for raw_rule in raw_rules {
-                    rules.push(raw_rule.into_rule(source, prefix)?);
-                }
-                Some(rules)
-            }
-            None => None,
-        };
-
-        Ok(PartialConfig {
-            toml_version: self.toml_version,
-            indent_style: self.indent_style,
-            indent_size: self.indent_size,
-            tab_width,
-            max_line_length: self.max_line_length,
-            respect_editorconfig: self.respect_editorconfig,
-            end_of_line: self.end_of_line,
-            insert_final_newline: self.insert_final_newline,
-            array_trailing_comma: self.array_trailing_comma,
-            table_blank_lines: self.table_blank_lines,
-            allowed_blank_lines: self.allowed_blank_lines,
-            align_entries: self.align_entries,
-            align_comments: self.align_comments,
-            sort_keys: self.sort_keys,
-            sort_tables: self.sort_tables,
-            sort_arrays: self.sort_arrays,
-            sort_inline_tables: self.sort_inline_tables,
-            sort_method: self.sort_method,
-            trim_trailing_whitespace: self.trim_trailing_whitespace,
-            quote_keys,
-            quote_style,
-            sort_array_of_tables,
-            expand_table_depth,
-            expand_tables,
-            expand_inline_tables,
-            expand_empty_inline_tables,
-            expand_nested_inline_tables,
-            expand_explicit_inline_tables,
-            collapse_table_depth,
-            collapse_tables,
-            collapse_arrays_of_tables,
-            collapse_empty_tables,
-            collapse_skip_on_max_line_length,
-            collapse_commented_only_tables,
-        })
+        let collapse_tables = self
+            .collapse
+            .as_ref()
+            .and_then(|c| c.tables.clone())
+            .map(|paths| validate_key_paths(source, &format!("{prefix}collapse.tables"), paths))
+            .transpose()?;
+        raw_config_into_partial!(self, source, prefix, expand_tables, collapse_tables)
     }
 }
 

@@ -106,28 +106,20 @@ impl ReshapeRules {
         cli: &PartialConfig,
     ) -> Option<bool> {
         let dir = directives.effective_table_directive(scope_path);
-        let collapse_ok =
-            !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables);
-        let expand_ok =
-            !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables);
+        let (collapse_ok, expand_ok) = table_list_flags(scope_path, directives);
         let expand_depth_ok =
             !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTableDepth);
         let collapse_depth_ok =
             !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTableDepth);
 
-        // 1. CLI layer: explicit expand/collapse lists (nearest ancestor, collapse wins ties),
-        // then explicit --collapse-table-depth / --expand-table-depth.
-        let cli_collapse = if collapse_ok {
-            cli.collapse_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        let cli_expand = if expand_ok {
-            cli.expand_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
+        // 1. CLI layer: explicit expand/collapse lists, then explicit depth flags.
+        if let Some(decision) = layer_list_decision(
+            path,
+            collapse_ok,
+            expand_ok,
+            &cli.collapse_tables,
+            &cli.expand_tables,
+        ) {
             return Some(decision);
         }
         if collapse_depth_ok
@@ -143,18 +135,14 @@ impl ReshapeRules {
             return Some(false);
         }
 
-        // 2. Directive layer: nearest ancestor wins, collapse wins same-depth ties.
-        let dir_collapse = if collapse_ok {
-            dir.collapse_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        let dir_expand = if expand_ok {
-            dir.expand_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
+        // 2. Directive layer: explicit expand/collapse lists, then directive depths.
+        if let Some(decision) = layer_list_decision(
+            path,
+            collapse_ok,
+            expand_ok,
+            &dir.collapse_tables,
+            &dir.expand_tables,
+        ) {
             return Some(decision);
         }
 
@@ -172,29 +160,14 @@ impl ReshapeRules {
         } else {
             None
         };
-
         if (collapse_depth_ok && dir.collapse_table_depth.is_some())
             || (expand_depth_ok && dir.expand_table_depth.is_some())
         {
             return eval_depth_pair(path.len(), eff_expand, eff_collapse);
         }
 
-        // 3. Config layer: deepest ancestor wins, then highest provenance rank, then collapse.
-        let mut best: Option<(usize, u32, bool)> = None;
-        for rule in &self.table_rules {
-            if (rule.collapse && !collapse_ok) || (!rule.collapse && !expand_ok) {
-                continue;
-            }
-            let depth = rule.segments.len();
-            if depth == 0 || depth > path.len() || path[..depth] != rule.segments[..] {
-                continue;
-            }
-            let candidate = (depth, rule.rank, rule.collapse);
-            if best.is_none_or(|b| candidate > b) {
-                best = Some(candidate);
-            }
-        }
-        if let Some((_, _, collapse)) = best {
+        // 3. Config layer: explicit rules, then config depths.
+        if let Some(collapse) = self.config_table_rule_decision(path, collapse_ok, expand_ok) {
             return Some(collapse);
         }
 
@@ -212,11 +185,10 @@ impl ReshapeRules {
         if directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables) {
             return false;
         }
-        if let Some(ref list) = cli.expand_tables
-            && list
-                .iter()
-                .filter_map(|r| parse_key_path(r).ok())
-                .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+        if cli
+            .expand_tables
+            .as_deref()
+            .is_some_and(|list| list_has_descendant(list, path))
         {
             return true;
         }
@@ -232,11 +204,11 @@ impl ReshapeRules {
             && cli.collapse_table_depth.is_none()
             && cli.expand_table_depth.is_none()
         {
-            if let Some(ref list) = directives.doc.expand_tables
-                && list
-                    .iter()
-                    .filter_map(|r| parse_key_path(r).ok())
-                    .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+            if directives
+                .doc
+                .expand_tables
+                .as_deref()
+                .is_some_and(|list| list_has_descendant(list, path))
             {
                 return true;
             }
@@ -244,11 +216,10 @@ impl ReshapeRules {
                 if directives.option_disabled(dir_path, FormatterOption::ExpandTables) {
                     continue;
                 }
-                if let Some(ref list) = dir.expand_tables
-                    && list
-                        .iter()
-                        .filter_map(|r| parse_key_path(r).ok())
-                        .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+                if dir
+                    .expand_tables
+                    .as_deref()
+                    .is_some_and(|list| list_has_descendant(list, path))
                 {
                     return true;
                 }
@@ -265,50 +236,46 @@ impl ReshapeRules {
         directives: &DocumentDirectives,
         cli: &PartialConfig,
     ) -> bool {
-        self.list_decision(path, scope_path, directives, cli) == Some(false)
+        let dir = directives.effective_table_directive(scope_path);
+        let (collapse_ok, expand_ok) = table_list_flags(scope_path, directives);
+        self.list_decision(path, collapse_ok, expand_ok, &dir, cli) == Some(false)
     }
 
     fn list_decision(
         &self,
         path: &[String],
-        scope_path: &[ScopeStep],
-        directives: &DocumentDirectives,
+        collapse_ok: bool,
+        expand_ok: bool,
+        dir: &crate::directives::Directive,
         cli: &PartialConfig,
     ) -> Option<bool> {
-        let dir = directives.effective_table_directive(scope_path);
-        let collapse_ok =
-            !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables);
-        let expand_ok =
-            !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables);
-
-        let cli_collapse = if collapse_ok {
-            cli.collapse_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        let cli_expand = if expand_ok {
-            cli.expand_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
+        if let Some(decision) = layer_list_decision(
+            path,
+            collapse_ok,
+            expand_ok,
+            &cli.collapse_tables,
+            &cli.expand_tables,
+        ) {
             return Some(decision);
         }
-
-        let dir_collapse = if collapse_ok {
-            dir.collapse_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        let dir_expand = if expand_ok {
-            dir.expand_tables.as_deref().unwrap_or(&[])
-        } else {
-            &[]
-        };
-        if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
+        if let Some(decision) = layer_list_decision(
+            path,
+            collapse_ok,
+            expand_ok,
+            &dir.collapse_tables,
+            &dir.expand_tables,
+        ) {
             return Some(decision);
         }
+        self.config_table_rule_decision(path, collapse_ok, expand_ok)
+    }
 
+    fn config_table_rule_decision(
+        &self,
+        path: &[String],
+        collapse_ok: bool,
+        expand_ok: bool,
+    ) -> Option<bool> {
         let mut best: Option<(usize, u32, bool)> = None;
         for rule in &self.table_rules {
             if (rule.collapse && !collapse_ok) || (!rule.collapse && !expand_ok) {
@@ -325,6 +292,67 @@ impl ReshapeRules {
         }
         best.map(|(_, _, collapse)| collapse)
     }
+}
+
+fn table_list_flags(scope_path: &[ScopeStep], directives: &DocumentDirectives) -> (bool, bool) {
+    (
+        !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables),
+        !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables),
+    )
+}
+
+fn layer_list_decision(
+    path: &[String],
+    collapse_ok: bool,
+    expand_ok: bool,
+    collapse_list: &Option<Vec<String>>,
+    expand_list: &Option<Vec<String>>,
+) -> Option<bool> {
+    let collapse = if collapse_ok {
+        collapse_list.as_deref().unwrap_or(&[])
+    } else {
+        &[]
+    };
+    let expand = if expand_ok {
+        expand_list.as_deref().unwrap_or(&[])
+    } else {
+        &[]
+    };
+    match_list_only(path, collapse, expand)
+}
+
+fn list_has_descendant(list: &[String], path: &[String]) -> bool {
+    list.iter()
+        .filter_map(|r| parse_key_path(r).ok())
+        .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+}
+
+fn should_skip_collapse_on_max_line_length(
+    scope_path: &[ScopeStep],
+    config: &Config,
+    directives: &DocumentDirectives,
+) -> bool {
+    let dir = directives.effective_table_directive(scope_path);
+    let eff_skip_len = config
+        .cli_overrides
+        .collapse_skip_on_max_line_length
+        .or(dir.collapse_skip_on_max_line_length)
+        .unwrap_or(config.collapse.skip_on_max_line_length);
+    eff_skip_len
+        && config.max_line_length.as_limit().is_some()
+        && !directives
+            .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnMaxLineLength)
+        && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength)
+}
+
+fn inline_table_keys(table: &Table) -> Vec<String> {
+    table
+        .iter()
+        .filter_map(|(k, item)| match item {
+            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn eval_depth_pair(
@@ -734,17 +762,8 @@ fn collapse_children(
                 continue;
             }
 
-            let eff_skip_len = cli
-                .collapse_skip_on_max_line_length
-                .or(dir.collapse_skip_on_max_line_length)
-                .unwrap_or(config.collapse.skip_on_max_line_length);
-            let skip_line_width = eff_skip_len
-                && config.max_line_length.as_limit().is_some()
-                && !directives.subtree_disables_option(
-                    scope_path,
-                    FormatterOption::SkipCollapseOnMaxLineLength,
-                )
-                && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
+            let skip_line_width =
+                should_skip_collapse_on_max_line_length(scope_path, config, directives);
             collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix, skip_line_width);
             continue;
         }
@@ -821,17 +840,8 @@ fn collapse_children(
                 }
             }
 
-            let eff_skip_len = cli
-                .collapse_skip_on_max_line_length
-                .or(dir.collapse_skip_on_max_line_length)
-                .unwrap_or(config.collapse.skip_on_max_line_length);
-            let skip_line_width = eff_skip_len
-                && config.max_line_length.as_limit().is_some()
-                && !directives.subtree_disables_option(
-                    scope_path,
-                    FormatterOption::SkipCollapseOnMaxLineLength,
-                )
-                && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
+            let skip_line_width =
+                should_skip_collapse_on_max_line_length(scope_path, config, directives);
             if skip_line_width
                 && let Some(limit) = config.max_line_length.as_limit()
                 && visual_width(&format!("{collapsed_prefix} = {{}}"), config.tab_width) > limit
@@ -1252,13 +1262,7 @@ fn expand_children(
         scope_path.pop();
     }
 
-    let inline_keys: Vec<String> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
-            _ => None,
-        })
-        .collect();
+    let inline_keys = inline_table_keys(table);
     for key_str in inline_keys {
         table_path.push(key_str.clone());
         scope_path.push(ScopeStep::Key(key_str.clone()));
@@ -1513,12 +1517,10 @@ fn expand_inline_table_at(
     parent.insert(key_str, Item::Table(expanded));
     expanded_paths.push(table_path.to_vec());
 
-    if allow_nested
-        && nested_inline_tables
-        && let Some(Item::Table(sub)) = parent.get_mut(key_str)
-    {
+    if allow_nested && let Some(Item::Table(sub)) = parent.get_mut(key_str) {
         let mut child_path = table_path.to_vec();
         let mut child_scope = scope_path.to_vec();
+        // When nested_inline_tables is false, still expand inner tables selected by expand.tables.
         expand_nested_inline_tables(
             sub,
             &mut child_path,
@@ -1526,19 +1528,7 @@ fn expand_inline_table_at(
             rules,
             config,
             directives,
-            expanded_paths,
-        );
-    } else if allow_nested && let Some(Item::Table(sub)) = parent.get_mut(key_str) {
-        // nested_inline_tables = false: still expand inner tables selected by expand.tables.
-        let mut child_path = table_path.to_vec();
-        let mut child_scope = scope_path.to_vec();
-        expand_explicit_nested_inline_tables(
-            sub,
-            &mut child_path,
-            &mut child_scope,
-            rules,
-            config,
-            directives,
+            !nested_inline_tables,
             expanded_paths,
         );
     }
@@ -1553,68 +1543,26 @@ fn expand_nested_inline_tables(
     rules: &ReshapeRules,
     config: &Config,
     directives: &DocumentDirectives,
+    explicit_only: bool,
     expanded_paths: &mut Vec<Vec<String>>,
 ) {
-    let keys: Vec<String> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
-            _ => None,
-        })
-        .collect();
-    for key_str in keys {
+    for key_str in inline_table_keys(table) {
         table_path.push(key_str.clone());
         scope_path.push(ScopeStep::Key(key_str.clone()));
-        if !directives.is_all_disabled(scope_path) {
-            expand_inline_table_at(
-                table,
-                &key_str,
+        let allowed = !explicit_only
+            || rules.matched_by_expand_tables(
                 table_path,
                 scope_path,
-                rules,
-                config,
                 directives,
-                true,
-                expanded_paths,
+                &config.cli_overrides,
+            )
+            || rules.has_expand_descendant(
+                table_path,
+                scope_path,
+                directives,
+                &config.cli_overrides,
             );
-        }
-        table_path.pop();
-        scope_path.pop();
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn expand_explicit_nested_inline_tables(
-    table: &mut Table,
-    table_path: &mut Vec<String>,
-    scope_path: &mut Vec<ScopeStep>,
-    rules: &ReshapeRules,
-    config: &Config,
-    directives: &DocumentDirectives,
-    expanded_paths: &mut Vec<Vec<String>>,
-) {
-    let keys: Vec<String> = table
-        .iter()
-        .filter_map(|(k, item)| match item {
-            Item::Value(Value::InlineTable(_)) => Some(k.to_owned()),
-            _ => None,
-        })
-        .collect();
-    for key_str in keys {
-        table_path.push(key_str.clone());
-        scope_path.push(ScopeStep::Key(key_str.clone()));
-        let explicit = rules.matched_by_expand_tables(
-            table_path,
-            scope_path,
-            directives,
-            &config.cli_overrides,
-        ) || rules.has_expand_descendant(
-            table_path,
-            scope_path,
-            directives,
-            &config.cli_overrides,
-        );
-        if explicit && !directives.is_all_disabled(scope_path) {
+        if allowed && !directives.is_all_disabled(scope_path) {
             expand_inline_table_at(
                 table,
                 &key_str,

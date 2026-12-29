@@ -73,12 +73,21 @@ fn rejects_invalid_config_value_with_exit_3() {
         ("sort_method = \"natural\"\n", "sort_method"),
     ];
 
+    assert_bad_config_cases(&dir, &xdg, &file, &cases);
+}
+
+fn assert_bad_config_cases(
+    dir: &TempDir,
+    xdg: &TempDir,
+    file: &std::path::Path,
+    cases: &[(&str, &str)],
+) {
     for (content, key) in cases {
         let cfg = dir.write("bad.toml", content);
         let out = cmd_isolated(xdg.path())
             .arg("--config")
             .arg(&cfg)
-            .arg(&file)
+            .arg(file)
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(3), "config: {content:?}");
@@ -826,22 +835,7 @@ fn rejects_invalid_ignore_files_with_exit_3() {
         ),
     ];
 
-    for (content, key) in cases {
-        let cfg = dir.write("bad.toml", content);
-        let out = cmd_isolated(xdg.path())
-            .arg("--config")
-            .arg(&cfg)
-            .arg(&file)
-            .output()
-            .unwrap();
-        assert_eq!(out.status.code(), Some(3), "config: {content:?}");
-        assert!(out.stdout.is_empty(), "config: {content:?}");
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            stderr.starts_with("toml-fmt:") && stderr.contains(key),
-            "expected actionable error mentioning {key} for {content:?}, got: {stderr:?}"
-        );
-    }
+    assert_bad_config_cases(&dir, &xdg, &file, &cases);
 }
 
 #[test]
