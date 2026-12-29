@@ -20,9 +20,10 @@ name = "demo"
 
 Without a separating blank line, an ordinary `# toml-fmt:` formatting directive
 attaches only to the immediately following key, table, array, or `[[...]]`
-header. `disable` is document-level only and is rejected directly above a node.
-`disable-next-node` is node-level only and must appear directly above a node
-with no separating blank line.
+header. `disable-file` is document-level only and applies to the whole file
+anywhere in the leading comment block before the first TOML content token (no
+separating blank line required). `disable` is node-level only and must appear
+directly above a node with no separating blank line.
 
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
@@ -44,7 +45,7 @@ name = "black"
 
 An ordinary formatting directive placed directly above a later element
 (index `> 0`) applies only to that element, not the whole group.
-`disable-next-node` never applies to the group: above any `[[...]]` element it
+`disable` never applies to the group: above any `[[...]]` element it
 covers only that element.
 
 An element with an element-scoped directive stays in its original position
@@ -71,7 +72,7 @@ zeta = []
 To skip all formatting for a generated or hand-aligned file:
 
 ```toml
-# toml-fmt: disable = ["all"]
+# toml-fmt: disable-file = ["all"]
 
 a=1
 b   =   2
@@ -84,32 +85,32 @@ the Disable Mask.
 To disable only selected formatter options for a file:
 
 ```toml
-# toml-fmt: disable = ["sort_keys", "quote.style"]
+# toml-fmt: disable-file = ["sort_keys", "quote.style"]
 
 z = 1
 a = 2
 ```
 
 To disable formatting for one table or element only, place
-`disable-next-node` directly above it:
+`disable` directly above it:
 
 ```toml
-# toml-fmt: disable-next-node = ["all"]
+# toml-fmt: disable = ["all"]
 [raw_data]
 "keep_me" = "as-is"
 ```
 
-Above a `[table]`, `disable-next-node` covers the whole table subtree. Above a
+Above a `[table]`, `disable` covers the whole table subtree. Above a
 `[[...]]` element, it covers only that element, not the rest of the group. Use
 `all` to disable every node-scoped option, or list individual option names.
 File-level options such as line endings, final newlines, and trimming remain
-controlled by document-level `disable`.
+controlled by `disable-file`.
 
 ## Override directives from the CLI
 
 Explicit CLI flags override Comment Directive formatting settings. For example,
 `toml-fmt --table-depth 2 file.toml` overrides a `# toml-fmt: table_depth = 1`
-directive in `file.toml`. Options listed in a `disable` or `disable-next-node`
+directive in `file.toml`. Options listed in a `disable-file` or `disable`
 mask are the exception: CLI flags cannot re-enable them.
 
 See the [Comment Directives reference](/toml-fmt/reference/comment-directives/)

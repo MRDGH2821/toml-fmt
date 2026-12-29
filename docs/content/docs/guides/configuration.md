@@ -94,7 +94,7 @@ cat Cargo.toml | toml-fmt --diff
 `toml-fmt` rejects unknown keys and invalid values with exit code `3`. Note
 that `trim_trailing_whitespace` is only valid as a configuration setting in
 `.editorconfig`, not in `toml-fmt.toml`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+`# toml-fmt: disable-file = ["trim_trailing_whitespace"]` suppresses trimming for a
 file.
 
 See the [Configuration reference](/toml-fmt/reference/configuration/) for

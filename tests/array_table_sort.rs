@@ -930,7 +930,7 @@ fn disabled_aot_element_stays_fixed_while_rule_sorts_enabled_elements() {
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"array_tables_order\"]
+# toml-fmt: disable = [\"array_tables_order\"]
 [[items]]
 name = \"a\"
 
@@ -941,7 +941,7 @@ name = \"c\"
 [[items]]
 name = \"c\"
 
-# toml-fmt: disable-next-node = [\"array_tables_order\"]
+# toml-fmt: disable = [\"array_tables_order\"]
 [[items]]
 name = \"a\"
 
@@ -954,7 +954,7 @@ name = \"z\"
 #[test]
 fn document_disabled_array_tables_order_skips_sorting_rule() {
     let input = "\
-# toml-fmt: disable = [\"array_tables_order\"]
+# toml-fmt: disable-file = [\"array_tables_order\"]
 
 [[items]]
 name = \"z\"

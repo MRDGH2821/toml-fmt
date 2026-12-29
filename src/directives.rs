@@ -153,9 +153,23 @@ impl DisableMask {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DirectiveScope {
-    Document,
-    Attached,
+struct ParseContext {
+    before_any_content: bool,
+    attaches_to_next_node: bool,
+}
+
+impl ParseContext {
+    // Validated in pass 1; pass 2 only extracts node-scoped fields from attached lines.
+    const AST_ATTACHED: Self = Self {
+        before_any_content: true,
+        attaches_to_next_node: true,
+    };
+}
+
+#[derive(Debug, Clone, Default)]
+struct ParsedLine {
+    file_disabled: Option<DisableMask>,
+    directive: Directive,
 }
 
 /// Parsed settings from one or more `# toml-fmt:` **Comment Directives**.
@@ -367,18 +381,36 @@ pub(crate) fn is_value_directive_line(trimmed: &str) -> bool {
     rest.starts_with("toml-fmt:")
 }
 
+/// Return true if a `# toml-fmt:` directive line applies `disable-file` (with no node-scoped keys).
+fn is_pure_disable_file_directive_line(trimmed: &str) -> bool {
+    let Some(body) = value_directive_body(trimmed) else {
+        return false;
+    };
+    if body.is_empty() {
+        return false;
+    }
+    let ctx = ParseContext {
+        before_any_content: true,
+        attaches_to_next_node: true,
+    };
+    parse_directive_body(body, ctx)
+        .is_ok_and(|parsed| parsed.file_disabled.is_some() && parsed.directive.is_empty())
+}
+
 /// Split a leading node prefix into `(stationary, attached)`.
 ///
 /// Stationary lines stay anchored at the top of the document across sorting and
 /// reshaping:
 /// - Any `#:` header line (e.g. `#:schema`, `#:tombi`, `#:taplo`), regardless of
 ///   whether a blank line follows it.
+/// - Any pure `# toml-fmt: disable-file = [...]` line in the leading comment block,
+///   regardless of whether a blank line follows it.
 /// - Any `# toml-fmt:` line separated by at least one blank line from the node.
 pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, String)> {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
     let last_stationary = lines.iter().enumerate().rev().find_map(|(idx, line)| {
         let trimmed = line.trim_start();
-        if is_foreign_header_line(trimmed) {
+        if is_foreign_header_line(trimmed) || is_pure_disable_file_directive_line(trimmed) {
             return Some(idx);
         }
         if is_value_directive_line(trimmed) && lines[idx + 1..].iter().any(|l| l.trim().is_empty())
@@ -396,9 +428,10 @@ pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, Strin
 
 /// Parse and validate all `# toml-fmt:` directives from `normalized` and `doc`.
 ///
-/// A `# toml-fmt:` line in the leading comment block separated from the first TOML
-/// content token by at least one blank line applies to the whole document; otherwise
-/// it attaches to the immediately following key, table, array, or `[[...]]` header.
+/// `disable-file` applies to the whole document anywhere in the leading comment block
+/// before the first TOML content token; `disable` attaches to the immediately following
+/// node. Other `# toml-fmt:` settings apply to the whole document when separated from the
+/// first TOML content token by at least one blank line, and otherwise attach to the next node.
 pub(crate) fn parse_directives(
     normalized: &str,
     doc: &DocumentMut,
@@ -409,7 +442,7 @@ pub(crate) fn parse_directives(
     let first_content_line = scan_first_content_line(normalized);
 
     // 1. Scan raw source outside strings to validate every `# toml-fmt:` line and
-    // collect document-level directives (leading comment block separated by a blank line).
+    // collect document-level directives.
     for comment in scan_comments(normalized) {
         if !is_value_directive_line(comment.text) {
             continue;
@@ -429,24 +462,23 @@ pub(crate) fn parse_directives(
                     .is_some_and(|between| between.iter().any(|l| l.trim().is_empty())),
                 None => true,
             };
-        let scope = if is_doc_scope {
-            DirectiveScope::Document
-        } else {
-            DirectiveScope::Attached
+        let ctx = ParseContext {
+            before_any_content: comment.before_any_content,
+            attaches_to_next_node: !is_doc_scope
+                && comment_attaches_to_next_node(&raw_lines, comment.line_no),
         };
-        let parsed = parse_directive_body(body, scope)
+        let parsed = parse_directive_body(body, ctx)
             .map_err(|msg| directive_error(file_context, comment.line_no, &msg))?;
 
+        if let Some(file_mask) = parsed.file_disabled {
+            out.doc.disabled = Some(
+                out.doc
+                    .disabled
+                    .map_or(file_mask, |dst| dst.union(file_mask)),
+            );
+        }
         if is_doc_scope {
-            out.doc.merge_from(&parsed);
-        } else if parsed.disabled.is_some()
-            && !comment_attaches_to_next_node(&raw_lines, comment.line_no)
-        {
-            return Err(directive_error(
-                file_context,
-                comment.line_no,
-                "invalid directive 'disable-next-node': must be directly above a TOML node",
-            ));
+            out.doc.merge_from(&parsed.directive);
         }
     }
 
@@ -632,16 +664,16 @@ fn parse_attached_directives(raw_prefix: &str) -> Directive {
     for line in lines {
         if let Some(body) = value_directive_body(line)
             && !body.is_empty()
-            && let Ok(parsed) = parse_directive_body(body, DirectiveScope::Attached)
+            && let Ok(parsed) = parse_directive_body(body, ParseContext::AST_ATTACHED)
         {
-            combined.merge_from(&parsed);
+            combined.merge_from(&parsed.directive);
         }
     }
     combined
 }
 
 /// Parse the key-value payload of a single directive line as a TOML inline table body.
-fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, String> {
+fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, String> {
     let wrapped = format!("__d = {{ {body} }}");
     let doc: DocumentMut = wrapped
         .parse()
@@ -653,7 +685,8 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
         .and_then(Value::as_inline_table)
         .ok_or_else(|| format!("invalid directive syntax '{body}'"))?;
 
-    let mut dir = Directive::default();
+    let mut out = ParsedLine::default();
+    let dir = &mut out.directive;
 
     for (key, value) in table.iter() {
         match key {
@@ -713,23 +746,25 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
                     }
                 }
             }
-            "disable" => {
-                if scope != DirectiveScope::Document {
+            "disable-file" => {
+                if !ctx.before_any_content {
                     return Err(
-                        "invalid directive 'disable': applies to the whole document; use 'disable-next-node' for a single node"
+                        "invalid directive 'disable-file': must appear in the leading comment block before any TOML content"
                             .to_owned(),
                     );
                 }
-                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
+                let mask = parse_disable_mask(key, value, false)?;
+                out.file_disabled = Some(out.file_disabled.map_or(mask, |dst| dst.union(mask)));
             }
-            "disable-next-node" => {
-                if scope != DirectiveScope::Attached {
+            "disable" => {
+                if !ctx.attaches_to_next_node {
                     return Err(
-                        "invalid directive 'disable-next-node': must be directly above a TOML node"
+                        "invalid directive 'disable': must be directly above a TOML node; use 'disable-file' to disable options for the whole file"
                             .to_owned(),
                     );
                 }
-                dir.disabled = Some(parse_disable_mask(key, value, scope)?);
+                let mask = parse_disable_mask(key, value, true)?;
+                dir.disabled = Some(dir.disabled.map_or(mask, |dst| dst.union(mask)));
             }
             other => {
                 return Err(format!("unknown directive key '{other}'"));
@@ -737,14 +772,10 @@ fn parse_directive_body(body: &str, scope: DirectiveScope) -> Result<Directive, 
         }
     }
 
-    Ok(dir)
+    Ok(out)
 }
 
-fn parse_disable_mask(
-    key: &str,
-    value: &Value,
-    scope: DirectiveScope,
-) -> Result<DisableMask, String> {
+fn parse_disable_mask(key: &str, value: &Value, node_scoped: bool) -> Result<DisableMask, String> {
     let Some(arr) = value.as_array() else {
         return Err(format!(
             "invalid value for directive '{key}': expected an array of formatter option names"
@@ -766,9 +797,9 @@ fn parse_disable_mask(
                 "invalid value for directive '{key}': unknown formatter option '{name}'"
             ));
         };
-        if scope == DirectiveScope::Attached && opt.is_document_only() {
+        if node_scoped && opt.is_document_only() {
             return Err(format!(
-                "invalid value for directive '{key}': formatter option '{name}' applies to the whole document and cannot be used with 'disable-next-node'"
+                "invalid value for directive '{key}': formatter option '{name}' applies to the whole file and can only be used with 'disable-file'"
             ));
         }
         mask = mask.union(DisableMask::from_option(opt));

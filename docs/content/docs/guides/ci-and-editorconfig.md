@@ -60,13 +60,13 @@ Precedence order:
 defaults -> XDG config -> .editorconfig -> project config -> Comment Directives -> CLI flags
 ```
 
-Explicit CLI flags override Comment Directive settings except options in a Disable Mask (`disable` or `disable-next-node`).
+Explicit CLI flags override Comment Directive settings except options in a Disable Mask (`disable-file` or `disable`).
 
 Important notes:
 
 - `trim_trailing_whitespace` defaults to `false` and is configured only via
   `.editorconfig` (it has no `toml-fmt.toml` key or CLI flag). Document-level
-  `# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for
+  `# toml-fmt: disable-file = ["trim_trailing_whitespace"]` suppresses trimming for
   a file. Whitespace inside multiline strings is preserved.
 - Bare `end_of_line = cr` is ignored because CR alone is not a valid TOML
   newline.

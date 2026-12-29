@@ -73,7 +73,7 @@ and `--force` are enabled by their presence and cannot be disabled with
 
 `trim_trailing_whitespace` has no CLI flag and no `toml-fmt.toml` key. It
 defaults to `false` and is configured through `.editorconfig`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+`# toml-fmt: disable-file = ["trim_trailing_whitespace"]` suppresses trimming for a
 file.
 
 ### Table reshaping
@@ -147,7 +147,7 @@ parsing is included and commented out, with its documented default except
 is unset. The starter also includes an Array-of-Tables Sort Rule example.
 Missing parent directories are created automatically.
 `trim_trailing_whitespace` is omitted because it is configured only through
-`.editorconfig`; document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`
+`.editorconfig`; document-level `# toml-fmt: disable-file = ["trim_trailing_whitespace"]`
 suppresses trimming for a file.
 
 | Flag                    | Behavior                                                                                                                                 |

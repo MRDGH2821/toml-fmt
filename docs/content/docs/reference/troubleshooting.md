@@ -56,7 +56,7 @@ trim_trailing_whitespace = true
 ```
 
 To suppress trimming for a particular file without changing `.editorconfig`,
-use document-level `# toml-fmt: disable = ["trim_trailing_whitespace"]`.
+use document-level `# toml-fmt: disable-file = ["trim_trailing_whitespace"]`.
 
 ## Exit code 3: `invalid TOML config` with an unknown field, wrong type, or invalid enum value
 

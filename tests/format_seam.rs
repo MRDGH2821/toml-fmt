@@ -210,12 +210,12 @@ name = \"c\"
             None,
         ),
         (
-            "element-scoped disable-next-node",
+            "element-scoped disable",
             "\
 [[items]]
 name = \"z\"
 
-# toml-fmt: disable-next-node = [\"quote.style\"]
+# toml-fmt: disable = [\"quote.style\"]
 [[items]]
 name = \"a\"
 
@@ -227,13 +227,13 @@ name = \"c\"
         (
             "document disable mask",
             "\
-# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]
+# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]
 
 [items]
 z = 1
 a = 2
 ",
-            Some("# toml-fmt: disable = [\"sort_keys\", \"quote.style\"]"),
+            Some("# toml-fmt: disable-file = [\"sort_keys\", \"quote.style\"]"),
         ),
     ];
 

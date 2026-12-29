@@ -26,7 +26,7 @@ defaults -> .editorconfig -> explicit config -> Comment Directives -> CLI flags
 ```
 
 Explicit CLI flags override Comment Directive formatting settings, except
-options listed in a Disable Mask (`disable` or `disable-next-node`).
+options listed in a Disable Mask (`disable-file` or `disable`).
 
 For stdin input, discovery starts from `cwd/_.toml`.
 
@@ -76,7 +76,7 @@ endings than LF endings. Ties and single-line inputs emit LF.
 
 `trim_trailing_whitespace` is **not** a valid key in `toml-fmt.toml` (it is
 rejected as an unknown key). Configure it in `.editorconfig`. Document-level
-`# toml-fmt: disable = ["trim_trailing_whitespace"]` suppresses trimming for a
+`# toml-fmt: disable-file = ["trim_trailing_whitespace"]` suppresses trimming for a
 file.
 
 ## Table reshaping keys

@@ -228,7 +228,7 @@ pub(crate) fn prepend_decor_prefix(decor: &mut Decor, prefix: &str) {
     if !combined.ends_with('\n') {
         combined.push('\n');
     }
-    combined.push_str(&existing);
+    combined.push_str(existing.trim_start_matches('\n'));
     decor.set_prefix(combined);
 }
 
