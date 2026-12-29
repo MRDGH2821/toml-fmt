@@ -6,7 +6,7 @@ use crate::config::{ArrayOfTablesRule, ArraySortBy, Config, SortMethod, SortOrde
 use crate::directives::{
     DocumentDirectives, FormatterOption, ScopeStep, is_foreign_header_line, is_value_directive_line,
 };
-use crate::format::{FileContext, collect_child_table_order};
+use crate::format::collect_child_table_order;
 use crate::sort::compare_value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,7 +121,6 @@ pub(crate) fn parse_json_path(input: &str) -> Result<Vec<PathSegment>, String> {
 pub(crate) fn capture_sort_keys(
     doc: &DocumentMut,
     config: &Config,
-    _file_context: &FileContext,
     directives: &DocumentDirectives,
 ) -> Vec<AotSnapshot> {
     let any_directive_aot = directives.doc.array_tables_order.is_some()

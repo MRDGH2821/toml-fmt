@@ -212,6 +212,14 @@ impl ReshapeRules {
         if directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables) {
             return false;
         }
+        if let Some(ref list) = cli.expand_tables
+            && list
+                .iter()
+                .filter_map(|r| parse_key_path(r).ok())
+                .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+        {
+            return true;
+        }
         if self
             .table_rules
             .iter()

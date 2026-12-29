@@ -564,7 +564,6 @@ name = \"v2\"
                 by: ArraySortBy::Key("name".to_owned()),
                 order: SortOrder::Descending,
                 method: Some(SortMethod::Lexicographic),
-                ..ArrayOfTablesRule::default()
             }],
         },
         ..Config::default()
@@ -1596,7 +1595,7 @@ name = \"z\"
 }
 
 #[test]
-fn aot_rule_keeps_disable_next_node_attached_to_its_element() {
+fn aot_rule_keeps_disable_attached_to_its_element() {
     let input = "\
 [[items]]
 name = \"z\"
@@ -1895,5 +1894,53 @@ empty = {}
     assert_eq!(
         assert_idempotent(empty_disabled, &empty_cfg),
         empty_disabled
+    );
+}
+
+#[test]
+fn mixed_disable_file_and_node_directive_stays_stationary_at_top() {
+    let input = "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+z = 'last'
+a = 1
+";
+    let cfg = Config {
+        sort_keys: true,
+        align_entries: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+a = 1
+z = \"last\"
+"
+    );
+
+    // Also test with table sorting so the header block moves across tables if not anchored.
+    let tbl_input = "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+[z]
+k = 'v'
+
+[a]
+m = 1
+";
+    let tbl_cfg = Config {
+        sort_tables: true,
+        align_entries: true,
+        ..Config::default()
+    };
+    assert_eq!(
+        assert_idempotent(tbl_input, &tbl_cfg),
+        "\
+# toml-fmt: disable-file = [\"align_entries\"], quote.style = \"double\"
+[a]
+m = 1
+
+[z]
+k = \"v\"
+"
     );
 }

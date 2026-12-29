@@ -444,8 +444,8 @@ pub(crate) fn is_value_directive_line(trimmed: &str) -> bool {
     rest.starts_with("toml-fmt:")
 }
 
-/// Return true if a `# toml-fmt:` directive line applies `disable-file` (with no node-scoped keys).
-fn is_pure_disable_file_directive_line(trimmed: &str) -> bool {
+/// Return true if a `# toml-fmt:` directive line includes `disable-file`.
+fn is_disable_file_directive_line(trimmed: &str) -> bool {
     let Some(body) = value_directive_body(trimmed) else {
         return false;
     };
@@ -456,8 +456,7 @@ fn is_pure_disable_file_directive_line(trimmed: &str) -> bool {
         before_any_content: true,
         attaches_to_next_node: true,
     };
-    parse_directive_body(body, ctx)
-        .is_ok_and(|parsed| parsed.file_disabled.is_some() && parsed.directive.is_empty())
+    parse_directive_body(body, ctx).is_ok_and(|parsed| parsed.file_disabled.is_some())
 }
 
 /// Split a leading node prefix into `(stationary, attached)`.
@@ -466,14 +465,14 @@ fn is_pure_disable_file_directive_line(trimmed: &str) -> bool {
 /// reshaping:
 /// - Any `#:` header line (e.g. `#:schema`, `#:tombi`, `#:taplo`), regardless of
 ///   whether a blank line follows it.
-/// - Any pure `# toml-fmt: disable-file = [...]` line in the leading comment block,
+/// - Any `# toml-fmt:` line containing `disable-file` in the leading comment block,
 ///   regardless of whether a blank line follows it.
 /// - Any `# toml-fmt:` line separated by at least one blank line from the node.
 pub(crate) fn split_stationary_header_prefix(raw: &str) -> Option<(String, String)> {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
     let last_stationary = lines.iter().enumerate().rev().find_map(|(idx, line)| {
         let trimmed = line.trim_start();
-        if is_foreign_header_line(trimmed) || is_pure_disable_file_directive_line(trimmed) {
+        if is_foreign_header_line(trimmed) || is_disable_file_directive_line(trimmed) {
             return Some(idx);
         }
         if is_value_directive_line(trimmed) && lines[idx + 1..].iter().any(|l| l.trim().is_empty())

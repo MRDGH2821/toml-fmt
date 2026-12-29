@@ -1775,3 +1775,25 @@ version = \"1.101.0\"
 ",
     );
 }
+
+#[test]
+fn cli_expand_tables_expands_nested_inline_table_ancestor_without_depth() {
+    let dir = common::TempDir::new("toml-fmt-cli-expand-desc", "case");
+    let xdg = common::TempDir::new("toml-fmt-cli-expand-desc", "xdg");
+    let input = "a = { b = { c = 1 } }\n";
+    let out = common::run_stdin_isolated(
+        xdg.path(),
+        dir.path(),
+        &["--expand-inline-tables", "--expand-tables", "a.b"],
+        input,
+    );
+    assert_ok_stdout(
+        &out,
+        "\
+[a]
+
+[a.b]
+c = 1
+",
+    );
+}

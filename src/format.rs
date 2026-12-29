@@ -64,12 +64,8 @@ pub fn format(
         .map_err(|msg| FormatError { message: msg })?;
 
     crate::quote::normalize_quotes(&mut doc, &effective_config, &directives);
-    let aot_snapshots = crate::array_table_sort::capture_sort_keys(
-        &doc,
-        &effective_config,
-        file_context,
-        &directives,
-    );
+    let aot_snapshots =
+        crate::array_table_sort::capture_sort_keys(&doc, &effective_config, &directives);
     crate::array_table_sort::apply_sorted_arrays(&mut doc, aot_snapshots);
     crate::reshape::reshape_document(&mut doc, &effective_config, &directives);
     crate::sort::sort_document(&mut doc, &effective_config, &directives);
