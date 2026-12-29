@@ -70,7 +70,7 @@ When `--config <PATH>` is passed, steps 2 and 4 are skipped, while
 Explicit CLI flags track only flags you actually passed. Leaving a flag off
 the command line lets Comment Directives override config files, while passing a
 CLI flag explicitly (such as `--collapse-table-depth 1`) overrides a directive. Options
-listed in a **Disable Mask** (`disable` or `disable-next-node`) are the
+listed in a **Disable Mask** (`disable-file` or `disable`) are the
 exception: CLI flags cannot re-enable them.
 
 ## Formatting pass order
@@ -80,7 +80,7 @@ For each input, `toml-fmt` runs these passes in order:
 1. Parse TOML (normalizing CRLF to LF internally).
 2. Validate strict TOML v1.0.0 rules when `toml_version = "v1.0.0"`.
 3. Parse and validate Comment Directives. Return input unchanged if
-   document-level `# toml-fmt: disable = ["all"]` is present, regardless of
+   document-level `# toml-fmt: disable-file = ["all"]` is present, regardless of
    CLI flags. Otherwise, disabled options are skipped by each later pass for
    their scope; masks on tables, entries, and array-of-tables elements inherit
    by union.
@@ -91,7 +91,7 @@ For each input, `toml-fmt` runs these passes in order:
 7. Sort keys, tables, arrays, and inline tables.
 8. Format spacing, indentation, trailing commas, line width, and alignment.
 9. Trim trailing whitespace outside multiline strings (when enabled via
-   `.editorconfig` and not disabled by a document-level `disable` mask), apply
+   `.editorconfig` and not disabled by a `disable-file` mask), apply
    final newline policy, and emit the resolved line ending.
 
 ## `version_sort` vs `lexicographic`

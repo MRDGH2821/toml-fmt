@@ -762,7 +762,7 @@ fn collapse_children(
                 continue;
             }
 
-            let header_comment = extract_header_comment(sub);
+            let (stationary_prefix, header_comment) = split_header_prefix_for_collapse(sub);
             let mut inline = InlineTable::new();
             inline.decor_mut().set_prefix(" ");
             parent.insert(&key_str, Item::Value(Value::InlineTable(inline)));
@@ -785,6 +785,9 @@ fn collapse_children(
             if let Some(mut key_mut) = parent.key_mut(&key_str) {
                 key_mut.leaf_decor_mut().set_prefix(combined);
                 key_mut.leaf_decor_mut().set_suffix(" ");
+            }
+            if let Some(stationary) = stationary_prefix {
+                prepend_prefix_to_table(parent, &stationary);
             }
             continue;
         }
@@ -830,13 +833,19 @@ fn collapse_array_of_tables(
     };
 
     let mut arr = Array::new();
+    let mut first_stationary_prefix: Option<String> = None;
     let mut first_header_comment: Option<String> = None;
 
     for (i, elem) in aot.iter().enumerate() {
-        let hc = extract_header_comment(elem);
+        let (stationary, hc) = if i == 0 {
+            split_header_prefix_for_collapse(elem)
+        } else {
+            (None, extract_header_comment(elem))
+        };
         let inline = table_to_inline_table(elem, config.toml_version);
         let mut val = Value::InlineTable(inline);
         if i == 0 {
+            first_stationary_prefix = stationary;
             first_header_comment = hc;
         } else if let Some(comment) = hc {
             val.decor_mut().set_prefix(format!("\n{comment}"));
@@ -864,6 +873,9 @@ fn collapse_array_of_tables(
         let prefix = first_header_comment.unwrap_or_default();
         key_mut.leaf_decor_mut().set_prefix(prefix);
         key_mut.leaf_decor_mut().set_suffix(" ");
+    }
+    if let Some(stationary) = first_stationary_prefix {
+        prepend_prefix_to_table(parent, &stationary);
     }
 }
 

@@ -1260,7 +1260,7 @@ fn disabled_entry_blocks_collapse_of_containing_table() {
     let input = "\
 [a]
 k = 1
-# toml-fmt: disable-next-node = [\"collapse.table_depth\"]
+# toml-fmt: disable = [\"collapse.table_depth\"]
 raw  =  2
 
 [b]
@@ -1271,7 +1271,7 @@ b.k = 3
 
 [a]
 k = 1
-# toml-fmt: disable-next-node = [\"collapse.table_depth\"]
+# toml-fmt: disable = [\"collapse.table_depth\"]
 raw  =  2
 ";
     assert_eq!(fmt_with(input, &cfg), expected);
@@ -1282,7 +1282,7 @@ fn disabled_entry_blocks_dotted_expansion() {
     let cfg = depth_cfg(2);
     let input = "\
 a.b = 1
-# toml-fmt: disable-next-node = [\"expand.table_depth\"]
+# toml-fmt: disable = [\"expand.table_depth\"]
 a.c  =  2
 ";
     assert_eq!(fmt_with(input, &cfg), input);
@@ -1303,7 +1303,7 @@ fn document_disabled_collapse_arrays_of_tables_is_not_collapsed() {
         ..Config::default()
     };
     let input = "\
-# toml-fmt: disable = [\"collapse.arrays_of_tables\"]
+# toml-fmt: disable-file = [\"collapse.arrays_of_tables\"]
 
 [[items]]
 name = \"b\"
@@ -1331,7 +1331,7 @@ fn disabled_aot_element_blocks_group_collapse() {
     let input = "\
 [[items]]
 name = \"b\"
-# toml-fmt: disable-next-node = [\"collapse.arrays_of_tables\"]
+# toml-fmt: disable = [\"collapse.arrays_of_tables\"]
 [[items]]
 name = \"a\"
 ";
@@ -1339,7 +1339,7 @@ name = \"a\"
 [[items]]
 name = \"b\"
 
-# toml-fmt: disable-next-node = [\"collapse.arrays_of_tables\"]
+# toml-fmt: disable = [\"collapse.arrays_of_tables\"]
 [[items]]
 name = \"a\"
 ";
@@ -1365,7 +1365,7 @@ fn document_disabled_table_depth_ignores_cli_table_depth() {
         ..Config::default()
     };
     let input = "\
-# toml-fmt: disable = [\"collapse.table_depth\"]
+# toml-fmt: disable-file = [\"collapse.table_depth\"]
 
 [a.b]
 x = 1
@@ -1387,7 +1387,7 @@ fn document_disabled_explicit_table_lists_ignore_cli_and_config() {
         ..Config::default()
     };
     let collapse_input = "\
-# toml-fmt: disable = [\"collapse.tables\"]
+# toml-fmt: disable-file = [\"collapse.tables\"]
 
 [a.b]
 x = 1
@@ -1406,7 +1406,7 @@ x = 1
         ..Config::default()
     };
     let expand_input = "\
-# toml-fmt: disable = [\"expand.tables\"]
+# toml-fmt: disable-file = [\"expand.tables\"]
 
 a.b = 1
 ";

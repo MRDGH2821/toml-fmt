@@ -26,7 +26,7 @@ defaults -> .editorconfig -> explicit config -> Comment Directives -> CLI flags
 ```
 
 Explicit CLI flags override Comment Directive formatting settings, except
-options listed in a Disable Mask (`disable` or `disable-next-node`).
+options listed in a Disable Mask (`disable-file` or `disable`).
 
 For stdin input, discovery starts from `cwd/_.toml`.
 

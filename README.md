@@ -63,7 +63,7 @@ Without `--config`, settings resolve from lowest to highest precedence:
 6. Explicit CLI flags
 
 Explicit CLI flags override Comment Directive settings, except options listed
-in a **Disable Mask** (`disable` or `disable-next-node`).
+in a **Disable Mask** (`disable-file` or `disable`).
 
 When `--config <PATH>` is passed, XDG and project config discovery are skipped.
 Unknown keys and invalid values in config files fail with exit code `3`.
@@ -188,13 +188,15 @@ Override config files per document or scope using **Comment Directives**
 (`# toml-fmt: <key = value, ...>`):
 
 - **Document level:** in the leading comment block separated from the first
-  TOML content by at least one blank line. `disable` is document-level only and
-  is rejected if placed directly above a node.
+  TOML content by at least one blank line. `disable-file` is document-level only
+  and is valid anywhere in the leading comment block before the first TOML
+  content token (no separating blank line required), and rejected after TOML
+  content.
 - **Value/header level:** directly above a key, table, array, or `[[...]]`
   header with no separating blank line. For ordinary formatting directives,
   placing one directly above the first `[[...]]` element applies to the group,
   and placing one above element index `> 0` applies only to that element.
-  `disable-next-node` is node-level only: above a `[table]` it covers the table
+  `disable` is node-level only: above a `[table]` it covers the table
   subtree, and above a `[[...]]` element it covers only that element (never the
   group), with no blank line between them.
 
@@ -208,18 +210,18 @@ Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
 `method`), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
 `collapse.tables`, `collapse.arrays_of_tables`, `collapse.empty_tables`,
 `collapse.skip_on_max_line_length`, `collapse.commented_only_tables`,
-`quote.keys`, `quote.style`, `disable`, and `disable-next-node`. Explicit CLI
+`quote.keys`, `quote.style`, `disable-file`, and `disable`. Explicit CLI
 flags override matching directive settings.
 
-`disable = ["sort_keys", "quote.style"]` in the leading comment block separated
-from the first TOML node by a blank line applies a **Disable Mask** to the whole
-file. `disable-next-node = [...]` directly above a key, `[table]`, or `[[...]]`
+`disable-file = ["sort_keys", "quote.style"]` in the leading comment block before
+the first TOML content token applies a **Disable Mask** to the whole
+file. `disable = [...]` directly above a key, `[table]`, or `[[...]]`
 element applies the mask only to that node: one entry, a whole table subtree,
 or one element of an array-of-tables group. See the Comment Directives reference
 for the valid option names. `all` disables every formatter option in
-document-level `disable`; in `disable-next-node`, it disables every node-scoped
+document-level `disable-file`; in node-level `disable`, it disables every node-scoped
 option, while file-level options (`end_of_line`, `insert_final_newline`, and
-`trim_trailing_whitespace`) remain controlled only by document-level `disable`.
+`trim_trailing_whitespace`) remain controlled only by `disable-file`.
 Masks combine by union down child scopes, and explicit CLI flags cannot
 re-enable a disabled option. TOML syntax, Comment Directive syntax, and the
 requested TOML version are still validated.
