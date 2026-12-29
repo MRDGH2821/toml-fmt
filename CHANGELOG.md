@@ -4,6 +4,100 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## [0.2.0](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.2..v0.2.0) - 2026-12-29
+
+### Bug Fixes
+
+- **(megalinter)** remove duplicated code blocks - ([46a042d](https://github.com/MRDGH2821/toml-fmt/commit/46a042d0a8fbaa3282ef2555190d862474ce8b6f)) - MRDGH2821
+- keep AOT sorting comments and directives stable - ([35a51f3](https://github.com/MRDGH2821/toml-fmt/commit/35a51f3ddc5b130e641234d9506bd31a886182b8)) - MRDGH2821
+- honor CLI expand.tables descendants, anchor mixed disable-file lines, drop unused param - ([23fb60a](https://github.com/MRDGH2821/toml-fmt/commit/23fb60a380343ba291aedeed12bc27ec29e46152)) - MRDGH2821
+- widen DisableMask to u64 with compile-time bound - ([d949bdc](https://github.com/MRDGH2821/toml-fmt/commit/d949bdcbdc2408519842e6a405e95cd3c41daf1c)) - MRDGH2821
+- strip MD051 line-range fragments in research note - ([1ed6295](https://github.com/MRDGH2821/toml-fmt/commit/1ed6295f7067a83ea855750d86d98b8a825daf6e)) - MRDGH2821
+
+### Documentation
+
+- add config parsing and JSON Schema research notes - ([5d4f858](https://github.com/MRDGH2821/toml-fmt/commit/5d4f858030fc941c4a8b1f65fee2297325a6b94b)) - MRDGH2821
+- add CLI completions and usage-rs research notes - ([caec230](https://github.com/MRDGH2821/toml-fmt/commit/caec230ef2e6a258d6e8649c3335635bef762467)) - MRDGH2821
+- document schema directive and record ADR 0004 - ([ebd2336](https://github.com/MRDGH2821/toml-fmt/commit/ebd23366fd4236fba4db01ce529fc0346371f3a6)) - MRDGH2821
+- add ADR 0005 for usage-rs CLI parser migration - ([6ef4731](https://github.com/MRDGH2821/toml-fmt/commit/6ef47319b9ff430e8202001d7cf8de45d96e4b4a)) - MRDGH2821
+- record ADR 0003 for init and bare TTY - ([a72fc85](https://github.com/MRDGH2821/toml-fmt/commit/a72fc85c55f81e1e2efa8b1311dc8ef31aab15ce)) - MRDGH2821
+- repair lychee-flagged research links - ([c277cdb](https://github.com/MRDGH2821/toml-fmt/commit/c277cdb5d8598a64aecda582250253cd1541fc78)) - MRDGH2821
+- remove ephemeral spike reference from ADR 0005 - ([80e32e7](https://github.com/MRDGH2821/toml-fmt/commit/80e32e78fe35511b9f6df708642a3a45f9c7e952)) - MRDGH2821
+- correct documentation accuracy gaps - ([648ca15](https://github.com/MRDGH2821/toml-fmt/commit/648ca1519356e1993d14858fc2849afed95654b6)) - MRDGH2821
+- document disable masks and refresh project docs - ([31f33a9](https://github.com/MRDGH2821/toml-fmt/commit/31f33a99b2c4873bdc7d817a3dc93bcdd8754031)) - MRDGH2821
+- clarify directive placement rules - ([69babd8](https://github.com/MRDGH2821/toml-fmt/commit/69babd85f333ac755fa0cfca48e6deaa1990a14b)) - MRDGH2821
+- note disable mask for trim_trailing_whitespace - ([c1a94dd](https://github.com/MRDGH2821/toml-fmt/commit/c1a94dd6daa346442838c5403f7c1272549cebe0)) - MRDGH2821
+- note sort_keys disable mask in fact ledger - ([4cd1c88](https://github.com/MRDGH2821/toml-fmt/commit/4cd1c88e2e047e3b1ed1b984fd0ead3342137ab9)) - MRDGH2821
+- refresh ADR 0003 schema rationale - ([0bfb176](https://github.com/MRDGH2821/toml-fmt/commit/0bfb17610608cad9efdac054e96e287eccba5772)) - MRDGH2821
+- record init subcommand in ADR 0005 - ([aaa6755](https://github.com/MRDGH2821/toml-fmt/commit/aaa67550b2831d0ad4d385943d7323557a5aa1e1)) - MRDGH2821
+- correct remaining documentation accuracy gaps - ([0ebb3e1](https://github.com/MRDGH2821/toml-fmt/commit/0ebb3e174a74c9d643e0a472b7fe3e1d234a3447)) - MRDGH2821
+- point release workflows to canonical rule - ([c98a9b9](https://github.com/MRDGH2821/toml-fmt/commit/c98a9b9eed8d848d32ce33a1bc1424487409bd0b)) - MRDGH2821
+- record glossary, ADRs, and directive research for spec #38 - ([5acf5bc](https://github.com/MRDGH2821/toml-fmt/commit/5acf5bcd4a4bbfe00267e71a870642f28b7eec73)) - MRDGH2821
+- align glossary, ADRs, and table-reshaping guide with spec #38 - ([d8efaf1](https://github.com/MRDGH2821/toml-fmt/commit/d8efaf1d54d67db977aae143e1be8d3969de6e36)) - MRDGH2821
+- add superseded banner, record serde constraint, and note markdown rules - ([b521bc1](https://github.com/MRDGH2821/toml-fmt/commit/b521bc1821aa8eb0d341218ac41bff14ca3ba077)) - MRDGH2821
+- update ADR 0005, contributing guide, and AI log - ([8eec994](https://github.com/MRDGH2821/toml-fmt/commit/8eec994e37a5b57e4da13d26db70ea6ff8c9676e)) - MRDGH2821
+- drop hardcoded version line from getting-started tutorial - ([d37b174](https://github.com/MRDGH2821/toml-fmt/commit/d37b174f458ff0610280df57ff552e8a6c6421e0)) - MRDGH2821
+
+### Features
+
+- parse config via serde and generate Draft-07 JSON Schema - ([c7e0cc0](https://github.com/MRDGH2821/toml-fmt/commit/c7e0cc0274f6f2312b465016f4456ea44ef4148a)) - MRDGH2821
+- migrate CLI parser to usage-rs with completion subcommand - ([bd79b69](https://github.com/MRDGH2821/toml-fmt/commit/bd79b69a2c1e5365934e3a2b722e9435917558dc)) - MRDGH2821
+- merge issue #22 usage-rs migration into integration branch - ([06b8b32](https://github.com/MRDGH2821/toml-fmt/commit/06b8b32bbf316dcd6d935b8eefa0fd115adcb2d3)) - MRDGH2821
+- merge issue #21 serde config and JSON Schema - ([ed564a3](https://github.com/MRDGH2821/toml-fmt/commit/ed564a3dd1e564d95d112d770e2783272eb7d182)) - MRDGH2821
+- add init subcommand and bare-TTY usage hint - ([b8327a4](https://github.com/MRDGH2821/toml-fmt/commit/b8327a45d724cdb61b938437f84d3cff99750fb6)) - MRDGH2821
+- merge issue #23 init subcommand and bare-TTY hint - ([bf12253](https://github.com/MRDGH2821/toml-fmt/commit/bf1225316ae2ad9416623499871464eba1149edf)) - MRDGH2821
+- support per-option disable masks and disable-next-node - ([cfab7c9](https://github.com/MRDGH2821/toml-fmt/commit/cfab7c9cdbf20675011261d45fb26d90c8db105a)) - MRDGH2821
+- add 1:1 editorconfig keys and respect_editorconfig - ([359ca1a](https://github.com/MRDGH2821/toml-fmt/commit/359ca1a0413c5e1de8d4dcda7b57bcccd5fc5abf)) - MRDGH2821
+- add file overrides, expand/collapse tables, and drop sort files - ([7c39b5d](https://github.com/MRDGH2821/toml-fmt/commit/7c39b5d9afcaa6e75f39f71e2a2314fef730589e)) - MRDGH2821
+- rename disable directives to disable-file and disable - ([c6eab39](https://github.com/MRDGH2821/toml-fmt/commit/c6eab39d34e0ceddc0a01e94fb779e50b4836eba)) - MRDGH2821
+- expand opted-in inline tables into headers - ([f752aad](https://github.com/MRDGH2821/toml-fmt/commit/f752aad06a8af853b6f96fb11ebd24cfb86c8983)) - MRDGH2821
+- add ignore_files glob lists to skip matching files - ([c04cd43](https://github.com/MRDGH2821/toml-fmt/commit/c04cd43a0fed4ff9e969629430f4a9cfcea563ce)) - MRDGH2821
+- generate man page and CLI reference via usage CLI - ([946c170](https://github.com/MRDGH2821/toml-fmt/commit/946c1708947c3b5ca7554442c269c56b0f99e76c)) - MRDGH2821
+
+### Miscellaneous Chores
+
+- **(copier)** update template - ([6094892](https://github.com/MRDGH2821/toml-fmt/commit/60948925352ded42894ab3ba1b43b074bbf85222)) - MRDGH2821
+- **(cspell)** add Rust and CLI research terms - ([d8b5271](https://github.com/MRDGH2821/toml-fmt/commit/d8b5271954bdfcb9d6185a43497e26311d809810)) - MRDGH2821
+- **(cspell)** add rsplit - ([d5d0245](https://github.com/MRDGH2821/toml-fmt/commit/d5d0245ed423635d4e1fb7ec5221c9e62509428b)) - MRDGH2821
+- **(cspell)** add MegaLinter-flagged project terms - ([e8c37bd](https://github.com/MRDGH2821/toml-fmt/commit/e8c37bd9894356f6249976bf3575725e25fee597)) - MRDGH2821
+- **(cspell)** ignore agent transcript logs - ([f118e9f](https://github.com/MRDGH2821/toml-fmt/commit/f118e9ffaf4757b54b3a23312bfd0ba9c4bd6bdf)) - MRDGH2821
+- **(hk)** use group exclude for markdown steps and preserve bun-fmt excludes - ([adacfe3](https://github.com/MRDGH2821/toml-fmt/commit/adacfe384350144f4ff3e0ef462cc2fcfe206ed3)) - MRDGH2821
+- **(hk)** move cli-generated.md exclude for bun fmt to bunfig.toml - ([6b201f6](https://github.com/MRDGH2821/toml-fmt/commit/6b201f63d5eef0863f47128352bf8f0a54ca3853)) - MRDGH2821
+- **(jscpd)** ignore generated docs/public/schema.json - ([d9433a2](https://github.com/MRDGH2821/toml-fmt/commit/d9433a224bcf36c75a5efc99cfc79db138762ea0)) - MRDGH2821
+- update instructions - ([5883c65](https://github.com/MRDGH2821/toml-fmt/commit/5883c65c41b0aabee10cd2bfe9015e1ce15900af)) - MRDGH2821
+- merge pull request #25 from MRDGH2821/mrdgh2821/chore/instructions-and-research - ([2947390](https://github.com/MRDGH2821/toml-fmt/commit/2947390f1f3fc658614bf49da04753809127aa80)) - Mihir Rabade
+- merge origin/mrdgh2821/feat/schema-usage-rs-init into MRDGH2821/impl-21-schema - ([226752d](https://github.com/MRDGH2821/toml-fmt/commit/226752d06f4a31246fa3936d32b9f0fb988049b7)) - MRDGH2821
+- merge pull request #30 from MRDGH2821/mrdgh2821/docs/adr-0005-spike-reference - ([e775163](https://github.com/MRDGH2821/toml-fmt/commit/e77516378a863ff074b50f0c5cb88f1213022c53)) - Mihir Rabade
+- record AI work log for disable masks - ([c764bd5](https://github.com/MRDGH2821/toml-fmt/commit/c764bd50065943a304347239dd1ee51b871d4c64)) - MRDGH2821
+- record AI work log for outdated docs fixes - ([bcf2a39](https://github.com/MRDGH2821/toml-fmt/commit/bcf2a392e093b18ba97bc739dead8173299a5dc7)) - MRDGH2821
+- record AI work log for full docs accuracy audit - ([763d526](https://github.com/MRDGH2821/toml-fmt/commit/763d526de72ce079fbd86ca5ed63eab78cedbf72)) - MRDGH2821
+- record AI work log for AOT sorting fixes - ([6b006a0](https://github.com/MRDGH2821/toml-fmt/commit/6b006a075fbbd0e68b89efccbab6d4764b55e6e9)) - MRDGH2821
+- record AI work log for retrospective follow-ups - ([189e89e](https://github.com/MRDGH2821/toml-fmt/commit/189e89e449a4218e11c720cc9bfc05be2ad1b675)) - MRDGH2821
+- record AI work log for MegaLinter fixes - ([43b736f](https://github.com/MRDGH2821/toml-fmt/commit/43b736f9d9ed33af9fc9eca785b050ba877004e0)) - MRDGH2821
+- record AI work log for spec #38 review cleanup - ([054a91f](https://github.com/MRDGH2821/toml-fmt/commit/054a91f0af67dd87249d57be332abdf7cf33eeec)) - MRDGH2821
+- merge pull request #47 from MRDGH2821/MRDGH2821/feat/usage-manpage-and-cli-docs - ([3479b3d](https://github.com/MRDGH2821/toml-fmt/commit/3479b3d38ce80ad3b97d7ccedf51919b03964f4c)) - Mihir Rabade
+- merge pull request #48 from MRDGH2821/MRDGH2821/chore/pre-release-ci-and-docs-cleanup - ([9ab3821](https://github.com/MRDGH2821/toml-fmt/commit/9ab382130b30775342e5fd7a2ee0a3faa5cf6af7)) - Mihir Rabade
+
+### Refactoring
+
+- **(jscpd)** eliminate remaining Rust code clones - ([56ae3bc](https://github.com/MRDGH2821/toml-fmt/commit/56ae3bcd4458ce8f4fa210b832b863dc476238d3)) - MRDGH2821
+- remove duplicate blocks in init tests and overrides - ([a7d83a0](https://github.com/MRDGH2821/toml-fmt/commit/a7d83a027a1de9fe3982110d2f48f66adfe85c4f)) - MRDGH2821
+- merge init duplicate-code cleanup - ([a3bf5cb](https://github.com/MRDGH2821/toml-fmt/commit/a3bf5cbfb7daa29d47f1a39454a9ad8025723930)) - MRDGH2821
+
+### Tests
+
+- add formatter seam matrix and idempotency checks - ([db9313e](https://github.com/MRDGH2821/toml-fmt/commit/db9313e613487b735d918876b27be9dad401613a)) - MRDGH2821
+- verify documented defaults flags and workflows - ([f134a85](https://github.com/MRDGH2821/toml-fmt/commit/f134a8595f1c6f665a9b0df4e7e98ecd99d1be1a)) - MRDGH2821
+- cover empty override key and disallowed override files field - ([0c98581](https://github.com/MRDGH2821/toml-fmt/commit/0c9858147f84a09fd62e18227cf9aedb098779eb)) - MRDGH2821
+- isolate remaining CLI integration tests from host config - ([c23ce68](https://github.com/MRDGH2821/toml-fmt/commit/c23ce68682b255b7d89e377ebe92eee8e55a913d)) - MRDGH2821
+
+### Ci
+
+- **(github)** run cargo tests when schema.json changes - ([b414c2c](https://github.com/MRDGH2821/toml-fmt/commit/b414c2c172a263d1ffe87b3331191bf8ce2dacf3)) - MRDGH2821
+- **(github)** trigger cargo tests on usage spec changes - ([ce800fd](https://github.com/MRDGH2821/toml-fmt/commit/ce800fd9b10e28b895900347f7c1280f9201c00f)) - MRDGH2821
+
+---
+
 ## [0.1.2](https://github.com/MRDGH2821/toml-fmt/compare/v0.1.1..v0.1.2) - 2026-12-27
 
 ### Bug Fixes
