@@ -248,9 +248,13 @@ struct Cli {
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     align_comments: Option<bool>,
 
-    /// Target Table Depth for collapse/expansion (unset preserves source shape).
+    /// Target Table Depth at or below which dotted keys expand into `[table]` headers.
     #[usage(long, value_name = "N")]
-    table_depth: Option<usize>,
+    expand_table_depth: Option<usize>,
+
+    /// Target Table Depth above which tables collapse into dotted keys.
+    #[usage(long, value_name = "N")]
+    collapse_table_depth: Option<usize>,
 
     /// Table key paths always written with explicit `[table]` headers (repeatable or comma-separated).
     #[usage(long, value_name = "PATH", var)]
@@ -260,17 +264,17 @@ struct Cli {
     #[usage(long, value_name = "PATH", var)]
     collapse_tables: Option<Vec<String>>,
 
-    /// Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false).
+    /// Collapse `[[array_of_tables]]` deeper than `--collapse-table-depth` into inline-table arrays (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_arrays_of_tables: Option<bool>,
 
-    /// Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true).
+    /// Collapse empty leaf tables deeper than `--collapse-table-depth` into `name = {}` (default: true).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
     collapse_empty_tables: Option<bool>,
 
     /// Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
-    skip_collapse_on_line_width: Option<bool>,
+    skip_collapse_on_max_line_length: Option<bool>,
 
     /// Allow collapsing tables containing only comments (default: false).
     #[usage(long, value_name = "BOOL", require_equals, default_missing = "true")]
@@ -348,12 +352,13 @@ impl Cli {
             allowed_blank_lines: self.allowed_blank_lines,
             align_entries: self.align_entries,
             align_comments: self.align_comments,
-            table_depth: self.table_depth,
+            expand_table_depth: self.expand_table_depth,
             expand_tables,
+            collapse_table_depth: self.collapse_table_depth,
             collapse_tables,
             collapse_arrays_of_tables: self.collapse_arrays_of_tables,
             collapse_empty_tables: self.collapse_empty_tables,
-            skip_collapse_on_line_width: self.skip_collapse_on_line_width,
+            collapse_skip_on_max_line_length: self.skip_collapse_on_max_line_length,
             collapse_commented_only_tables: self.collapse_commented_only_tables,
             sort_keys: self.sort_keys,
             sort_tables: self.sort_tables,
@@ -554,6 +559,19 @@ fn main() -> ExitCode {
             stderr_color,
             ANSI_BOLD_RED,
             "invalid value for '--tab-width': expected a positive integer, got 0",
+        );
+        return ExitCode::from(EXIT_USAGE);
+    }
+
+    if let (Some(expand), Some(collapse)) = (cli.expand_table_depth, cli.collapse_table_depth)
+        && expand > collapse
+    {
+        write_stderr_prefix(
+            stderr_color,
+            ANSI_BOLD_RED,
+            &format!(
+                "invalid depth options: '--expand-table-depth' ({expand}) must be <= '--collapse-table-depth' ({collapse})"
+            ),
         );
         return ExitCode::from(EXIT_USAGE);
     }

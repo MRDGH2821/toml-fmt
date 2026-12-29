@@ -25,30 +25,376 @@
       "description": "Whether multiline arrays include a trailing comma on the last element.",
       "type": "boolean"
     },
-    "collapse_arrays_of_tables": {
-      "default": false,
-      "description": "Whether `[[array_of_tables]]` deeper than `table_depth` collapse into inline-table arrays.",
-      "type": "boolean"
-    },
-    "collapse_commented_only_tables": {
-      "default": false,
-      "description": "Whether tables containing only comments (no active keys) may collapse.",
-      "type": "boolean"
-    },
-    "collapse_empty_tables": {
-      "default": true,
-      "description": "Whether empty leaf tables deeper than `table_depth` collapse into `name = {}`.",
-      "type": "boolean"
-    },
-    "collapse_tables": {
-      "default": [],
-      "description": "Table key paths always collapsed into dotted keys.",
-      "examples": [["x.y"]],
-      "items": {
-        "minLength": 1,
-        "type": "string"
+    "collapse": {
+      "additionalProperties": false,
+      "description": "Table collapse options (`[collapse]`).",
+      "properties": {
+        "arrays_of_tables": {
+          "default": false,
+          "description": "Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.",
+          "type": "boolean"
+        },
+        "commented_only_tables": {
+          "default": false,
+          "description": "Whether tables containing only comments (no active keys) may collapse.",
+          "type": "boolean"
+        },
+        "empty_tables": {
+          "default": true,
+          "description": "Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.",
+          "type": "boolean"
+        },
+        "skip_on_max_line_length": {
+          "default": false,
+          "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
+          "type": "boolean"
+        },
+        "table_depth": {
+          "description": "Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+          "examples": [0, 1, 2],
+          "minimum": 0,
+          "type": "integer"
+        }
       },
-      "type": "array"
+      "type": "object"
+    },
+    "default": {
+      "additionalProperties": false,
+      "description": "Default configuration block applied to all files (cannot be mixed with bare top-level keys/tables).",
+      "properties": {
+        "align_comments": {
+          "default": false,
+          "description": "Align trailing `#` comments across consecutive lines in the same group.",
+          "type": "boolean"
+        },
+        "align_entries": {
+          "default": false,
+          "description": "Align `=` across consecutive key-value entries in the same group.",
+          "type": "boolean"
+        },
+        "allowed_blank_lines": {
+          "default": 2,
+          "description": "Maximum consecutive blank lines retained elsewhere.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "array_trailing_comma": {
+          "default": true,
+          "description": "Whether multiline arrays include a trailing comma on the last element.",
+          "type": "boolean"
+        },
+        "collapse": {
+          "additionalProperties": false,
+          "description": "Table collapse options (`[default.collapse]`).",
+          "properties": {
+            "arrays_of_tables": {
+              "default": false,
+              "description": "Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.",
+              "type": "boolean"
+            },
+            "commented_only_tables": {
+              "default": false,
+              "description": "Whether tables containing only comments (no active keys) may collapse.",
+              "type": "boolean"
+            },
+            "empty_tables": {
+              "default": true,
+              "description": "Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.",
+              "type": "boolean"
+            },
+            "skip_on_max_line_length": {
+              "default": false,
+              "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
+              "type": "boolean"
+            },
+            "table_depth": {
+              "description": "Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+              "examples": [0, 1, 2],
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "end_of_line": {
+          "default": "auto",
+          "description": "Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).",
+          "oneOf": [
+            {
+              "const": "auto",
+              "description": "Detect from input; LF on tie or new/single-line input (default).",
+              "type": "string"
+            },
+            {
+              "const": "lf",
+              "description": "Always emit LF (`\\n`).",
+              "type": "string"
+            },
+            {
+              "const": "crlf",
+              "description": "Always emit CRLF (`\\r\\n`).",
+              "type": "string"
+            }
+          ]
+        },
+        "expand": {
+          "additionalProperties": false,
+          "description": "Table expansion options (`[default.expand]`).",
+          "properties": {
+            "table_depth": {
+              "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+              "examples": [0, 1, 2],
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "indent_size": {
+          "default": 2,
+          "description": "Columns per indentation level, or `\"tab\"` to use `tab_width`.",
+          "oneOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "const": "tab"
+            }
+          ]
+        },
+        "indent_style": {
+          "default": "space",
+          "description": "Indentation character (`space` or `tab`).",
+          "oneOf": [
+            {
+              "const": "space",
+              "description": "Spaces (default).",
+              "type": "string"
+            },
+            {
+              "const": "tab",
+              "description": "Horizontal tab characters.",
+              "type": "string"
+            }
+          ]
+        },
+        "insert_final_newline": {
+          "default": true,
+          "description": "Whether non-empty output ends with a single newline.",
+          "type": "boolean"
+        },
+        "max_line_length": {
+          "default": 80,
+          "description": "Target maximum line length before arrays and inline tables expand, or `\"off\"` to disable wrapping.",
+          "oneOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "const": "off"
+            }
+          ]
+        },
+        "quote": {
+          "additionalProperties": false,
+          "description": "Key unquoting and quote-style normalization options (`[default.quote]`).",
+          "properties": {
+            "keys": {
+              "default": "preserve",
+              "description": "Whether to strip quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`.",
+              "oneOf": [
+                {
+                  "const": "preserve",
+                  "description": "Keep existing key quoting as written (default).",
+                  "type": "string"
+                },
+                {
+                  "const": "remove",
+                  "description": "Strip quotes from bare-safe ASCII key segments (`[A-Za-z0-9_-]+`).",
+                  "type": "string"
+                }
+              ]
+            },
+            "style": {
+              "default": "preserve",
+              "description": "Quote style preference for string values and non-bare keys.",
+              "oneOf": [
+                {
+                  "const": "preserve",
+                  "description": "Keep existing quote styles as written (default).",
+                  "type": "string"
+                },
+                {
+                  "const": "double",
+                  "description": "Prefer double-quoted basic strings (`\"...\"`).",
+                  "type": "string"
+                },
+                {
+                  "const": "single",
+                  "description": "Prefer single-quoted literal strings (`'...'`) when representable.",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "respect_editorconfig": {
+          "default": true,
+          "description": "Whether `.editorconfig` files are discovered and applied.",
+          "type": "boolean"
+        },
+        "sort": {
+          "additionalProperties": false,
+          "description": "Targeted sorting options (`[default.sort]`).",
+          "properties": {
+            "array_of_tables": {
+              "default": [],
+              "description": "Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.",
+              "items": {
+                "additionalProperties": false,
+                "description": "A single targeted array-of-tables sort rule (`[[sort.array_of_tables]]`).",
+                "properties": {
+                  "by": {
+                    "default": "first_key",
+                    "description": "Sort key selector (`\"first_key\"` default, or an explicit non-empty key name).",
+                    "examples": ["first_key", "name"],
+                    "oneOf": [
+                      {
+                        "const": "first_key"
+                      },
+                      {
+                        "minLength": 1,
+                        "not": {
+                          "const": "first_key"
+                        },
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "method": {
+                    "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
+                    "oneOf": [
+                      {
+                        "const": "lexicographic",
+                        "description": "Unicode case-sensitive lexicographic order (default).",
+                        "type": "string"
+                      },
+                      {
+                        "const": "version_sort",
+                        "description": "`tombi` / Rust Style Guide version-sort order.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "order": {
+                    "default": "ascending",
+                    "description": "Sort direction (`ascending` default, or `descending`).",
+                    "oneOf": [
+                      {
+                        "const": "ascending",
+                        "description": "Ascending order (default).",
+                        "type": "string"
+                      },
+                      {
+                        "const": "descending",
+                        "description": "Descending order.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "path": {
+                    "description": "JSONPath subset selector (`$`, `.name`, `['name']`, `[*]`, `.*`).",
+                    "examples": [
+                      "$.dependencies",
+                      "$.services.*.routes[*].headers",
+                      "$['items']"
+                    ],
+                    "pattern": "^\\$(\\.([A-Za-z0-9_-]+|\\*)|\\[\\*\\]|\\['([^'\\\\]|\\\\['\\\\])*'\\])*$",
+                    "type": "string"
+                  }
+                },
+                "required": ["path"],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "sort_arrays": {
+          "default": false,
+          "description": "Sort elements inside arrays.",
+          "type": "boolean"
+        },
+        "sort_inline_tables": {
+          "default": false,
+          "description": "Sort keys inside inline tables.",
+          "type": "boolean"
+        },
+        "sort_keys": {
+          "default": false,
+          "description": "Sort keys inside tables (including dotted keys and nested tables).",
+          "type": "boolean"
+        },
+        "sort_method": {
+          "default": "lexicographic",
+          "description": "String comparison method used for sorting.",
+          "oneOf": [
+            {
+              "const": "lexicographic",
+              "description": "Unicode case-sensitive lexicographic order (default).",
+              "type": "string"
+            },
+            {
+              "const": "version_sort",
+              "description": "`tombi` / Rust Style Guide version-sort order.",
+              "type": "string"
+            }
+          ]
+        },
+        "sort_tables": {
+          "default": false,
+          "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+          "type": "boolean"
+        },
+        "tab_width": {
+          "default": 2,
+          "description": "Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "table_blank_lines": {
+          "default": 1,
+          "description": "Number of blank lines between table blocks.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toml_version": {
+          "default": "v1.1.0",
+          "description": "TOML specification version to accept and emit.",
+          "oneOf": [
+            {
+              "const": "v1.0.0",
+              "description": "Strict TOML v1.0.0 syntax (never emits multiline inline tables or trailing commas in inline tables).",
+              "type": "string"
+            },
+            {
+              "const": "v1.1.0",
+              "description": "TOML v1.1.0 syntax (default).",
+              "type": "string"
+            }
+          ]
+        },
+        "trim_trailing_whitespace": {
+          "default": false,
+          "description": "Strip trailing spaces/tabs outside multiline strings.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
     "end_of_line": {
       "default": "auto",
@@ -71,15 +417,18 @@
         }
       ]
     },
-    "expand_tables": {
-      "default": [],
-      "description": "Table key paths always emitted with explicit `[table]` headers.",
-      "examples": [["a.b", "a.\"c.d\""]],
-      "items": {
-        "minLength": 1,
-        "type": "string"
+    "expand": {
+      "additionalProperties": false,
+      "description": "Table expansion options (`[expand]`).",
+      "properties": {
+        "table_depth": {
+          "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+          "examples": [0, 1, 2],
+          "minimum": 0,
+          "type": "integer"
+        }
       },
-      "type": "array"
+      "type": "object"
     },
     "indent_size": {
       "default": 2,
@@ -127,6 +476,372 @@
           "const": "off"
         }
       ]
+    },
+    "override": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "description": "Configuration block allowed in `[override.\"<path-or-glob>\"]`.",
+        "properties": {
+          "align_comments": {
+            "default": false,
+            "description": "Align trailing `#` comments across consecutive lines in the same group.",
+            "type": "boolean"
+          },
+          "align_entries": {
+            "default": false,
+            "description": "Align `=` across consecutive key-value entries in the same group.",
+            "type": "boolean"
+          },
+          "allowed_blank_lines": {
+            "default": 2,
+            "description": "Maximum consecutive blank lines retained elsewhere.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "array_trailing_comma": {
+            "default": true,
+            "description": "Whether multiline arrays include a trailing comma on the last element.",
+            "type": "boolean"
+          },
+          "collapse": {
+            "additionalProperties": false,
+            "description": "Table collapse options.",
+            "properties": {
+              "arrays_of_tables": {
+                "default": false,
+                "description": "Whether `[[array_of_tables]]` deeper than `collapse.table_depth` collapse into inline-table arrays.",
+                "type": "boolean"
+              },
+              "commented_only_tables": {
+                "default": false,
+                "description": "Whether tables containing only comments (no active keys) may collapse.",
+                "type": "boolean"
+              },
+              "empty_tables": {
+                "default": true,
+                "description": "Whether empty leaf tables deeper than `collapse.table_depth` collapse into `name = {}`.",
+                "type": "boolean"
+              },
+              "skip_on_max_line_length": {
+                "default": false,
+                "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
+                "type": "boolean"
+              },
+              "table_depth": {
+                "description": "Target table depth above which tables collapse into dotted keys (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+                "examples": [0, 1, 2],
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tables": {
+                "default": [],
+                "description": "Table key paths always collapsed into dotted keys.",
+                "examples": [["x.y"]],
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "end_of_line": {
+            "default": "auto",
+            "description": "Output line ending policy (`auto` emits CRLF only when strictly more CRLF than LF endings are present).",
+            "oneOf": [
+              {
+                "const": "auto",
+                "description": "Detect from input; LF on tie or new/single-line input (default).",
+                "type": "string"
+              },
+              {
+                "const": "lf",
+                "description": "Always emit LF (`\\n`).",
+                "type": "string"
+              },
+              {
+                "const": "crlf",
+                "description": "Always emit CRLF (`\\r\\n`).",
+                "type": "string"
+              }
+            ]
+          },
+          "expand": {
+            "additionalProperties": false,
+            "description": "Table expansion options.",
+            "properties": {
+              "table_depth": {
+                "description": "Target table depth at or below which dotted keys expand into `[table]` headers (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
+                "examples": [0, 1, 2],
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tables": {
+                "default": [],
+                "description": "Table key paths always emitted with explicit `[table]` headers.",
+                "examples": [["a.b", "a.\"c.d\""]],
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "indent_size": {
+            "default": 2,
+            "description": "Columns per indentation level, or `\"tab\"` to use `tab_width`.",
+            "oneOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "const": "tab"
+              }
+            ]
+          },
+          "indent_style": {
+            "default": "space",
+            "description": "Indentation character (`space` or `tab`).",
+            "oneOf": [
+              {
+                "const": "space",
+                "description": "Spaces (default).",
+                "type": "string"
+              },
+              {
+                "const": "tab",
+                "description": "Horizontal tab characters.",
+                "type": "string"
+              }
+            ]
+          },
+          "insert_final_newline": {
+            "default": true,
+            "description": "Whether non-empty output ends with a single newline.",
+            "type": "boolean"
+          },
+          "max_line_length": {
+            "default": 80,
+            "description": "Target maximum line length before arrays and inline tables expand, or `\"off\"` to disable wrapping.",
+            "oneOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "const": "off"
+              }
+            ]
+          },
+          "quote": {
+            "additionalProperties": false,
+            "description": "Key unquoting and quote-style normalization options.",
+            "properties": {
+              "keys": {
+                "default": "preserve",
+                "description": "Whether to strip quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`.",
+                "oneOf": [
+                  {
+                    "const": "preserve",
+                    "description": "Keep existing key quoting as written (default).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "remove",
+                    "description": "Strip quotes from bare-safe ASCII key segments (`[A-Za-z0-9_-]+`).",
+                    "type": "string"
+                  }
+                ]
+              },
+              "style": {
+                "default": "preserve",
+                "description": "Quote style preference for string values and non-bare keys.",
+                "oneOf": [
+                  {
+                    "const": "preserve",
+                    "description": "Keep existing quote styles as written (default).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "double",
+                    "description": "Prefer double-quoted basic strings (`\"...\"`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "single",
+                    "description": "Prefer single-quoted literal strings (`'...'`) when representable.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "respect_editorconfig": {
+            "default": true,
+            "description": "Whether `.editorconfig` files are discovered and applied.",
+            "type": "boolean"
+          },
+          "sort": {
+            "additionalProperties": false,
+            "description": "Targeted sorting options.",
+            "properties": {
+              "array_of_tables": {
+                "default": [],
+                "description": "Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A single targeted array-of-tables sort rule (`[[sort.array_of_tables]]`).",
+                  "properties": {
+                    "by": {
+                      "default": "first_key",
+                      "description": "Sort key selector (`\"first_key\"` default, or an explicit non-empty key name).",
+                      "examples": ["first_key", "name"],
+                      "oneOf": [
+                        {
+                          "const": "first_key"
+                        },
+                        {
+                          "minLength": 1,
+                          "not": {
+                            "const": "first_key"
+                          },
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "method": {
+                      "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
+                      "oneOf": [
+                        {
+                          "const": "lexicographic",
+                          "description": "Unicode case-sensitive lexicographic order (default).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "version_sort",
+                          "description": "`tombi` / Rust Style Guide version-sort order.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "order": {
+                      "default": "ascending",
+                      "description": "Sort direction (`ascending` default, or `descending`).",
+                      "oneOf": [
+                        {
+                          "const": "ascending",
+                          "description": "Ascending order (default).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "descending",
+                          "description": "Descending order.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "path": {
+                      "description": "JSONPath subset selector (`$`, `.name`, `['name']`, `[*]`, `.*`).",
+                      "examples": [
+                        "$.dependencies",
+                        "$.services.*.routes[*].headers",
+                        "$['items']"
+                      ],
+                      "pattern": "^\\$(\\.([A-Za-z0-9_-]+|\\*)|\\[\\*\\]|\\['([^'\\\\]|\\\\['\\\\])*'\\])*$",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["path"],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "sort_arrays": {
+            "default": false,
+            "description": "Sort elements inside arrays.",
+            "type": "boolean"
+          },
+          "sort_inline_tables": {
+            "default": false,
+            "description": "Sort keys inside inline tables.",
+            "type": "boolean"
+          },
+          "sort_keys": {
+            "default": false,
+            "description": "Sort keys inside tables (including dotted keys and nested tables).",
+            "type": "boolean"
+          },
+          "sort_method": {
+            "default": "lexicographic",
+            "description": "String comparison method used for sorting.",
+            "oneOf": [
+              {
+                "const": "lexicographic",
+                "description": "Unicode case-sensitive lexicographic order (default).",
+                "type": "string"
+              },
+              {
+                "const": "version_sort",
+                "description": "`tombi` / Rust Style Guide version-sort order.",
+                "type": "string"
+              }
+            ]
+          },
+          "sort_tables": {
+            "default": false,
+            "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+            "type": "boolean"
+          },
+          "tab_width": {
+            "default": 2,
+            "description": "Width of a tab character in columns (defaults to numeric `indent_size`, else `2`).",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "table_blank_lines": {
+            "default": 1,
+            "description": "Number of blank lines between table blocks.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "toml_version": {
+            "default": "v1.1.0",
+            "description": "TOML specification version to accept and emit.",
+            "oneOf": [
+              {
+                "const": "v1.0.0",
+                "description": "Strict TOML v1.0.0 syntax (never emits multiline inline tables or trailing commas in inline tables).",
+                "type": "string"
+              },
+              {
+                "const": "v1.1.0",
+                "description": "TOML v1.1.0 syntax (default).",
+                "type": "string"
+              }
+            ]
+          },
+          "trim_trailing_whitespace": {
+            "default": false,
+            "description": "Strip trailing spaces/tabs outside multiline strings.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "description": "File-glob-scoped configuration overrides keyed by a single non-empty path or glob pattern.",
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
     },
     "quote": {
       "additionalProperties": false,
@@ -177,11 +892,6 @@
       "description": "Whether `.editorconfig` files are discovered and applied.",
       "type": "boolean"
     },
-    "skip_collapse_on_line_width": {
-      "default": false,
-      "description": "Whether to skip collapsing a table if any collapsed `key = value` entry would exceed `max_line_length`.",
-      "type": "boolean"
-    },
     "sort": {
       "additionalProperties": false,
       "description": "Targeted sorting options (`[sort]`).",
@@ -209,16 +919,6 @@
                     "type": "string"
                   }
                 ]
-              },
-              "files": {
-                "default": [],
-                "description": "File glob patterns relative to the config directory (or parent of `.config/`), supporting `!` negation. Empty matches all files, including stdin.",
-                "examples": [["Cargo.toml", "!target/**"]],
-                "items": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "type": "array"
               },
               "method": {
                 "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
@@ -315,12 +1015,6 @@
     "table_blank_lines": {
       "default": 1,
       "description": "Number of blank lines between table blocks.",
-      "minimum": 0,
-      "type": "integer"
-    },
-    "table_depth": {
-      "description": "Target table depth for collapse/expansion (`0` is root, `[a]` is `1`, `[a.b]` is `2`). Unset preserves source shape.",
-      "examples": [0, 1, 2],
       "minimum": 0,
       "type": "integer"
     },

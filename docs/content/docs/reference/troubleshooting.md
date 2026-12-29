@@ -25,7 +25,8 @@ fails with exit code `2`.
 obsolete `--indent-width` / `--line-width` fails with exit code `2`.
 
 **Fix:** Pass an integer `>= 1`. Only `table_blank_lines`,
-`allowed_blank_lines`, and `table_depth` accept `0`.
+`allowed_blank_lines`, `expand.table_depth`, and `collapse.table_depth` accept
+`0`.
 
 ## Exit code 3: unexpected behavior with boolean flags
 

@@ -223,7 +223,14 @@ fn duplicate_scalar_and_invalid_bool_flags_exit_2() {
 #[test]
 fn expand_tables_preserves_quoted_commas() {
     let out = common::run_with_stdin(
-        &["--table-depth", "0", "--expand-tables", "\"a,b\""],
+        &[
+            "--expand-table-depth",
+            "0",
+            "--collapse-table-depth",
+            "0",
+            "--expand-tables",
+            "\"a,b\"",
+        ],
         "\"a,b\".c = 1\n",
     );
     assert_ok_stdout(&out, "[\"a,b\"]\nc = 1\n");

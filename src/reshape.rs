@@ -9,55 +9,95 @@ use crate::format::{
     value_single_line_repr, visual_width,
 };
 
+struct ReshapeTableRule {
+    segments: Vec<String>,
+    collapse: bool,
+    rank: u32,
+}
+
 pub(crate) struct ReshapeRules {
-    table_depth: Option<usize>,
-    expand_tables: Vec<Vec<String>>,
-    collapse_tables: Vec<Vec<String>>,
+    expand_table_depth: Option<usize>,
+    collapse_table_depth: Option<usize>,
+    table_rules: Vec<ReshapeTableRule>,
 }
 
 impl ReshapeRules {
     fn from_config(config: &Config) -> Self {
-        let expand_tables = config
-            .expand_tables
-            .iter()
-            .filter_map(|raw| parse_key_path(raw).ok())
-            .collect();
-        let collapse_tables = config
-            .collapse_tables
-            .iter()
-            .filter_map(|raw| parse_key_path(raw).ok())
-            .collect();
+        let table_rules = if !config.reshape_table_ranks.is_empty() {
+            config
+                .reshape_table_ranks
+                .iter()
+                .filter_map(|entry| {
+                    parse_key_path(&entry.path)
+                        .ok()
+                        .map(|segments| ReshapeTableRule {
+                            segments,
+                            collapse: entry.collapse,
+                            rank: entry.rank,
+                        })
+                })
+                .collect()
+        } else {
+            let mut rules = Vec::new();
+            for raw in &config.expand.tables {
+                if let Ok(segments) = parse_key_path(raw) {
+                    rules.push(ReshapeTableRule {
+                        segments,
+                        collapse: false,
+                        rank: 0,
+                    });
+                }
+            }
+            for raw in &config.collapse.tables {
+                if let Ok(segments) = parse_key_path(raw) {
+                    rules.push(ReshapeTableRule {
+                        segments,
+                        collapse: true,
+                        rank: 0,
+                    });
+                }
+            }
+            rules
+        };
         Self {
-            table_depth: config.table_depth,
-            expand_tables,
-            collapse_tables,
+            expand_table_depth: config.expand.table_depth,
+            collapse_table_depth: config.collapse.table_depth,
+            table_rules,
         }
     }
 
     fn is_noop(&self, directives: &DocumentDirectives) -> bool {
-        let any_directive_reshape = directives.doc.table_depth.is_some()
+        let any_directive_reshape = directives.doc.expand_table_depth.is_some()
+            || directives.doc.collapse_table_depth.is_some()
             || directives.doc.expand_tables.is_some()
             || directives.doc.collapse_tables.is_some()
             || directives.tables.values().any(|d| {
-                d.table_depth.is_some() || d.expand_tables.is_some() || d.collapse_tables.is_some()
+                d.expand_table_depth.is_some()
+                    || d.collapse_table_depth.is_some()
+                    || d.expand_tables.is_some()
+                    || d.collapse_tables.is_some()
             })
             || directives.entries.values().any(|d| {
-                d.table_depth.is_some() || d.expand_tables.is_some() || d.collapse_tables.is_some()
+                d.expand_table_depth.is_some()
+                    || d.collapse_table_depth.is_some()
+                    || d.expand_tables.is_some()
+                    || d.collapse_tables.is_some()
             });
-        self.table_depth.is_none()
-            && self.expand_tables.is_empty()
-            && self.collapse_tables.is_empty()
+        self.expand_table_depth.is_none()
+            && self.collapse_table_depth.is_none()
+            && self.table_rules.is_empty()
             && !any_directive_reshape
     }
 
     /// Return `Some(true)` to collapse, `Some(false)` to expand, or `None` to leave unchanged.
     ///
     /// Precedence:
-    /// 1. Explicit CLI flags (`cli.collapse_tables` / `cli.expand_tables` / `cli.table_depth`)
+    /// 1. Explicit CLI flags (`cli.collapse_tables` / `cli.expand_tables`, then CLI depths)
     /// 2. Inline **Comment Directives** scoped to `scope_path` (or ancestors)
-    /// 3. Document-level config (`collapse_tables` / `expand_tables` / `table_depth`)
+    /// 3. Document-level config (`collapse.tables` / `expand.tables` with provenance ranks, then depths)
     ///
-    /// Within each layer, nearest ancestor match wins and `collapse_tables` wins same-depth ties.
+    /// Within each layer, deepest matching ancestor wins; on exact same-path ties in config,
+    /// later matching override / higher layer wins; within one block, `collapse.tables` wins ties.
     fn should_collapse(
         &self,
         path: &[String],
@@ -70,10 +110,13 @@ impl ReshapeRules {
             !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTables);
         let expand_ok =
             !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTables);
-        let depth_ok = !directives.subtree_disables_option(scope_path, FormatterOption::TableDepth);
+        let expand_depth_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::ExpandTableDepth);
+        let collapse_depth_ok =
+            !directives.subtree_disables_option(scope_path, FormatterOption::CollapseTableDepth);
 
         // 1. CLI layer: explicit expand/collapse lists (nearest ancestor, collapse wins ties),
-        // then explicit --table-depth (overrides directive lists and table_depth).
+        // then explicit --collapse-table-depth / --expand-table-depth.
         let cli_collapse = if collapse_ok {
             cli.collapse_tables.as_deref().unwrap_or(&[])
         } else {
@@ -87,8 +130,17 @@ impl ReshapeRules {
         if let Some(decision) = match_list_only(path, cli_collapse, cli_expand) {
             return Some(decision);
         }
-        if depth_ok && let Some(target) = cli.table_depth {
-            return Some(path.len() > target);
+        if collapse_depth_ok
+            && let Some(target) = cli.collapse_table_depth
+            && path.len() > target
+        {
+            return Some(true);
+        }
+        if expand_depth_ok
+            && let Some(target) = cli.expand_table_depth
+            && path.len() <= target
+        {
+            return Some(false);
         }
 
         // 2. Directive layer: nearest ancestor wins, collapse wins same-depth ties.
@@ -105,31 +157,51 @@ impl ReshapeRules {
         if let Some(decision) = match_list_only(path, dir_collapse, dir_expand) {
             return Some(decision);
         }
-        if depth_ok && let Some(target) = dir.table_depth {
-            return Some(path.len() > target);
-        }
 
-        // 3. Config layer: nearest ancestor wins, collapse wins same-depth ties.
-        if collapse_ok || expand_ok {
-            for depth in (1..=path.len()).rev() {
-                let prefix = &path[..depth];
-                if collapse_ok && self.collapse_tables.iter().any(|p| p.as_slice() == prefix) {
-                    return Some(true);
-                }
-                if expand_ok && self.expand_tables.iter().any(|p| p.as_slice() == prefix) {
-                    return Some(false);
-                }
-            }
-        }
-
-        if depth_ok {
-            self.table_depth.map(|target| path.len() > target)
+        let eff_collapse = if collapse_depth_ok {
+            cli.collapse_table_depth
+                .or(dir.collapse_table_depth)
+                .or(self.collapse_table_depth)
         } else {
             None
+        };
+        let eff_expand = if expand_depth_ok {
+            cli.expand_table_depth
+                .or(dir.expand_table_depth)
+                .or(self.expand_table_depth)
+        } else {
+            None
+        };
+
+        if (collapse_depth_ok && dir.collapse_table_depth.is_some())
+            || (expand_depth_ok && dir.expand_table_depth.is_some())
+        {
+            return eval_depth_pair(path.len(), eff_expand, eff_collapse);
         }
+
+        // 3. Config layer: deepest ancestor wins, then highest provenance rank, then collapse.
+        let mut best: Option<(usize, u32, bool)> = None;
+        for rule in &self.table_rules {
+            if (rule.collapse && !collapse_ok) || (!rule.collapse && !expand_ok) {
+                continue;
+            }
+            let depth = rule.segments.len();
+            if depth == 0 || depth > path.len() || path[..depth] != rule.segments[..] {
+                continue;
+            }
+            let candidate = (depth, rule.rank, rule.collapse);
+            if best.is_none_or(|b| candidate > b) {
+                best = Some(candidate);
+            }
+        }
+        if let Some((_, _, collapse)) = best {
+            return Some(collapse);
+        }
+
+        eval_depth_pair(path.len(), eff_expand, eff_collapse)
     }
 
-    /// Return true if any active `expand_tables` entry is a strict descendant of `path`.
+    /// Return true if any active `expand.tables` entry is a strict descendant of `path`.
     fn has_expand_descendant(
         &self,
         path: &[String],
@@ -141,13 +213,25 @@ impl ReshapeRules {
             return false;
         }
         if self
-            .expand_tables
+            .table_rules
             .iter()
-            .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+            .filter(|r| !r.collapse)
+            .any(|r| r.segments.len() > path.len() && r.segments[..path.len()] == *path)
         {
             return true;
         }
-        if cli.table_depth.is_none() && cli.expand_tables.is_none() {
+        if cli.expand_tables.is_none()
+            && cli.collapse_table_depth.is_none()
+            && cli.expand_table_depth.is_none()
+        {
+            if let Some(ref list) = directives.doc.expand_tables
+                && list
+                    .iter()
+                    .filter_map(|r| parse_key_path(r).ok())
+                    .any(|p| p.len() > path.len() && p[..path.len()] == *path)
+            {
+                return true;
+            }
             for (dir_path, dir) in directives.tables.iter().chain(directives.entries.iter()) {
                 if directives.option_disabled(dir_path, FormatterOption::ExpandTables) {
                     continue;
@@ -164,6 +248,24 @@ impl ReshapeRules {
         }
         false
     }
+}
+
+fn eval_depth_pair(
+    depth: usize,
+    expand_depth: Option<usize>,
+    collapse_depth: Option<usize>,
+) -> Option<bool> {
+    if let Some(c) = collapse_depth
+        && depth > c
+    {
+        return Some(true);
+    }
+    if let Some(e) = expand_depth
+        && depth <= e
+    {
+        return Some(false);
+    }
+    None
 }
 
 fn match_list_only(
@@ -540,8 +642,14 @@ fn collapse_children(
                 directives,
             );
 
+            let dir = directives.effective_table_directive(scope_path);
+            let cli = &config.cli_overrides;
+            let eff_collapse_aot = cli
+                .collapse_arrays_of_tables
+                .or(dir.collapse_arrays_of_tables)
+                .unwrap_or(config.collapse.arrays_of_tables);
             if parent_is_repeated
-                || !config.collapse_arrays_of_tables
+                || !eff_collapse_aot
                 || directives
                     .subtree_disables_option(scope_path, FormatterOption::CollapseArraysOfTables)
                 || decision != Some(true)
@@ -549,10 +657,16 @@ fn collapse_children(
                 continue;
             }
 
-            let skip_line_width = config.skip_collapse_on_line_width
+            let eff_skip_len = cli
+                .collapse_skip_on_max_line_length
+                .or(dir.collapse_skip_on_max_line_length)
+                .unwrap_or(config.collapse.skip_on_max_line_length);
+            let skip_line_width = eff_skip_len
                 && config.max_line_length.as_limit().is_some()
-                && !directives
-                    .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+                && !directives.subtree_disables_option(
+                    scope_path,
+                    FormatterOption::SkipCollapseOnMaxLineLength,
+                )
                 && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
             collapse_array_of_tables(parent, &key_str, config, &collapsed_prefix, skip_line_width);
             continue;
@@ -604,24 +718,42 @@ fn collapse_children(
             if sub.is_implicit() {
                 continue;
             }
+            let dir = directives.effective_table_directive(scope_path);
+            let cli = &config.cli_overrides;
             let body_comment = body_comments.get(&child_path).cloned();
             if body_comment.is_some() {
-                if !config.collapse_commented_only_tables
+                let eff_commented = cli
+                    .collapse_commented_only_tables
+                    .or(dir.collapse_commented_only_tables)
+                    .unwrap_or(config.collapse.commented_only_tables);
+                if !eff_commented
                     || directives
                         .option_disabled(scope_path, FormatterOption::CollapseCommentedOnlyTables)
                 {
                     continue;
                 }
-            } else if !config.collapse_empty_tables
-                || directives.option_disabled(scope_path, FormatterOption::CollapseEmptyTables)
-            {
-                continue;
+            } else {
+                let eff_empty = cli
+                    .collapse_empty_tables
+                    .or(dir.collapse_empty_tables)
+                    .unwrap_or(config.collapse.empty_tables);
+                if !eff_empty
+                    || directives.option_disabled(scope_path, FormatterOption::CollapseEmptyTables)
+                {
+                    continue;
+                }
             }
 
-            let skip_line_width = config.skip_collapse_on_line_width
+            let eff_skip_len = cli
+                .collapse_skip_on_max_line_length
+                .or(dir.collapse_skip_on_max_line_length)
+                .unwrap_or(config.collapse.skip_on_max_line_length);
+            let skip_line_width = eff_skip_len
                 && config.max_line_length.as_limit().is_some()
-                && !directives
-                    .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+                && !directives.subtree_disables_option(
+                    scope_path,
+                    FormatterOption::SkipCollapseOnMaxLineLength,
+                )
                 && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
             if skip_line_width
                 && let Some(limit) = config.max_line_length.as_limit()
@@ -657,10 +789,16 @@ fn collapse_children(
             continue;
         }
 
-        let skip_line_width = config.skip_collapse_on_line_width
+        let dir = directives.effective_table_directive(scope_path);
+        let eff_skip_len = config
+            .cli_overrides
+            .collapse_skip_on_max_line_length
+            .or(dir.collapse_skip_on_max_line_length)
+            .unwrap_or(config.collapse.skip_on_max_line_length);
+        let skip_line_width = eff_skip_len
             && config.max_line_length.as_limit().is_some()
             && !directives
-                .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnLineWidth)
+                .subtree_disables_option(scope_path, FormatterOption::SkipCollapseOnMaxLineLength)
             && !directives.subtree_disables_option(scope_path, FormatterOption::MaxLineLength);
         if skip_line_width && entries_exceed_line_width(sub, &collapsed_prefix, config) {
             continue;

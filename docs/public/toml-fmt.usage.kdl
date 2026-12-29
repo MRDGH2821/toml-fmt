@@ -85,7 +85,10 @@ flag --align-entries help="Align `=` across consecutive key-value entries (defau
 flag --align-comments help="Align trailing `#` comments across consecutive lines (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --table-depth help="Target Table Depth for collapse/expansion (unset preserves source shape)." {
+flag --expand-table-depth help="Target Table Depth at or below which dotted keys expand into `[table]` headers." {
+    arg <N>
+}
+flag --collapse-table-depth help="Target Table Depth above which tables collapse into dotted keys." {
     arg <N>
 }
 flag --expand-tables help="Table key paths always written with explicit `[table]` headers (repeatable or comma-separated)." var=#true {
@@ -94,13 +97,13 @@ flag --expand-tables help="Table key paths always written with explicit `[table]
 flag --collapse-tables help="Table key paths always collapsed into dotted keys (repeatable or comma-separated)." var=#true {
     arg <PATH>
 }
-flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper than `--table-depth` into inline-table arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --collapse-arrays-of-tables help="Collapse `[[array_of_tables]]` deeper than `--collapse-table-depth` into inline-table arrays (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
+flag --collapse-empty-tables help="Collapse empty leaf tables deeper than `--collapse-table-depth` into `name = {}` (default: true)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
-flag --skip-collapse-on-line-width help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
+flag --skip-collapse-on-max-line-length help="Skip collapsing a table if any collapsed `key = value` entry would exceed `--max-line-length` (default: false)." require_equals=#true value_optional=#true default_missing="true" {
     arg "[BOOL]" required=#false
 }
 flag --collapse-commented-only-tables help="Allow collapsing tables containing only comments (default: false)." require_equals=#true value_optional=#true default_missing="true" {

@@ -10,11 +10,14 @@ single run, and handle stdin input.
 
 Place project settings in `.config/toml-fmt.toml` (preferred) or
 `toml-fmt.toml` at the repository root. `toml-fmt` walks upward from each
-input file's directory until it finds one.
+input file's directory until it finds one. You can group defaults under
+`[default]` or use bare top-level keys as shorthand (never mixed in the same
+file), and add `[override."<path-or-glob>"]` sections evaluated top to bottom:
 
 ```toml
 #:schema https://mrdgh2821.github.io/toml-fmt/schema.json
 # .config/toml-fmt.toml
+[default]
 toml_version = "v1.1.0"
 indent_style = "space"
 indent_size = 2
@@ -26,6 +29,10 @@ table_blank_lines = 1
 allowed_blank_lines = 2
 align_entries = false
 align_comments = false
+
+[override."Cargo.toml"]
+respect_editorconfig = false
+indent_size = 4
 ```
 
 If both `.config/toml-fmt.toml` and `toml-fmt.toml` exist in the same

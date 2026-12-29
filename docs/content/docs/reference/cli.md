@@ -82,15 +82,21 @@ with exit code `2`.
 
 ### Table reshaping
 
-| Flag                                        | Values                        | Default | Config key                       |
-| ------------------------------------------- | ----------------------------- | ------- | -------------------------------- |
-| `--table-depth <N>`                         | Non-negative integer (`>= 0`) | unset   | `table_depth`                    |
-| `--expand-tables <PATH>`                    | TOML key path(s)              | `[]`    | `expand_tables`                  |
-| `--collapse-tables <PATH>`                  | TOML key path(s)              | `[]`    | `collapse_tables`                |
-| `--collapse-arrays-of-tables[=<BOOL>]`      | `true`, `false`               | `false` | `collapse_arrays_of_tables`      |
-| `--collapse-empty-tables[=<BOOL>]`          | `true`, `false`               | `true`  | `collapse_empty_tables`          |
-| `--skip-collapse-on-line-width[=<BOOL>]`    | `true`, `false`               | `false` | `skip_collapse_on_line_width`    |
-| `--collapse-commented-only-tables[=<BOOL>]` | `true`, `false`               | `false` | `collapse_commented_only_tables` |
+| Flag                                          | Values                        | Default | Config key                         |
+| --------------------------------------------- | ----------------------------- | ------- | ---------------------------------- |
+| `--expand-table-depth <N>`                    | Non-negative integer (`>= 0`) | unset   | `expand.table_depth`               |
+| `--collapse-table-depth <N>`                  | Non-negative integer (`>= 0`) | unset   | `collapse.table_depth`             |
+| `--expand-tables <PATH>`                      | TOML key path(s)              | `[]`    | `expand.tables` (overrides only)   |
+| `--collapse-tables <PATH>`                    | TOML key path(s)              | `[]`    | `collapse.tables` (overrides only) |
+| `--collapse-arrays-of-tables[=<BOOL>]`        | `true`, `false`               | `false` | `collapse.arrays_of_tables`        |
+| `--collapse-empty-tables[=<BOOL>]`            | `true`, `false`               | `true`  | `collapse.empty_tables`            |
+| `--skip-collapse-on-max-line-length[=<BOOL>]` | `true`, `false`               | `false` | `collapse.skip_on_max_line_length` |
+| `--collapse-commented-only-tables[=<BOOL>]`   | `true`, `false`               | `false` | `collapse.commented_only_tables`   |
+
+When both `--expand-table-depth` and `--collapse-table-depth` are set,
+`expand <= collapse` is required (CLI-only inversions exit `2`; config/directive
+inversions exit `3`). Obsolete `--table-depth` and
+`--skip-collapse-on-line-width` flags are rejected with exit code `2`.
 
 `--expand-tables` and `--collapse-tables` accept either repeated flags or
 comma-separated TOML key paths. Commas inside quoted key segments are kept as
@@ -145,11 +151,13 @@ toml-fmt init [--force] [-o PATH]
 ```
 
 `toml-fmt init` writes a complete starter configuration to
-`.config/toml-fmt.toml` by default. Every key accepted by strict config
-parsing is included and commented out, with its documented default except
-`table_depth`, which is shown as a commented example value because its default
-is unset. The starter also includes an Array-of-Tables Sort Rule example.
-Missing parent directories are created automatically.
+`.config/toml-fmt.toml` by default using `[default]`, `[default.expand]`,
+`[default.collapse]`, `[default.quote]`, `[default.sort]`, and commented
+`[override."..."]` examples. Every key accepted by strict config parsing is
+included and commented out, with its documented default except
+`expand.table_depth` and `collapse.table_depth`, which are shown as commented
+example values because their defaults are unset. Missing parent directories are
+created automatically.
 
 | Flag                    | Behavior                                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -189,9 +197,9 @@ even if another file also needed formatting.
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                                                                                               |
-| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                                                                                      |
-| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, obsolete `--indent-width` / `--line-width`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
-| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                                                                                              |
+| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                                                                                                                                                                                                    |
+| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                                                                                                                                                                                           |
+| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, `--expand-table-depth > --collapse-table-depth`, obsolete `--indent-width` / `--line-width` / `--table-depth` / `--skip-collapse-on-line-width`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
+| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                                                                                                                                                                                                   |

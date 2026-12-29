@@ -76,8 +76,10 @@ pub fn run_stdin_isolated(xdg: &Path, cwd: &Path, args: &[&str], input: &str) ->
 }
 
 pub fn run_with_stdin(args: &[&str], input: &str) -> Output {
-    let mut cmd = Command::new(BIN);
-    cmd.args(args);
+    let cwd = TempDir::new("toml-fmt-stdin", "cwd");
+    let xdg = TempDir::new("toml-fmt-stdin", "xdg");
+    let mut cmd = cmd_isolated(xdg.path());
+    cmd.current_dir(cwd.path()).args(args);
     spawn_with_stdin(cmd, input)
 }
 

@@ -59,6 +59,9 @@ pub fn format(
         resolve_line_ending(input, config.end_of_line)
     };
     let effective_config = directives.effective_doc_config(config);
+    directives
+        .validate_effective_depths(&effective_config, file_context)
+        .map_err(|msg| FormatError { message: msg })?;
 
     crate::quote::normalize_quotes(&mut doc, &effective_config, &directives);
     let aot_snapshots = crate::array_table_sort::capture_sort_keys(

@@ -265,8 +265,11 @@ fn io_or_parse_error_exit_3_takes_precedence_over_check_exit_1() {
 #[cfg(unix)]
 #[test]
 fn sigterm_and_sigint_exit_with_standard_signal_codes() {
+    let dir = temp_dir("signals");
+    let xdg = temp_dir("signals-xdg");
     for (sig, expected_code) in [(libc::SIGTERM, 143), (libc::SIGINT, 130)] {
-        let child = Command::new(BIN)
+        let child = common::cmd_isolated(&xdg.0)
+            .current_dir(&dir.0)
             .args(["--check"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -22,18 +22,23 @@ table reshaping.
 
 ## Supported keys
 
-| Key                  | Type             | Valid values                         | Notes                                                                                                                                                                              |
-| -------------------- | ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `array_tables_order` | string           | `"ascending"`, `"descending"`        | Orders `[[...]]` elements.                                                                                                                                                         |
-| `table_keys_order`   | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort_keys = true` unless `--sort-keys` is passed on the CLI or `sort_keys` is disabled by a Disable Mask. |
-| `sort_method`        | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`.                                                                                                                                                                   |
-| `table_depth`        | integer          | Non-negative integer (`>= 0`)        | Overrides Table Depth for the scope.                                                                                                                                               |
-| `expand_tables`      | array of strings | Valid TOML key paths                 | Always emit these paths as `[table]` headers.                                                                                                                                      |
-| `collapse_tables`    | array of strings | Valid TOML key paths                 | Always collapse these paths into dotted keys.                                                                                                                                      |
-| `quote.keys`         | string           | `"preserve"`, `"remove"`             | Written as `quote.keys = "..."` or `quote = { keys = "..." }`.                                                                                                                     |
-| `quote.style`        | string           | `"preserve"`, `"double"`, `"single"` | Written as `quote.style = "..."` or `quote = { style = "..." }`.                                                                                                                   |
-| `disable`            | array of strings | Formatter option names or `"all"`    | Document-level only. Applies a Disable Mask to the whole file.                                                                                                                     |
-| `disable-next-node`  | array of strings | Formatter option names or `"all"`    | Applies a Disable Mask only to the immediately following node.                                                                                                                     |
+| Key                                | Type             | Valid values                         | Notes                                                                                                                                                                              |
+| ---------------------------------- | ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `array_tables_order`               | string           | `"ascending"`, `"descending"`        | Orders `[[...]]` elements.                                                                                                                                                         |
+| `table_keys_order`                 | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort_keys = true` unless `--sort-keys` is passed on the CLI or `sort_keys` is disabled by a Disable Mask. |
+| `sort_method`                      | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`.                                                                                                                                                                   |
+| `expand.table_depth`               | integer          | Non-negative integer (`>= 0`)        | Overrides `expand.table_depth`. Written as `expand.table_depth = 1` or `expand = { table_depth = 1 }`. Must be `<= collapse.table_depth` when both set.                            |
+| `collapse.table_depth`             | integer          | Non-negative integer (`>= 0`)        | Overrides `collapse.table_depth`. Written as `collapse.table_depth = 1` or `collapse = { table_depth = 1 }`.                                                                       |
+| `expand.tables`                    | array of strings | Valid TOML key paths                 | Always emit these paths as `[table]` headers.                                                                                                                                      |
+| `collapse.tables`                  | array of strings | Valid TOML key paths                 | Always collapse these paths into dotted keys.                                                                                                                                      |
+| `collapse.arrays_of_tables`        | boolean          | `true`, `false`                      | Fold `[[...]]` deeper than `collapse.table_depth` into inline-table arrays.                                                                                                        |
+| `collapse.empty_tables`            | boolean          | `true`, `false`                      | Fold empty leaf tables deeper than `collapse.table_depth` into `name = {}`.                                                                                                        |
+| `collapse.skip_on_max_line_length` | boolean          | `true`, `false`                      | Skip collapsing a table when a collapsed `key = value` entry would exceed `max_line_length`.                                                                                       |
+| `collapse.commented_only_tables`   | boolean          | `true`, `false`                      | Allow collapsing tables that contain only comments.                                                                                                                                |
+| `quote.keys`                       | string           | `"preserve"`, `"remove"`             | Written as `quote.keys = "..."` or `quote = { keys = "..." }`.                                                                                                                     |
+| `quote.style`                      | string           | `"preserve"`, `"double"`, `"single"` | Written as `quote.style = "..."` or `quote = { style = "..." }`.                                                                                                                   |
+| `disable`                          | array of strings | Formatter option names or `"all"`    | Document-level only. Applies a Disable Mask to the whole file.                                                                                                                     |
+| `disable-next-node`                | array of strings | Formatter option names or `"all"`    | Applies a Disable Mask only to the immediately following node.                                                                                                                     |
 
 ## Scoping rules
 
@@ -53,8 +58,9 @@ table reshaping.
   directive attached to its element across runs.
 - Explicit CLI flags override Comment Directive formatting settings, except
   options listed in a Disable Mask. Because CLI defaults are not recorded as
-  overrides, passing `--table-depth 1` overrides a directive, while omitting
-  `--table-depth` lets the directive win over `toml-fmt.toml`.
+  overrides, passing `--expand-table-depth 1` or `--collapse-table-depth 1`
+  overrides a directive, while omitting those flags lets the directive win over
+  `toml-fmt.toml`.
 
 ## Disable Mask option names
 
@@ -77,11 +83,11 @@ the whole file and are rejected as individual entries inside `disable-next-node`
 | `table_blank_lines`                                                                   | Preserve existing blank lines before table headers.                                                                                    |
 | `allowed_blank_lines`                                                                 | Preserve consecutive blank lines.                                                                                                      |
 | `align_entries`, `align_comments`                                                     | Skip that alignment. A disabled entry breaks alignment groups for that option.                                                         |
-| `table_depth`, `expand_tables`, `collapse_tables`                                     | Ignore that reshape trigger at the scope.                                                                                              |
-| `collapse_arrays_of_tables`                                                           | Do not fold `[[...]]` blocks into inline-table arrays.                                                                                 |
-| `collapse_empty_tables`                                                               | Do not fold empty leaf tables into `name = {}`.                                                                                        |
-| `collapse_commented_only_tables`                                                      | Do not collapse tables that contain only comments.                                                                                     |
-| `skip_collapse_on_line_width`                                                         | Turn off the line-width skip rule so collapse can proceed.                                                                             |
+| `expand.table_depth`, `collapse.table_depth`, `expand.tables`, `collapse.tables`      | Ignore that reshape trigger at the scope.                                                                                              |
+| `collapse.arrays_of_tables`                                                           | Do not fold `[[...]]` blocks into inline-table arrays.                                                                                 |
+| `collapse.empty_tables`                                                               | Do not fold empty leaf tables into `name = {}`.                                                                                        |
+| `collapse.commented_only_tables`                                                      | Do not collapse tables that contain only comments.                                                                                     |
+| `collapse.skip_on_max_line_length`                                                    | Turn off the line-width skip rule so collapse can proceed.                                                                             |
 | `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`, `array_tables_order` | Skip that sorting pass for the scope.                                                                                                  |
 | `quote.keys`, `quote.style`                                                           | Preserve key quoting or quote style for the scope.                                                                                     |
 | `trim_trailing_whitespace`                                                            | Skip trailing-whitespace trimming. Document-level `disable` only.                                                                      |
@@ -102,8 +108,8 @@ disabled option.
 
 Each disabled option acts as a barrier for its matching pass. For example, an
 entry with `sort_keys` disabled keeps its position while enabled siblings sort,
-and a table with `table_depth` disabled is not collapsed while enabled sibling
-tables still reshape. Alignment groups break at a disabled entry.
+and a table with `collapse.table_depth` disabled is not collapsed while enabled
+sibling tables still reshape. Alignment groups break at a disabled entry.
 
 - **`disable` (whole file):** must be in the leading comment block separated
   from the first TOML node by at least one blank line. Placing `disable`

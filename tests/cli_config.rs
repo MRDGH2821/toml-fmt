@@ -419,6 +419,9 @@ fn rejects_obsolete_cli_flags_and_invalid_new_flag_values_with_exit_2() {
     for args in [
         &["--indent-width", "2"][..],
         &["--line-width", "80"][..],
+        &["--table-depth", "1"][..],
+        &["--skip-collapse-on-line-width"][..],
+        &["--expand-table-depth", "2", "--collapse-table-depth", "1"][..],
         &["--indent-size", "0"][..],
         &["--indent-size", "space"][..],
         &["--tab-width", "0"][..],
@@ -597,4 +600,181 @@ fn cli_indent_size_tab_and_max_line_length_off() {
         .output()
         .unwrap();
     assert_ok_stdout(&out_tab_default, "arr = [\n  1,\n]\n");
+}
+
+#[test]
+fn overrides_merge_in_source_order_and_scope_respect_editorconfig() {
+    let dir = TempDir::new("ov-order-ec");
+    let xdg = TempDir::new("ov-order-ec-xdg");
+
+    dir.write(
+        ".editorconfig",
+        "root = true\n\n[*.toml]\nindent_size = 6\ntrim_trailing_whitespace = true\n",
+    );
+    // Document order: `*.toml` -> `special.toml` -> `*.toml` is impossible (duplicate key),
+    // so test `"z.toml"` / `"*.toml"` / `"packages/**/*.toml"` in non-alphabetical order:
+    // `"z*"` (listed first) < `"*"` (listed second) < `"z.toml"` (listed third)
+    dir.write(
+        ".config/toml-fmt.toml",
+        r#"
+[default]
+indent_size = 2
+
+[override."z*"]
+indent_size = 5
+
+[override."*.toml"]
+indent_size = 3
+
+[override."special.toml"]
+respect_editorconfig = false
+indent_size = 4
+"#,
+    );
+
+    let input = "arr = [\n1,\n]   \n";
+    let z_file = dir.write("z.toml", input);
+    let plain = dir.write("a.toml", input);
+    let special = dir.write("special.toml", input);
+
+    // z.toml matches "z*" (indent 5) then "*.toml" (indent 3) -> later override wins (3)
+    // even though "*.toml" sorts alphabetically before "z*"!
+    // trim_trailing_whitespace comes from .editorconfig (respect_editorconfig defaults to true).
+    let out_z = cmd_isolated(xdg.path()).arg(&z_file).output().unwrap();
+    assert_ok_stdout(&out_z, "arr = [\n   1,\n]\n");
+
+    // a.toml matches only "*.toml" -> indent 3, trim_trailing_whitespace from .editorconfig.
+    let out_a = cmd_isolated(xdg.path()).arg(&plain).output().unwrap();
+    assert_ok_stdout(&out_a, "arr = [\n   1,\n]\n");
+
+    // special.toml matches "*.toml" then "special.toml" (respect_editorconfig = false) ->
+    // discards .editorconfig's trim_trailing_whitespace = true!
+    let out_special = cmd_isolated(xdg.path()).arg(&special).output().unwrap();
+    assert_ok_stdout(&out_special, "arr = [\n    1,\n]   \n");
+
+    // Stdin never matches [override."..."] -> uses [default] (indent 2) + .editorconfig (trim).
+    let out_stdin = run_stdin_isolated(xdg.path(), dir.path(), &[], input);
+    assert_ok_stdout(&out_stdin, "arr = [\n  1,\n]\n");
+}
+
+#[test]
+fn override_expand_collapse_tables_concatenate_with_provenance_tie_breaking() {
+    let dir = TempDir::new("ov-provenance");
+    let xdg = TempDir::new("ov-provenance-xdg");
+
+    // XDG layer:
+    // - override "*.toml": expand ["a.b"] (rank 1), collapse ["same"] (rank 1)
+    fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        r#"
+[override."*.toml".expand]
+tables = ["a.b"]
+
+[override."*.toml".collapse]
+tables = ["same"]
+"#,
+    )
+    .unwrap();
+
+    // Project layer:
+    // - override "*.toml": collapse ["a"] (rank 2, shallower than XDG's "a.b"!), expand ["same"] (rank 2, exact tie with XDG's "same"!)
+    // - override "both.toml": expand ["tie"], collapse ["tie"] (rank 3, same block -> collapse wins!)
+    dir.write(
+        ".config/toml-fmt.toml",
+        r#"
+[override."*.toml".expand]
+tables = ["same"]
+
+[override."*.toml".collapse]
+tables = ["a"]
+
+[override."both.toml".expand]
+tables = ["tie"]
+
+[override."both.toml".collapse]
+tables = ["tie"]
+"#,
+    );
+
+    let input = "\
+same.z = 3
+
+[a]
+k = 1
+
+[a.b]
+x = 1
+
+[a.c]
+y = 2
+
+[tie]
+w = 4
+";
+    let file = dir.write("both.toml", input);
+    let out = cmd_isolated(xdg.path()).arg(&file).output().unwrap();
+    assert_ok_stdout(
+        &out,
+        "\
+tie.w = 4
+
+[same]
+z = 3
+
+[a]
+k = 1
+c.y = 2
+
+[a.b]
+x = 1
+",
+    );
+}
+
+#[test]
+fn cross_layer_depth_inversion_exits_3_and_mixed_layout_exits_3() {
+    let dir = TempDir::new("depth-inv");
+    let xdg = TempDir::new("depth-inv-xdg");
+    let file = dir.write("a.toml", "a = 1\n");
+
+    // XDG sets expand.table_depth = 2, project sets collapse.table_depth = 1 -> exit 3
+    fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
+    fs::write(
+        xdg.path().join("toml-fmt/config.toml"),
+        "[expand]\ntable_depth = 2\n",
+    )
+    .unwrap();
+    dir.write(".config/toml-fmt.toml", "[collapse]\ntable_depth = 1\n");
+    let out_cross = cmd_isolated(xdg.path()).arg(&file).output().unwrap();
+    assert_err_exit(&out_cross, 3, Some("expand.table_depth"));
+
+    // Config sets collapse.table_depth = 1, CLI sets --expand-table-depth 2 -> exit 3
+    fs::remove_file(xdg.path().join("toml-fmt/config.toml")).unwrap();
+    let out_cli_cfg = cmd_isolated(xdg.path())
+        .args(["--expand-table-depth", "2"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_err_exit(&out_cli_cfg, 3, Some("expand.table_depth"));
+
+    // Mixed [default] and bare top-level key -> exit 3
+    let mixed = dir.write("mixed.toml", "indent_size = 2\n[default]\ntab_width = 4\n");
+    let out_mixed = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&mixed)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_err_exit(&out_mixed, 3, Some("[default]"));
+
+    // Obsolete config key -> exit 3
+    let obs = dir.write("obs.toml", "table_depth = 1\n");
+    let out_obs = cmd_isolated(xdg.path())
+        .arg("--config")
+        .arg(&obs)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_err_exit(&out_obs, 3, Some("table_depth"));
 }

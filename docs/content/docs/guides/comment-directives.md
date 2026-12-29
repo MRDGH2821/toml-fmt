@@ -12,7 +12,7 @@ Place `# toml-fmt:` in the leading comment block, separated from the first
 TOML content by at least one blank line:
 
 ```toml
-# toml-fmt: table_depth = 1, sort_method = "version_sort"
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, sort_method = "version_sort"
 
 [package]
 name = "demo"
@@ -108,9 +108,10 @@ controlled by document-level `disable`.
 ## Override directives from the CLI
 
 Explicit CLI flags override Comment Directive formatting settings. For example,
-`toml-fmt --table-depth 2 file.toml` overrides a `# toml-fmt: table_depth = 1`
-directive in `file.toml`. Options listed in a `disable` or `disable-next-node`
-mask are the exception: CLI flags cannot re-enable them.
+`toml-fmt --expand-table-depth 2 --collapse-table-depth 2 file.toml` overrides a
+`# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1` directive in
+`file.toml`. Options listed in a `disable` or `disable-next-node` mask are the
+exception: CLI flags cannot re-enable them.
 
 See the [Comment Directives reference](/toml-fmt/reference/comment-directives/)
 for every supported key and scoping rule.

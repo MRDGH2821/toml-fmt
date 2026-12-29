@@ -36,7 +36,9 @@ fn cli_flags_do_not_format_disabled_document() {
             "4",
             "--max-line-length",
             "20",
-            "--table-depth",
+            "--expand-table-depth",
+            "0",
+            "--collapse-table-depth",
             "0",
             "--array-trailing-comma=false",
         ],
@@ -171,7 +173,10 @@ fn early_closed_stdout_exits_cleanly_without_panic() {
         large.push_str(&format!("key_{i} = \"value_{i}\"\n"));
     }
 
-    let mut child = Command::new(BIN)
+    let dir = temp_dir("broken-pipe");
+    let xdg = temp_dir("broken-pipe-xdg");
+    let mut child = common::cmd_isolated(&xdg.0)
+        .current_dir(&dir.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

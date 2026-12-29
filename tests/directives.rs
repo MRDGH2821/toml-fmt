@@ -4,9 +4,23 @@ use std::fs;
 
 use common::{TempDir as SharedTempDir, aot_name_sort_config, cmd_isolated, run_stdin_isolated};
 use toml_fmt::{
-    ArrayOfTablesRule, ArraySortBy, Config, FileContext, KeyQuote, PartialConfig, QuoteConfig,
-    QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
+    ArrayOfTablesRule, ArraySortBy, CollapseConfig, Config, ExpandConfig, FileContext, KeyQuote,
+    PartialConfig, QuoteConfig, QuoteStyle, SortConfig, SortMethod, SortOrder, TomlVersion, format,
 };
+
+fn depth_cfg(depth: usize) -> Config {
+    Config {
+        expand: ExpandConfig {
+            table_depth: Some(depth),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(depth),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    }
+}
 
 fn temp_dir(name: &str) -> SharedTempDir {
     SharedTempDir::new("toml-fmt-directives-test", name)
@@ -46,10 +60,42 @@ fn rejects_invalid_directives_with_exit_3() {
     let cases = [
         ("# toml-fmt:\na = 1\n", "empty"),
         ("# toml-fmt: unknown_key = true\n\na = 1\n", "unknown_key"),
-        ("# toml-fmt: table_depth = -1\n\na = 1\n", "table_depth"),
         (
-            "# toml-fmt: table_depth = \"two\"\n\na = 1\n",
-            "table_depth",
+            "# toml-fmt: expand.table_depth = -1\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.table_depth = \"two\"\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: collapse.table_depth = -1\n\na = 1\n",
+            "collapse.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.table_depth = 2, collapse.table_depth = 1\n\na = 1\n",
+            "expand.table_depth",
+        ),
+        (
+            "# toml-fmt: expand.unknown = 1\n\na = 1\n",
+            "expand.unknown",
+        ),
+        (
+            "# toml-fmt: collapse.unknown = 1\n\na = 1\n",
+            "collapse.unknown",
+        ),
+        (
+            "# toml-fmt: collapse.empty_tables = \"yes\"\n\na = 1\n",
+            "collapse.empty_tables",
+        ),
+        ("# toml-fmt: table_depth = 1\n\na = 1\n", "table_depth"),
+        (
+            "# toml-fmt: expand_tables = [\"a.b\"]\n\na = 1\n",
+            "expand_tables",
+        ),
+        (
+            "# toml-fmt: collapse_tables = [\"a.b\"]\n\na = 1\n",
+            "collapse_tables",
         ),
         (
             "# toml-fmt: sort_method = \"natural\"\n\na = 1\n",
@@ -98,15 +144,15 @@ fn rejects_invalid_directives_with_exit_3() {
             "disable-next-node",
         ),
         (
-            "# toml-fmt: expand_tables = \"a.b\"\n\na = 1\n",
-            "expand_tables",
+            "# toml-fmt: expand.tables = \"a.b\"\n\na = 1\n",
+            "expand.tables",
         ),
         (
-            "# toml-fmt: collapse_tables = [\"a..b\"]\n\na = 1\n",
-            "collapse_tables",
+            "# toml-fmt: collapse.tables = [\"a..b\"]\n\na = 1\n",
+            "collapse.tables",
         ),
         ("# toml-fmt: bogus = 1\na = 1\n", "bogus"),
-        ("# toml-fmt: table_depth = \na = 1\n", "invalid"),
+        ("# toml-fmt: expand.table_depth = \na = 1\n", "invalid"),
     ];
 
     for (input, expected) in cases {
@@ -144,7 +190,7 @@ inline = \"# toml-fmt: not_a_directive = 1\"
 #[test]
 fn doc_directive_controls_reshape_and_quote_and_sort() {
     let input = "\
-# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.tables = [\"a.keep\"]
 # toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
 # toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
@@ -159,7 +205,14 @@ y = 2
 k = \"val\"
 ";
     let cfg = Config {
-        table_depth: Some(3),
+        expand: ExpandConfig {
+            table_depth: Some(3),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(3),
+            ..CollapseConfig::default()
+        },
         quote: QuoteConfig {
             keys: KeyQuote::Preserve,
             style: QuoteStyle::Double,
@@ -171,7 +224,7 @@ k = \"val\"
     assert_eq!(
         output,
         "\
-# toml-fmt: table_depth = 1, expand_tables = [\"a.keep\"]
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.tables = [\"a.keep\"]
 # toml-fmt: quote.keys = \"remove\", quote.style = \"single\"
 # toml-fmt: table_keys_order = \"descending\", method = \"version_sort\"
 
@@ -186,26 +239,56 @@ drop.y = 2
 k = 'val'
 "
     );
+
+    // Inline table syntax `expand = { table_depth = 1 }` also works.
+    let inline_input = "# toml-fmt: expand = { table_depth = 1 }, collapse = { table_depth = 1 }\n\n[a.b]\nx = 1\n";
+    let inline_out = assert_idempotent(inline_input, &Config::default());
+    assert_eq!(
+        inline_out,
+        "# toml-fmt: expand = { table_depth = 1 }, collapse = { table_depth = 1 }\n\n[a]\nb.x = 1\n"
+    );
+
+    // Inversion across doc directive and config returns an error.
+    let inv_cfg = Config {
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            ..CollapseConfig::default()
+        },
+        ..Config::default()
+    };
+    let inv_err = format(
+        "# toml-fmt: expand.table_depth = 2\n\na = 1\n",
+        &inv_cfg,
+        &FileContext::default(),
+    )
+    .unwrap_err();
+    assert!(inv_err.to_string().contains("expand.table_depth"));
 }
 
 #[test]
 fn doc_directive_collapse_tables_overrides_config_expand() {
     let input = "\
-# toml-fmt: collapse_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a.b\"]
 
 [a.b]
 x = 1
 ";
     let cfg = Config {
-        table_depth: Some(3),
-        expand_tables: vec!["a.b".to_owned()],
+        expand: ExpandConfig {
+            table_depth: Some(3),
+            tables: vec!["a.b".to_owned()],
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(3),
+            ..CollapseConfig::default()
+        },
         ..Config::default()
     };
     let output = assert_idempotent(input, &cfg);
     assert_eq!(
         output,
         "\
-# toml-fmt: collapse_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a.b\"]
 
 [a]
 b.x = 1
@@ -291,7 +374,14 @@ fn doc_directive_disabled_preserves_file_verbatim() {
     let input =
         "# toml-fmt: disable = [\"all\"]\n\n\"z\"  =  \"hello\"\narr = [3,   1,2]\n[a.b.c]\nx=1\n";
     let cfg = Config {
-        table_depth: Some(1),
+        expand: ExpandConfig {
+            table_depth: Some(1),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(1),
+            ..CollapseConfig::default()
+        },
         sort_keys: true,
         sort_arrays: true,
         quote: QuoteConfig {
@@ -338,17 +428,14 @@ a = 2
 #[test]
 fn inline_directive_controls_table_reshape_and_is_idempotent() {
     let input = "\
-# toml-fmt: table_depth = 2
+# toml-fmt: expand.table_depth = 2, collapse.table_depth = 2
 [a.b]
 x = 1
 
 [a.other]
 y = 2
 ";
-    let cfg = Config {
-        table_depth: Some(1),
-        ..Config::default()
-    };
+    let cfg = depth_cfg(1);
     let output = assert_idempotent(input, &cfg);
     assert_eq!(
         output,
@@ -356,45 +443,39 @@ y = 2
 [a]
 other.y = 2
 
-# toml-fmt: table_depth = 2
+# toml-fmt: expand.table_depth = 2, collapse.table_depth = 2
 [a.b]
 x = 1
 "
     );
 
     let expand_input = "\
-# toml-fmt: expand_tables = [\"x.y\"]
+# toml-fmt: expand.tables = [\"x.y\"]
 x.y.z = 1
 ";
-    let expand_cfg = Config {
-        table_depth: Some(0),
-        ..Config::default()
-    };
+    let expand_cfg = depth_cfg(0);
     let expand_out = assert_idempotent(expand_input, &expand_cfg);
     assert_eq!(
         expand_out,
         "\
-# toml-fmt: expand_tables = [\"x.y\"]
+# toml-fmt: expand.tables = [\"x.y\"]
 [x.y]
 z = 1
 "
     );
 
     let collapse_input = "\
-# toml-fmt: collapse_tables = [\"p.q\"]
+# toml-fmt: collapse.tables = [\"p.q\"]
 [p.q]
 val = 1
 ";
-    let collapse_cfg = Config {
-        table_depth: Some(3),
-        ..Config::default()
-    };
+    let collapse_cfg = depth_cfg(3);
     let collapse_out = assert_idempotent(collapse_input, &collapse_cfg);
     assert_eq!(
         collapse_out,
         "\
 [p]
-# toml-fmt: collapse_tables = [\"p.q\"]
+# toml-fmt: collapse.tables = [\"p.q\"]
 q.val = 1
 "
     );
@@ -548,7 +629,7 @@ fn full_six_layer_precedence_defaults_xdg_editorconfig_project_directive_cli() {
     let root = temp_dir("six-layers");
     let xdg = temp_dir("six-layers-xdg");
 
-    // Layer 2 (XDG): table_blank_lines=2, indent_size=6, end_of_line=crlf, table_depth=3
+    // Layer 2 (XDG): table_blank_lines=2, indent_size=6, end_of_line=crlf, expand/collapse table_depth=3
     fs::create_dir_all(xdg.path().join("toml-fmt")).unwrap();
     fs::write(
         xdg.path().join("toml-fmt/config.toml"),
@@ -556,6 +637,11 @@ fn full_six_layer_precedence_defaults_xdg_editorconfig_project_directive_cli() {
 table_blank_lines = 2
 indent_size = 6
 end_of_line = \"crlf\"
+
+[expand]
+table_depth = 3
+
+[collapse]
 table_depth = 3
 ",
     )
@@ -574,13 +660,18 @@ end_of_line = lf
     );
 
     // Layer 4 (project config): indent_size=3, quote.keys="remove", quote.style="double",
-    // sort_keys=true, sort_method="lexicographic", table_depth=2
+    // sort_keys=true, sort_method="lexicographic", expand/collapse table_depth=2
     root.write(
         "proj/.config/toml-fmt.toml",
         "\
 indent_size = 3
 sort_keys = true
 sort_method = \"lexicographic\"
+
+[expand]
+table_depth = 2
+
+[collapse]
 table_depth = 2
 
 [quote]
@@ -589,11 +680,11 @@ style = \"double\"
 ",
     );
 
-    // Layer 5 (Comment Directive): overrides quote.style="single", sort_method="version_sort", table_depth=1
+    // Layer 5 (Comment Directive): overrides quote.style="single", sort_method="version_sort", collapse.table_depth=1, expand.table_depth=1
     let file = root.write(
         "proj/sub/data.toml",
         "\
-# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1
+# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1
 
 \"k10\" = \"ten\"
 \"k2\" = \"two\"
@@ -621,7 +712,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_dir.stdout),
-        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1\n\narr = [\n   1,\n   2,\n]\nk2 = 'two'\nk10 = 'ten'\n\n\n[a]\nb.x = 'deep'\n"
     );
 
     // Layer 6 (CLI flags): explicit flags — including ones matching defaults
@@ -635,7 +726,9 @@ x = \"deep\"
             "preserve",
             "--quote-style",
             "double",
-            "--table-depth",
+            "--expand-table-depth",
+            "2",
+            "--collapse-table-depth",
             "2",
         ])
         .arg(&file)
@@ -649,7 +742,7 @@ x = \"deep\"
     );
     assert_eq!(
         String::from_utf8_lossy(&out_cli.stdout),
-        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
+        "# toml-fmt: quote.style = \"single\", sort_method = \"version_sort\", expand.table_depth = 1, collapse.table_depth = 1\n\narr = [\n   1,\n   2,\n]\n\"k10\" = \"ten\"\n\"k2\" = \"two\"\n\n\n[a.b]\nx = \"deep\"\n"
     );
 
     // Explicit CLI flag matching default (`--quote-style preserve`) beats directive `single`.
@@ -691,8 +784,15 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
         sort_tables: true,
         sort_arrays: true,
         sort_inline_tables: true,
-        table_depth: Some(0),
-        collapse_arrays_of_tables: true,
+        expand: ExpandConfig {
+            table_depth: Some(0),
+            ..ExpandConfig::default()
+        },
+        collapse: CollapseConfig {
+            table_depth: Some(0),
+            arrays_of_tables: true,
+            ..CollapseConfig::default()
+        },
         quote: QuoteConfig {
             keys: KeyQuote::Remove,
             style: QuoteStyle::Single,
@@ -710,7 +810,8 @@ fn disabled_scope_ignores_config_and_cli_value_settings() {
             sort_tables: Some(true),
             sort_arrays: Some(true),
             sort_inline_tables: Some(true),
-            table_depth: Some(1),
+            expand_table_depth: Some(1),
+            collapse_table_depth: Some(1),
             quote_keys: Some(KeyQuote::Remove),
             quote_style: Some(QuoteStyle::Single),
             ..PartialConfig::default()
@@ -935,7 +1036,7 @@ sorted = [1, 2, 3]
 #[test]
 fn directive_nearest_ancestor_collapse_and_expand() {
     let input = "\
-# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a\"], expand.tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -950,7 +1051,7 @@ y = 2
     assert_eq!(
         output,
         "\
-# toml-fmt: collapse_tables = [\"a\"], expand_tables = [\"a.b\"]
+# toml-fmt: collapse.tables = [\"a\"], expand.tables = [\"a.b\"]
 
 [a]
 k = 1
@@ -1145,10 +1246,7 @@ y = 2
 [a.b]
 x = 1
 ";
-    let reshape_cfg = Config {
-        table_depth: Some(1),
-        ..Config::default()
-    };
+    let reshape_cfg = depth_cfg(1);
     let reshape_out = assert_idempotent(reshape_input, &reshape_cfg);
     assert!(
         reshape_out.starts_with("#:schema https://example.com/schema.json\n"),
@@ -1272,7 +1370,17 @@ fn partial_document_file_end_options_preserve_source() {
 
 #[test]
 fn rejects_obsolete_directive_option_names_with_error() {
-    for obsolete in ["indent_width", "line_width"] {
+    for obsolete in [
+        "indent_width",
+        "line_width",
+        "table_depth",
+        "expand_tables",
+        "collapse_tables",
+        "collapse_arrays_of_tables",
+        "collapse_empty_tables",
+        "skip_collapse_on_line_width",
+        "collapse_commented_only_tables",
+    ] {
         let input = format!("# toml-fmt: disable = [\"{obsolete}\"]\n\na = 1\n");
         let err = toml_fmt::format(&input, &Config::default(), &FileContext::default())
             .expect_err("expected obsolete option name to be rejected");

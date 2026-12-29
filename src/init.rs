@@ -10,9 +10,13 @@ pub const SHADOW_WARNING: &str =
 
 pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 #
-# Every setting is commented out with its default value, except the table_depth
-# example, so this file does not override .editorconfig or XDG user settings.
-# Uncomment the keys you want.
+# Every setting is commented out with its default value, except the depth and
+# override examples, so this file does not override .editorconfig or XDG user
+# settings. Uncomment the sections and keys you want. Bare top-level keys are
+# accepted as shorthand when `[default]` is omitted, but cannot be mixed with
+# `[default]`.
+
+# [default]
 
 # TOML specification version to accept and emit.
 # toml_version = "v1.1.0"
@@ -56,28 +60,6 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Align trailing `#` comments across consecutive lines.
 # align_comments = false
 
-# Table Depth for collapse/expansion: 0 is root, [a] is 1, [a.b] is 2.
-# Unset by default (preserves source shape); for example:
-# table_depth = 2
-
-# Table key paths always written with explicit [table] headers.
-# expand_tables = []
-
-# Table key paths always collapsed into dotted keys.
-# collapse_tables = []
-
-# Collapse [[array_of_tables]] deeper than table_depth into inline-table arrays.
-# collapse_arrays_of_tables = false
-
-# Collapse empty leaf tables deeper than table_depth into `name = {}`.
-# collapse_empty_tables = true
-
-# Skip collapsing a table when a collapsed key = value entry would exceed max_line_length.
-# skip_collapse_on_line_width = false
-
-# Allow collapsing tables that contain only comments.
-# collapse_commented_only_tables = false
-
 # Sort keys inside tables.
 # sort_keys = false
 
@@ -93,18 +75,36 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # String comparison method: "lexicographic" or "version_sort".
 # sort_method = "lexicographic"
 
+# Table expansion options.
+# [default.expand]
+# Expand dotted keys up to this Table Depth (0 is root, [a] is 1, [a.b] is 2).
+# Unset by default (preserves source shape); for example:
+# table_depth = 2
+
+# Table collapse options.
+# [default.collapse]
+# Collapse tables deeper than this Table Depth (must be >= expand.table_depth).
+# Unset by default (preserves source shape); for example:
+# table_depth = 2
+# Collapse [[array_of_tables]] deeper than collapse.table_depth into inline-table arrays.
+# arrays_of_tables = false
+# Collapse empty leaf tables deeper than collapse.table_depth into `name = {}`.
+# empty_tables = true
+# Skip collapsing a table when a collapsed key = value entry would exceed max_line_length.
+# skip_on_max_line_length = false
+# Allow collapsing tables that contain only comments.
+# commented_only_tables = false
+
 # Quote handling.
-# [quote]
+# [default.quote]
 # Key unquoting policy: "preserve" or "remove".
 # keys = "preserve"
 # Quote style: "preserve", "double", or "single".
 # style = "preserve"
 
 # Array-of-Tables Sort Rule example.
-# [sort]
-# [[sort.array_of_tables]]
-# File glob patterns (with `!` negation); empty matches all files.
-# files = []
+# [default.sort]
+# [[default.sort.array_of_tables]]
 # JSONPath selector for the [[...]] array (required).
 # path = "$.dependencies"
 # Sort key: "first_key" or an explicit non-empty key name.
@@ -113,6 +113,28 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # order = "ascending"
 # Comparison method override: "lexicographic" or "version_sort".
 # method = "lexicographic"
+
+# File Override examples (evaluated in top-to-bottom source order).
+# Patterns containing `/` resolve relative to the config directory (or parent
+# of `.config/`). Patterns without `/` match the file basename.
+#
+# [override."Cargo.toml"]
+# respect_editorconfig = false
+# indent_size = 4
+#
+# [override."Cargo.toml".expand]
+# tables = ["dependencies", "dev-dependencies"]
+#
+# [override."Cargo.toml".collapse]
+# tables = ["profile.release"]
+#
+# [[override."Cargo.toml".sort.array_of_tables]]
+# path = "$.bin"
+# by = "name"
+# order = "ascending"
+#
+# [override."packages/**/config.toml"]
+# max_line_length = 100
 "#;
 
 pub fn run(
@@ -206,21 +228,18 @@ mod tests {
             "allowed_blank_lines",
             "align_entries",
             "align_comments",
-            "table_depth",
-            "expand_tables",
-            "collapse_tables",
-            "collapse_arrays_of_tables",
-            "collapse_empty_tables",
-            "skip_collapse_on_line_width",
-            "collapse_commented_only_tables",
             "sort_keys",
             "sort_tables",
             "sort_arrays",
             "sort_inline_tables",
             "sort_method",
+            "table_depth",
+            "arrays_of_tables",
+            "empty_tables",
+            "skip_on_max_line_length",
+            "commented_only_tables",
             "keys",
             "style",
-            "files",
             "path",
             "by",
             "order",
@@ -234,7 +253,15 @@ mod tests {
                 "starter config is missing {key}"
             );
         }
-        for header in ["# [quote]", "# [sort]", "# [[sort.array_of_tables]]"] {
+        for header in [
+            "# [default]",
+            "# [default.expand]",
+            "# [default.collapse]",
+            "# [default.quote]",
+            "# [default.sort]",
+            "# [[default.sort.array_of_tables]]",
+            "# [override.\"Cargo.toml\"]",
+        ] {
             assert!(
                 STARTER_CONFIG.lines().any(|line| line.trim() == header),
                 "starter config is missing {header}"
@@ -276,24 +303,25 @@ mod tests {
         );
         assert_eq!(parsed.align_entries, Some(defaults.align_entries));
         assert_eq!(parsed.align_comments, Some(defaults.align_comments));
-        assert_eq!(parsed.table_depth, Some(2));
-        assert_eq!(parsed.expand_tables, Some(defaults.expand_tables));
-        assert_eq!(parsed.collapse_tables, Some(defaults.collapse_tables));
+        assert_eq!(parsed.expand_table_depth, Some(2));
+        assert_eq!(parsed.expand_tables, None);
+        assert_eq!(parsed.collapse_table_depth, Some(2));
+        assert_eq!(parsed.collapse_tables, None);
         assert_eq!(
             parsed.collapse_arrays_of_tables,
-            Some(defaults.collapse_arrays_of_tables)
+            Some(defaults.collapse.arrays_of_tables)
         );
         assert_eq!(
             parsed.collapse_empty_tables,
-            Some(defaults.collapse_empty_tables)
+            Some(defaults.collapse.empty_tables)
         );
         assert_eq!(
-            parsed.skip_collapse_on_line_width,
-            Some(defaults.skip_collapse_on_line_width)
+            parsed.collapse_skip_on_max_line_length,
+            Some(defaults.collapse.skip_on_max_line_length)
         );
         assert_eq!(
             parsed.collapse_commented_only_tables,
-            Some(defaults.collapse_commented_only_tables)
+            Some(defaults.collapse.commented_only_tables)
         );
         assert_eq!(parsed.sort_keys, Some(defaults.sort_keys));
         assert_eq!(parsed.sort_tables, Some(defaults.sort_tables));
@@ -305,7 +333,6 @@ mod tests {
 
         let rules = parsed.sort_array_of_tables.unwrap();
         assert_eq!(rules.len(), 1);
-        assert!(rules[0].files.is_empty());
         assert_eq!(rules[0].path, "$.dependencies");
         assert_eq!(rules[0].by, ArraySortBy::FirstKey);
         assert_eq!(rules[0].order, SortOrder::Ascending);

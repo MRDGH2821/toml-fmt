@@ -37,8 +37,12 @@ fn init_creates_default_config_and_refuses_to_overwrite_without_force() {
         let trimmed = line.trim();
         trimmed.is_empty() || trimmed.starts_with('#')
     }));
-    assert!(created.contains("# [quote]"));
-    assert!(created.contains("# [[sort.array_of_tables]]"));
+    assert!(created.contains("# [default]"));
+    assert!(created.contains("# [default.expand]"));
+    assert!(created.contains("# [default.collapse]"));
+    assert!(created.contains("# [default.quote]"));
+    assert!(created.contains("# [[default.sort.array_of_tables]]"));
+    assert!(created.contains("# [override.\"Cargo.toml\"]"));
 
     fs::write(&target, "# existing custom\n").unwrap();
     let refused = run_init(&xdg, home.path(), &["init"]);

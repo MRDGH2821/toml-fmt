@@ -97,25 +97,30 @@ flags are rejected.
 
 ## Table Depth, Collapse, and Expansion
 
-`table_depth` counts key segments from the document root (`0` is root, `[a]` is
-`1`, `[a.b]` is `2`, `[a.b.c]` is `3`). When unset and no `expand_tables` or
-`collapse_tables` path overrides apply, existing table/dotted-key shapes are
-preserved.
+`expand.table_depth` and `collapse.table_depth` count key segments from the
+document root (`0` is root, `[a]` is `1`, `[a.b]` is `2`, `[a.b.c]` is `3`).
+When both are unset and no `expand.tables` or `collapse.tables` path overrides
+apply, existing table/dotted-key shapes are preserved. When both depths are set,
+`expand.table_depth <= collapse.table_depth` is required.
 
-| Config key                       | CLI flag                           | Default | Notes                                                                      |
-| -------------------------------- | ---------------------------------- | ------- | -------------------------------------------------------------------------- |
-| `table_depth`                    | `--table-depth`                    | unset   | Target depth for collapse/expansion                                        |
-| `expand_tables`                  | `--expand-tables`                  | `[]`    | Paths always emitted as `[table]` headers                                  |
-| `collapse_tables`                | `--collapse-tables`                | `[]`    | Paths always collapsed into dotted keys                                    |
-| `collapse_arrays_of_tables`      | `--collapse-arrays-of-tables`      | `false` | Fold `[[...]]` beyond depth into inline-table arrays                       |
-| `collapse_empty_tables`          | `--collapse-empty-tables`          | `true`  | Fold empty leaf tables beyond `table_depth` into `name = {}`               |
-| `skip_collapse_on_line_width`    | `--skip-collapse-on-line-width`    | `false` | Keep header if any collapsed `key = value` entry exceeds `max_line_length` |
-| `collapse_commented_only_tables` | `--collapse-commented-only-tables` | `false` | Allow collapsing tables that contain only comments                         |
+| Config key                         | CLI flag                             | Default | Notes                                                                           |
+| ---------------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------- |
+| `expand.table_depth`               | `--expand-table-depth`               | unset   | Expand dotted keys at or below this depth into `[table]` headers                |
+| `collapse.table_depth`             | `--collapse-table-depth`             | unset   | Collapse tables deeper than this depth into dotted keys                         |
+| `collapse.arrays_of_tables`        | `--collapse-arrays-of-tables`        | `false` | Fold `[[...]]` beyond `collapse.table_depth` into inline-table arrays           |
+| `collapse.empty_tables`            | `--collapse-empty-tables`            | `true`  | Fold empty leaf tables beyond `collapse.table_depth` into `name = {}`           |
+| `collapse.skip_on_max_line_length` | `--skip-collapse-on-max-line-length` | `false` | Keep header if any collapsed `key = value` entry would exceed `max_line_length` |
+| `collapse.commented_only_tables`   | `--collapse-commented-only-tables`   | `false` | Allow collapsing tables that contain only comments                              |
 
-Within each layer (CLI, directive, config), the deepest matching ancestor path
-wins; `collapse_tables` wins only same-depth ties. On the CLI,
-`--expand-tables` and `--collapse-tables` accept repeatable flags or
-comma-separated TOML key paths.
+Path lists `expand.tables` and `collapse.tables` are allowed inside
+`[override."<path-or-glob>"]` blocks, on the CLI (`--expand-tables` and
+`--collapse-tables`, repeatable or comma-separated), and in Comment Directives.
+They are disallowed in `[default]` and bare top-level shorthand.
+
+Within each layer, the deepest matching ancestor path wins. Across matching
+`[override."..."]` blocks and config layers, lists concatenate and exact
+same-path ties favor the later override / higher layer; within a single block,
+`collapse.tables` wins ties.
 
 ## Sorting
 
@@ -140,29 +145,33 @@ Date-Time < Offset Date-Time < Local Time. Values of the same kind compare
 chronologically across space/`T` delimiters, and timezone offsets compare as
 UTC.
 
-### Array-of-Tables Sort Rules
+### File Overrides and Array-of-Tables Sort Rules
 
-Target specific `[[...]]` blocks with `[[sort.array_of_tables]]`:
+Group defaults under `[default]` (or use bare top-level keys as shorthand, never
+mixed with `[default]`) and scope per-file settings with
+`[override."<path-or-glob>"]`, evaluated in top-to-bottom source order. Target
+specific `[[...]]` blocks with `[[sort.array_of_tables]]`:
 
 ```toml
-[[sort.array_of_tables]]
-files = ["Cargo.toml", "!target/**"]
+[[override."Cargo.toml".sort.array_of_tables]]
 path = "$.dependencies"
 by = "first_key" # default; or an explicit key name
 order = "ascending" # default; or "descending"
 method = "version_sort" # optional; inherits global sort_method
 ```
 
-- `files`: optional glob patterns resolved from the config file's directory
-  (from the parent of `.config/` when the config is `.config/toml-fmt.toml`),
-  or matched against the basename when a pattern has no `/`; supports `!`
-  negation.
+- Patterns in `[override."<path-or-glob>"]` containing `/` resolve relative
+  to the config file's directory (the parent of `.config/` when the config is
+  `.config/toml-fmt.toml`); patterns without `/` match the basename. Stdin never
+  matches `[override."..."]`.
+- `files` is disallowed inside `[override."..."]` and `sort.array_of_tables`.
 - `path`: JSONPath subset supporting `$`, `.name`, `['name']`, `[*]`, and `.*`.
 - `by`: defaults to `"first_key"`, capturing each element's first key as
   written in source before `sort_keys` runs. Missing explicit keys fall back to
   the block's alphabetically first key; non-scalars and empty tables trail in
   source order.
-- The first matching rule wins.
+- Later matching override rules prepend ahead of earlier matching overrides and
+  `[default]` rules so the first matching rule wins.
 
 ## Quoting
 
@@ -196,9 +205,11 @@ Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
 
 Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
-`method`), `table_depth`, `expand_tables`, `collapse_tables`, `quote.keys`,
-`quote.style`, `disable`, and `disable-next-node`. Explicit CLI flags override
-matching directive settings.
+`method`), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
+`collapse.tables`, `collapse.arrays_of_tables`, `collapse.empty_tables`,
+`collapse.skip_on_max_line_length`, `collapse.commented_only_tables`,
+`quote.keys`, `quote.style`, `disable`, and `disable-next-node`. Explicit CLI
+flags override matching directive settings.
 
 `disable = ["sort_keys", "quote.style"]` in the leading comment block separated
 from the first TOML node by a blank line applies a **Disable Mask** to the whole
