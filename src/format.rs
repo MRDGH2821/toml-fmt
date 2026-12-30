@@ -1366,7 +1366,7 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
     let bytes = input.as_bytes();
     let mut i = 0;
     let mut state = State::Normal;
-    let mut inline_depth: usize = 0;
+    let mut containers = Vec::new();
 
     while i < bytes.len() {
         match state {
@@ -1394,18 +1394,18 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
                         i += 1;
                     }
                 }
-                b'{' => {
-                    inline_depth += 1;
+                b'{' | b'[' => {
+                    containers.push(bytes[i]);
                     i += 1;
                 }
-                b'}' => {
-                    inline_depth = inline_depth.saturating_sub(1);
+                b'}' | b']' => {
+                    containers.pop();
                     i += 1;
                 }
-                b'\n' if inline_depth > 0 => {
+                b'\n' if containers.last() == Some(&b'{') => {
                     return Err("multiline inline tables are not allowed in TOML v1.0.0");
                 }
-                b',' if inline_depth > 0 => {
+                b',' if containers.last() == Some(&b'{') => {
                     if is_trailing_comma(&bytes[i + 1..]) {
                         return Err(
                             "trailing commas in inline tables are not allowed in TOML v1.0.0",

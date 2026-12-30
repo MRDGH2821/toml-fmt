@@ -47,6 +47,8 @@ fn rejects_v1_1_syntax_when_toml_version_is_v1_0_0() {
     };
 
     let cases = [
+        ("newline after array", "x = { a = [1]\n}\n"),
+        ("multiline table in array", "x = { a = [{\n b = 1 }] }\n"),
         ("multiline inline table", "inline = {\n  a = 1\n}\n"),
         ("trailing comma in inline table", "inline = { a = 1, }\n"),
         (
@@ -83,6 +85,11 @@ fn accepts_valid_v1_0_0_without_false_positives() {
         toml_version: TomlVersion::V1_0_0,
         ..Config::default()
     };
+    assert_eq!(
+        fmt_with("x = { a = [\n  1\n] }\n", &config),
+        "x = { a = [1] }\n"
+    );
+
     let input = "\
 # comment with { and \\e and \\x41 and 07:32
 literal = '\\e \\x41 { a = 1, }'

@@ -79,6 +79,9 @@ formatting fails with one of these messages:
 - `escape sequence \xHH is not allowed in TOML v1.0.0`
 - `times without seconds are not allowed in TOML v1.0.0`
 
+TOML v1.0.0 allows line breaks inside an inline table’s array or multiline string
+values, but not between entries or before the closing brace.
+
 **Fix:** Either update the input to valid TOML v1.0.0 syntax or switch to the
 default `--toml-version v1.1.0`.
 
