@@ -129,23 +129,28 @@ same-path ties favor the later override / higher layer; within a single block,
 
 ## Sorting
 
-| Config key           | CLI flag               | Default           | Notes                                     |
-| -------------------- | ---------------------- | ----------------- | ----------------------------------------- |
-| `sort.keys`          | `--sort-keys`          | `false`           | Sort keys inside tables                   |
-| `sort.tables`        | `--sort-tables`        | `false`           | Sort `[table]` and `[[...]]` sections     |
-| `sort.arrays`        | `--sort-arrays`        | `false`           | Sort array elements                       |
-| `sort.inline_tables` | `--sort-inline-tables` | `false`           | Sort keys inside inline tables            |
-| `sort.method`        | `--sort-method`        | `"lexicographic"` | `"lexicographic"` or `"version_sort"`     |
-| `sort_keys`          | `--sort-keys`          | `false`           | Deprecated alias for `sort.keys`          |
-| `sort_tables`        | `--sort-tables`        | `false`           | Deprecated alias for `sort.tables`        |
-| `sort_arrays`        | `--sort-arrays`        | `false`           | Deprecated alias for `sort.arrays`        |
-| `sort_inline_tables` | `--sort-inline-tables` | `false`           | Deprecated alias for `sort.inline_tables` |
-| `sort_method`        | `--sort-method`        | `"lexicographic"` | Deprecated alias for `sort.method`        |
+| Config key              | CLI flag                  | Default           | Notes                                        |
+| ----------------------- | ------------------------- | ----------------- | -------------------------------------------- |
+| `sort.keys`             | `--sort-keys`             | `false`           | Sort keys inside tables                      |
+| `sort.tables`           | `--sort-tables`           | `false`           | Sort `[table]` and `[[...]]` sections        |
+| `sort.arrays`           | `--sort-arrays`           | `false`           | Sort array elements                          |
+| `sort.inline_tables`    | `--sort-inline-tables`    | `false`           | Sort keys inside inline tables               |
+| `sort.method`           | `--sort-method`           | `"lexicographic"` | `"lexicographic"` or `"version_sort"`        |
+| `sort.table_keys_order` | `--sort-table-keys-order` | `"ascending"`     | `"ascending"`, `"descending"`, or `"schema"` |
+| `sort_keys`             | `--sort-keys`             | `false`           | Deprecated alias for `sort.keys`             |
+| `sort_tables`           | `--sort-tables`           | `false`           | Deprecated alias for `sort.tables`           |
+| `sort_arrays`           | `--sort-arrays`           | `false`           | Deprecated alias for `sort.arrays`           |
+| `sort_inline_tables`    | `--sort-inline-tables`    | `false`           | Deprecated alias for `sort.inline_tables`    |
+| `sort_method`           | `--sort-method`           | `"lexicographic"` | Deprecated alias for `sort.method`           |
 
 Put these keys in `[sort]`, `[default.sort]`, or `[override."...".sort]`.
 In 0.3.0 the flat aliases `sort_keys`, `sort_tables`, `sort_arrays`,
 `sort_inline_tables`, and `sort_method` still parse and warn on stderr.
 0.4.0 rejects those aliases. `toml-fmt migrate` rewrites them.
+
+`sort.table_keys_order = "schema"` uses built-in Schema Order for files named
+`pyproject.toml` or `Cargo.toml`. Other names and stdin fall back to
+`sort.method`. The setting chooses order only; it does not enable sorting.
 
 `version_sort` uses the `tombi` / Rust Style Guide chunk order: version
 operators, separators (`_` and `-` equal, ahead of alphanumerics),
@@ -224,7 +229,8 @@ while Array-of-Tables Sort Rules reorder the other elements.
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
 
-Supported keys: `array_tables_order`, `table_keys_order`, `sort.method` (alias
+Supported keys: `sort.array_tables_order`, `sort.table_keys_order` (`schema`
+is valid here), `sort.method` (alias
 `method`; `sort_method` warns in 0.3.0), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
 `collapse.tables`, `expand.inline_tables`, `collapse.arrays_of_tables`,
 `collapse.empty_tables`, `collapse.skip_on_max_line_length`,

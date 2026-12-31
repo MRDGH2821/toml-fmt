@@ -18,12 +18,15 @@ nested config keys onto those fields. Nesting the resolved Rust config is a
 later refactor and is not required for the file layout.
 
 CLI flags stay `--sort-keys`, `--sort-tables`, `--sort-arrays`,
-`--sort-inline-tables`, and `--sort-method`.
+`--sort-inline-tables`, and `--sort-method`. `--sort-table-keys-order` and
+`--sort-array-tables-order` set order only.
 
 Comment Directive and Disable Mask names are `sort.keys`, `sort.tables`,
 `sort.arrays`, `sort.inline_tables`, and `sort.method`. The directive alias
-`method` remains valid for `sort.method`. `table_keys_order` and
-`array_tables_order` are unchanged. Disabling `sort.method` ignores CLI and
+`method` remains valid for `sort.method`. Comment Directive and Disable Mask
+names for the order settings are `sort.table_keys_order` and
+`sort.array_tables_order`. `table_keys_order` and `array_tables_order` still
+parse in 0.3.0 and warn. Disabling `sort.method` ignores CLI and
 directive method overrides for that scope and keeps the config-file method.
 This supersedes the ADR 0006 statement that `sort_method` is not a mask name.
 
@@ -36,10 +39,11 @@ Mixing an old name and the matching new name in one file's directives or
 masks exits `3`. In `0.4.0`, leftover flat keys and old directive or mask
 names fail with exit `3`.
 
-`toml-fmt migrate` rewrites config files only. Dry-run is the default.
-`--write` applies the rewrite. A table that already has both the flat key
-and the nested key is a conflict: migrate reports it and does not write.
-Migrate does not rewrite `# toml-fmt:` lines inside formatted inputs.
+`toml-fmt migrate` with no paths rewrites config files. `toml-fmt migrate
+PATH...` rewrites deprecated directive and Disable Mask names in those TOML
+files. Dry-run is the default. `--write` applies the rewrite. A table or file
+that already has both the old name and the matching new name is a conflict:
+migrate reports it and does not write.
 
 ## Considered Options
 

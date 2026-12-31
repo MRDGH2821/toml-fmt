@@ -215,7 +215,10 @@ fn collect_table_snapshots(
                         .collect();
 
                     if let Some(matched) = rules.iter().find(|r| match_path(&r.segments, path)) {
-                        let order = aot_dir.array_tables_order.unwrap_or(matched.rule.order);
+                        let order = cli
+                            .array_tables_order
+                            .or(aot_dir.array_tables_order)
+                            .unwrap_or(matched.rule.order);
                         let method = if directives
                             .option_disabled(&scope_path, FormatterOption::SortMethod)
                         {
@@ -237,7 +240,11 @@ fn collect_table_snapshots(
                             keys,
                             fixed_slots: fixed_slots.clone(),
                         });
-                    } else if let Some(order) = aot_dir.array_tables_order {
+                    } else if aot_dir.array_tables_order.is_some() {
+                        let order = cli
+                            .array_tables_order
+                            .or(aot_dir.array_tables_order)
+                            .expect("directive order is set");
                         let method = if directives
                             .option_disabled(&scope_path, FormatterOption::SortMethod)
                         {

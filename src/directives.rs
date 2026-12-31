@@ -4,7 +4,7 @@ use std::io::Write;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 use crate::config::{
-    Config, KeyQuote, QuoteStyle, SortMethod, SortOrder, merge_opt, parse_key_path,
+    Config, KeyQuote, QuoteStyle, SortMethod, SortOrder, TableKeysOrder, merge_opt, parse_key_path,
     validate_depth_pair,
 };
 use crate::format::{FileContext, advance_repeated_delim, step_literal_byte};
@@ -49,12 +49,13 @@ pub(crate) enum FormatterOption {
     QuoteKeys,
     QuoteStyle,
     ArrayTablesOrder,
+    TableKeysOrder,
     SortMethod,
     TrimTrailingWhitespace,
 }
 
 impl FormatterOption {
-    const COUNT: u32 = 32;
+    const COUNT: u32 = 33;
 
     const ALL: [FormatterOption; Self::COUNT as usize] = [
         Self::IndentStyle,
@@ -87,6 +88,7 @@ impl FormatterOption {
         Self::QuoteKeys,
         Self::QuoteStyle,
         Self::ArrayTablesOrder,
+        Self::TableKeysOrder,
         Self::SortMethod,
         Self::TrimTrailingWhitespace,
     ];
@@ -127,7 +129,8 @@ impl FormatterOption {
             "sort.method" | "sort_method" => Self::SortMethod,
             "quote.keys" => Self::QuoteKeys,
             "quote.style" => Self::QuoteStyle,
-            "array_tables_order" => Self::ArrayTablesOrder,
+            "array_tables_order" | "sort.array_tables_order" => Self::ArrayTablesOrder,
+            "table_keys_order" | "sort.table_keys_order" => Self::TableKeysOrder,
             "trim_trailing_whitespace" => Self::TrimTrailingWhitespace,
             _ => return None,
         })
@@ -201,7 +204,7 @@ struct ParsedLine {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Directive {
     pub array_tables_order: Option<SortOrder>,
-    pub table_keys_order: Option<SortOrder>,
+    pub table_keys_order: Option<TableKeysOrder>,
     pub sort_method: Option<SortMethod>,
     pub expand_table_depth: Option<usize>,
     pub collapse_table_depth: Option<usize>,
@@ -219,12 +222,8 @@ pub(crate) struct Directive {
 
 impl Directive {
     pub(crate) fn merge_from(&mut self, other: &Directive) {
-        for (dst, src) in [
-            (&mut self.array_tables_order, &other.array_tables_order),
-            (&mut self.table_keys_order, &other.table_keys_order),
-        ] {
-            merge_opt(dst, src);
-        }
+        merge_opt(&mut self.array_tables_order, &other.array_tables_order);
+        merge_opt(&mut self.table_keys_order, &other.table_keys_order);
         merge_opt(&mut self.sort_method, &other.sort_method);
         merge_opt(&mut self.quote_keys, &other.quote_keys);
         merge_opt(&mut self.quote_style, &other.quote_style);
@@ -358,6 +357,11 @@ impl DocumentDirectives {
         {
             effective.sort_method = method;
         }
+        if let Some(order) = self.doc.table_keys_order
+            && cli.table_keys_order.is_none()
+        {
+            effective.table_keys_order = order;
+        }
         if let Some(qk) = self.doc.quote_keys
             && cli.quote_keys.is_none()
         {
@@ -368,7 +372,12 @@ impl DocumentDirectives {
         {
             effective.quote.style = qs;
         }
-        if self.doc.table_keys_order.is_some() && cli.sort_keys.is_none() {
+        if self.doc.table_keys_order.is_some()
+            && cli.sort_keys.is_none()
+            && !self
+                .document_disabled_mask()
+                .contains(FormatterOption::SortKeys)
+        {
             effective.sort_keys = true;
         }
 
@@ -566,6 +575,8 @@ pub(crate) fn parse_directives(
                 "sort.tables" => "sort_tables",
                 "sort.arrays" => "sort_arrays",
                 "sort.inline_tables" => "sort_inline_tables",
+                "sort.table_keys_order" => "table_keys_order",
+                "sort.array_tables_order" => "array_tables_order",
                 _ => "sort_method",
             };
             let _ = writeln!(
@@ -819,15 +830,31 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
 
     for (key, value) in table.iter() {
         match key {
-            "array_tables_order" => {
+            "array_tables_order" | "sort.array_tables_order" => {
+                if key == "array_tables_order" {
+                    DEPRECATED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                } else {
+                    NESTED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                }
                 dir.array_tables_order = Some(parse_sort_order(key, value)?);
             }
-            "table_keys_order" => {
-                dir.table_keys_order = Some(parse_sort_order(key, value)?);
+            "table_keys_order" | "sort.table_keys_order" => {
+                if key == "table_keys_order" {
+                    DEPRECATED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                } else {
+                    NESTED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                }
+                dir.table_keys_order = Some(parse_table_keys_order(key, value)?);
             }
-            "sort_method" | "method" => {
+            "sort_method" | "sort.method" | "method" => {
                 if key == "sort_method" {
                     DEPRECATED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
+                } else if key == "sort.method" {
+                    NESTED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
                 }
                 dir.sort_method = Some(parse_sort_method(key, value)?);
             }
@@ -841,6 +868,17 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
                         "method" => {
                             NESTED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
                             dir.sort_method = Some(parse_sort_method(&full_key, sub_val)?);
+                        }
+                        "table_keys_order" => {
+                            NESTED_SORT_NAMES
+                                .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                            dir.table_keys_order =
+                                Some(parse_table_keys_order(&full_key, sub_val)?);
+                        }
+                        "array_tables_order" => {
+                            NESTED_SORT_NAMES
+                                .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                            dir.array_tables_order = Some(parse_sort_order(&full_key, sub_val)?);
                         }
                         _ => {
                             return Err(format!("unknown directive key '{full_key}'"));
@@ -980,6 +1018,8 @@ fn deprecated_sort_mask_name(name: &str) -> Option<&'static str> {
         "sort_arrays" => "sort.arrays",
         "sort_inline_tables" => "sort.inline_tables",
         "sort_method" => "sort.method",
+        "table_keys_order" => "sort.table_keys_order",
+        "array_tables_order" => "sort.array_tables_order",
         _ => return None,
     })
 }
@@ -991,6 +1031,8 @@ fn nested_sort_mask_name(name: &str) -> Option<&'static str> {
         "sort.arrays" => "sort.arrays",
         "sort.inline_tables" => "sort.inline_tables",
         "sort.method" => "sort.method",
+        "sort.table_keys_order" => "sort.table_keys_order",
+        "sort.array_tables_order" => "sort.array_tables_order",
         _ => return None,
     })
 }
@@ -1064,6 +1106,17 @@ fn parse_sort_order(key: &str, value: &Value) -> Result<SortOrder, String> {
         "descending" => Ok(SortOrder::Descending),
         other => Err(format!(
             "invalid value for directive '{key}': expected \"ascending\" or \"descending\", got \"{other}\""
+        )),
+    }
+}
+
+fn parse_table_keys_order(key: &str, value: &Value) -> Result<TableKeysOrder, String> {
+    match expect_str(key, value)? {
+        "ascending" => Ok(TableKeysOrder::Ascending),
+        "descending" => Ok(TableKeysOrder::Descending),
+        "schema" => Ok(TableKeysOrder::Schema),
+        other => Err(format!(
+            "invalid value for directive '{key}': expected \"ascending\", \"descending\", or \"schema\", got \"{other}\""
         )),
     }
 }

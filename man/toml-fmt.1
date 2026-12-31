@@ -113,6 +113,12 @@ Sort keys inside inline tables (default: false).
 \fB\-\-sort\-method\fR \fI<SORT_METHOD>\fR
 String comparison method used for sorting (default: lexicographic).
 .TP
+\fB\-\-sort\-table\-keys\-order\fR \fI<SORT_TABLE_KEYS_ORDER>\fR
+Table\-key order strategy (default: ascending). Does not enable sorting.
+.TP
+\fB\-\-sort\-array\-tables\-order\fR \fI<SORT_ARRAY_TABLES_ORDER>\fR
+Array\-of\-tables sort direction override (default: rule or ascending).
+.TP
 \fB\-\-quote\-keys\fR \fI<QUOTE_KEYS>\fR
 Key unquoting policy (default: preserve).
 .TP
@@ -137,7 +143,7 @@ Generate or install shell completion scripts.
 Write a commented\-out starter configuration file.
 .TP
 \fBmigrate\fR
-Rewrite flat sort_* config keys into nested [sort] tables.
+Rewrite flat sort_* config keys and deprecated directive names.
 .SH "TOML-FMT COMPLETION"
 Generate or install shell completion scripts.
 .PP
@@ -178,9 +184,9 @@ Destination path (use `\-` to write the starter config to stdout).
 \fB\-h, \-\-help\fR
 Print help
 .SH "TOML-FMT MIGRATE"
-Rewrite flat sort_* config keys into nested [sort] tables.
+Rewrite flat sort_* config keys and deprecated directive names.
 .PP
-\fBUsage:\fR toml\-fmt migrate [OPTIONS]
+\fBUsage:\fR toml\-fmt migrate [OPTIONS] [<PATH>] ...
 .PP
 \fBOptions:\fR
 .PP
@@ -196,3 +202,8 @@ Migrate the XDG user config instead of the project config.
 .TP
 \fB\-h, \-\-help\fR
 Print help
+\fBArguments:\fR
+.PP
+.TP
+\fB<PATH>\fR
+TOML files or directories whose deprecated directive and mask names should be rewritten.

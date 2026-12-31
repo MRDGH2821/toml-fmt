@@ -237,6 +237,20 @@ pub enum SortOrder {
     Descending,
 }
 
+/// Table-key order strategy (`sort.table_keys_order`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum TableKeysOrder {
+    /// Ascending order using `sort.method` (default).
+    #[default]
+    Ascending,
+    /// Descending order using `sort.method`.
+    Descending,
+    /// Built-in Schema Order for `pyproject.toml` and `Cargo.toml`.
+    Schema,
+}
+
 /// Key selector for sorting elements of a `[[...]]` array of tables.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ArraySortBy {
@@ -391,6 +405,10 @@ pub struct Config {
     pub sort_inline_tables: bool,
     /// String comparison method used for sorting.
     pub sort_method: SortMethod,
+    /// Table-key order strategy (`ascending`, `descending`, or `schema`).
+    pub table_keys_order: TableKeysOrder,
+    /// CLI override for Array-of-Tables Sort Rule direction.
+    pub array_tables_order: Option<SortOrder>,
     /// Strip trailing spaces/tabs outside multiline strings.
     pub trim_trailing_whitespace: bool,
     /// Key unquoting and quote-style normalization options (`[quote]`).
@@ -441,6 +459,8 @@ impl Default for Config {
             sort_arrays: false,
             sort_inline_tables: false,
             sort_method: SortMethod::Lexicographic,
+            table_keys_order: TableKeysOrder::Ascending,
+            array_tables_order: None,
             trim_trailing_whitespace: false,
             quote: QuoteConfig::default(),
             sort: SortConfig::default(),
@@ -473,6 +493,8 @@ pub struct PartialConfig {
     pub sort_arrays: Option<bool>,
     pub sort_inline_tables: Option<bool>,
     pub sort_method: Option<SortMethod>,
+    pub table_keys_order: Option<TableKeysOrder>,
+    pub array_tables_order: Option<SortOrder>,
     pub trim_trailing_whitespace: Option<bool>,
     pub quote_keys: Option<KeyQuote>,
     pub quote_style: Option<QuoteStyle>,
@@ -544,6 +566,8 @@ impl PartialConfig {
         merge_opt(&mut self.sort_arrays, &other.sort_arrays);
         merge_opt(&mut self.sort_inline_tables, &other.sort_inline_tables);
         merge_opt(&mut self.sort_method, &other.sort_method);
+        merge_opt(&mut self.table_keys_order, &other.table_keys_order);
+        merge_opt(&mut self.array_tables_order, &other.array_tables_order);
         merge_opt(
             &mut self.trim_trailing_whitespace,
             &other.trim_trailing_whitespace,
@@ -627,6 +651,12 @@ impl PartialConfig {
         }
         if let Some(v) = self.sort_method {
             config.sort_method = v;
+        }
+        if let Some(v) = self.table_keys_order {
+            config.table_keys_order = v;
+        }
+        if self.array_tables_order.is_some() {
+            config.array_tables_order = self.array_tables_order;
         }
         if let Some(v) = self.trim_trailing_whitespace {
             config.trim_trailing_whitespace = v;
@@ -1547,6 +1577,13 @@ struct RawSortConfig {
         schemars(with = "SortMethod", extend("default" = "lexicographic"))
     )]
     method: Option<SortMethod>,
+    /// Table-key order (`ascending`, `descending`, or `schema`). Does not enable sorting.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "TableKeysOrder", extend("default" = "ascending"))
+    )]
+    table_keys_order: Option<TableKeysOrder>,
     /// Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.
     #[serde(default, deserialize_with = "deserialize_aot_rules")]
     #[cfg_attr(
@@ -1974,6 +2011,7 @@ macro_rules! raw_config_into_partial {
             $self.sort_method,
             nested.method,
         )?;
+        let table_keys_order = nested.table_keys_order;
         let sort_array_of_tables = match nested.array_of_tables {
             Some(raw_rules) => {
                 let mut rules = Vec::with_capacity(raw_rules.len());
@@ -2004,6 +2042,8 @@ macro_rules! raw_config_into_partial {
             sort_arrays,
             sort_inline_tables,
             sort_method,
+            table_keys_order,
+            array_tables_order: None,
             trim_trailing_whitespace: $self.trim_trailing_whitespace,
             quote_keys,
             quote_style,

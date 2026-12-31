@@ -381,6 +381,27 @@
                 }
               ]
             },
+            "table_keys_order": {
+              "default": "ascending",
+              "description": "Table-key order (`ascending`, `descending`, or `schema`). Does not enable sorting.",
+              "oneOf": [
+                {
+                  "const": "ascending",
+                  "description": "Ascending order using `sort.method` (default).",
+                  "type": "string"
+                },
+                {
+                  "const": "descending",
+                  "description": "Descending order using `sort.method`.",
+                  "type": "string"
+                },
+                {
+                  "const": "schema",
+                  "description": "Built-in Schema Order for `pyproject.toml` and `Cargo.toml`.",
+                  "type": "string"
+                }
+              ]
+            },
             "tables": {
               "default": false,
               "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
@@ -915,6 +936,27 @@
                   }
                 ]
               },
+              "table_keys_order": {
+                "default": "ascending",
+                "description": "Table-key order (`ascending`, `descending`, or `schema`). Does not enable sorting.",
+                "oneOf": [
+                  {
+                    "const": "ascending",
+                    "description": "Ascending order using `sort.method` (default).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "descending",
+                    "description": "Descending order using `sort.method`.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "schema",
+                    "description": "Built-in Schema Order for `pyproject.toml` and `Cargo.toml`.",
+                    "type": "string"
+                  }
+                ]
+              },
               "tables": {
                 "default": false,
                 "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
@@ -1153,6 +1195,27 @@
             {
               "const": "version_sort",
               "description": "`tombi` / Rust Style Guide version-sort order.",
+              "type": "string"
+            }
+          ]
+        },
+        "table_keys_order": {
+          "default": "ascending",
+          "description": "Table-key order (`ascending`, `descending`, or `schema`). Does not enable sorting.",
+          "oneOf": [
+            {
+              "const": "ascending",
+              "description": "Ascending order using `sort.method` (default).",
+              "type": "string"
+            },
+            {
+              "const": "descending",
+              "description": "Descending order using `sort.method`.",
+              "type": "string"
+            },
+            {
+              "const": "schema",
+              "description": "Built-in Schema Order for `pyproject.toml` and `Cargo.toml`.",
               "type": "string"
             }
           ]

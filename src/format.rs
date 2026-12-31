@@ -68,7 +68,12 @@ pub fn format(
         crate::array_table_sort::capture_sort_keys(&doc, &effective_config, &directives);
     crate::array_table_sort::apply_sorted_arrays(&mut doc, aot_snapshots);
     crate::reshape::reshape_document(&mut doc, &effective_config, &directives);
-    crate::sort::sort_document(&mut doc, &effective_config, &directives);
+    let manifest = file_context.path.as_ref().and_then(|path| {
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .and_then(crate::schema_order::manifest_for_basename)
+    });
+    crate::sort::sort_document(&mut doc, &effective_config, &directives, manifest);
 
     format_document(&mut doc, &effective_config, &directives);
 

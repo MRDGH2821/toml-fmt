@@ -12,7 +12,8 @@ use std::process::ExitCode;
 
 use toml_fmt::{
     EndOfLine, FileContext, IndentSize, IndentStyle, KeyQuote, MaxLineLength, PartialConfig,
-    QuoteStyle, SortMethod, TomlVersion, file_is_ignored, format, resolve_config,
+    QuoteStyle, SortMethod, SortOrder, TableKeysOrder, TomlVersion, file_is_ignored, format,
+    resolve_config,
 };
 use usage_rs::completion::Completion;
 use usage_rs::{Args, Cli as UsageCli, Subcommands, ValueEnum};
@@ -98,6 +99,43 @@ impl From<CliSortMethod> for SortMethod {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliTableKeysOrder {
+    #[usage(name = "ascending")]
+    Ascending,
+    #[usage(name = "descending")]
+    Descending,
+    #[usage(name = "schema")]
+    Schema,
+}
+
+impl From<CliTableKeysOrder> for TableKeysOrder {
+    fn from(value: CliTableKeysOrder) -> Self {
+        match value {
+            CliTableKeysOrder::Ascending => TableKeysOrder::Ascending,
+            CliTableKeysOrder::Descending => TableKeysOrder::Descending,
+            CliTableKeysOrder::Schema => TableKeysOrder::Schema,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliArrayTablesOrder {
+    #[usage(name = "ascending")]
+    Ascending,
+    #[usage(name = "descending")]
+    Descending,
+}
+
+impl From<CliArrayTablesOrder> for SortOrder {
+    fn from(value: CliArrayTablesOrder) -> Self {
+        match value {
+            CliArrayTablesOrder::Ascending => SortOrder::Ascending,
+            CliArrayTablesOrder::Descending => SortOrder::Descending,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliKeyQuote {
     #[usage(name = "preserve")]
     Preserve,
@@ -140,7 +178,7 @@ enum Commands {
     Completion(Completion),
     /// Write a commented-out starter configuration file.
     Init(InitArgs),
-    /// Rewrite flat sort_* config keys into nested [sort] tables.
+    /// Rewrite flat sort_* config keys and deprecated directive names.
     Migrate(MigrateArgs),
 }
 
@@ -168,6 +206,10 @@ struct MigrateArgs {
     /// Migrate the XDG user config instead of the project config.
     #[usage(long)]
     xdg: bool,
+
+    /// TOML files or directories whose deprecated directive and mask names should be rewritten.
+    #[usage(value_name = "PATH")]
+    paths: Vec<PathBuf>,
 }
 
 #[derive(Debug, UsageCli)]
@@ -192,6 +234,7 @@ Examples:
   toml-fmt completion zsh
   toml-fmt init
   toml-fmt migrate
+  toml-fmt migrate pyproject.toml
   toml-fmt -- -dash-prefixed.toml"
 )]
 struct Cli {
@@ -335,6 +378,14 @@ struct Cli {
     #[usage(long, value_enum)]
     sort_method: Option<CliSortMethod>,
 
+    /// Table-key order strategy (default: ascending). Does not enable sorting.
+    #[usage(long, value_enum)]
+    sort_table_keys_order: Option<CliTableKeysOrder>,
+
+    /// Array-of-tables sort direction override (default: rule or ascending).
+    #[usage(long, value_enum)]
+    sort_array_tables_order: Option<CliArrayTablesOrder>,
+
     /// Key unquoting policy (default: preserve).
     #[usage(long, value_enum)]
     quote_keys: Option<CliKeyQuote>,
@@ -404,6 +455,8 @@ impl Cli {
             sort_arrays: self.sort_arrays,
             sort_inline_tables: self.sort_inline_tables,
             sort_method: self.sort_method.map(Into::into),
+            table_keys_order: self.sort_table_keys_order.map(Into::into),
+            array_tables_order: self.sort_array_tables_order.map(Into::into),
             quote_keys: self.quote_keys.map(Into::into),
             quote_style: self.quote_style.map(Into::into),
             ..PartialConfig::default()
@@ -599,11 +652,20 @@ fn main() -> ExitCode {
                     );
                     return ExitCode::from(EXIT_USAGE);
                 }
-                let result =
-                    migrate::run(args.write, args.config.as_deref(), args.xdg, &mut stdout);
+                let result = migrate::run(
+                    args.write,
+                    args.config.as_deref(),
+                    args.xdg,
+                    &args.paths,
+                    &mut stdout,
+                );
                 drop(stdout);
                 match result {
                     Ok(()) => return ExitCode::from(EXIT_SUCCESS),
+                    Err(err) if err.contains("does not read stdin") => {
+                        write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
+                        return ExitCode::from(EXIT_USAGE);
+                    }
                     Err(err) => {
                         write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
                         return ExitCode::from(EXIT_IO_OR_PARSE);

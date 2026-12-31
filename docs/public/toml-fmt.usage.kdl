@@ -15,6 +15,7 @@ Examples:
   toml-fmt completion zsh
   toml-fmt init
   toml-fmt migrate
+  toml-fmt migrate pyproject.toml
   toml-fmt -- -dash-prefixed.toml
 """#
 unknown_flags error
@@ -142,6 +143,23 @@ flag --sort-method help="String comparison method used for sorting (default: lex
         }
     }
 }
+flag --sort-table-keys-order help="Table-key order strategy (default: ascending). Does not enable sorting." {
+    arg <SORT_TABLE_KEYS_ORDER> {
+        choices {
+            choice ascending
+            choice descending
+            choice schema
+        }
+    }
+}
+flag --sort-array-tables-order help="Array-of-tables sort direction override (default: rule or ascending)." {
+    arg <SORT_ARRAY_TABLES_ORDER> {
+        choices {
+            choice ascending
+            choice descending
+        }
+    }
+}
 flag --quote-keys help="Key unquoting policy (default: preserve)." {
     arg <QUOTE_KEYS> {
         choices {
@@ -183,11 +201,12 @@ cmd init help="Write a commented-out starter configuration file." {
     }
     flag "-h --help" help="Print help" action=help builtin=#true
 }
-cmd migrate help="Rewrite flat sort_* config keys into nested [sort] tables." {
+cmd migrate help="Rewrite flat sort_* config keys and deprecated directive names." {
     flag --write help="Apply the rewrite. Without this flag, migrate only prints planned changes."
     flag --config help="Migrate this config file instead of the discovered project config." {
         arg <PATH>
     }
     flag --xdg help="Migrate the XDG user config instead of the project config."
     flag "-h --help" help="Print help" action=help builtin=#true
+    arg "[PATH]..." help="TOML files or directories whose deprecated directive and mask names should be rewritten."
 }
