@@ -194,6 +194,29 @@ authors = [{ name = \"Ada\", email = \"a@example.com\" }]
 }
 
 #[test]
+fn cli_ascending_overrides_schema() {
+    let input = "\
+[project]
+name = \"demo\"
+dependencies = [\"x\"]
+";
+    let out = format_named(
+        "cli-asc",
+        "pyproject.toml",
+        input,
+        &["--sort-table-keys-order=ascending"],
+    );
+    assert_ok_stdout(
+        &out,
+        "\
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+",
+    );
+}
+
+#[test]
 fn explicit_ascending_overrides_schema() {
     let input = "\
 [project]
@@ -288,62 +311,6 @@ name = \"demo\"
 }
 
 #[test]
-fn schema_output_is_idempotent() {
-    let input = "\
-[project]
-dependencies = [\"x\"]
-name = \"demo\"
-";
-    let first = format_named("idem", "pyproject.toml", input, &[]);
-    assert_eq!(first.status.code(), Some(0));
-    let once = String::from_utf8(first.stdout).unwrap();
-    let second = format_named("idem2", "pyproject.toml", &once, &[]);
-    assert_ok_stdout(&second, &once);
-}
-
-#[test]
-fn schema_directive_orders_project_keys() {
-    let dir = TempDir::new("toml-fmt-schema", "old-schema-dir");
-    let xdg = TempDir::new("toml-fmt-schema", "old-schema-dir-xdg");
-    let path = dir.write(
-        "pyproject.toml",
-        "# toml-fmt: table_keys_order = \"schema\"\n\n[project]\ndependencies = [\"x\"]\nname = \"demo\"\n",
-    );
-    let out = cmd_isolated(xdg.path())
-        .current_dir(dir.path())
-        .arg(&path)
-        .output()
-        .unwrap();
-    assert_ok_stdout(
-        &out,
-        "# toml-fmt: table_keys_order = \"schema\"\n\n[project]\nname = \"demo\"\ndependencies = [\"x\"]\n",
-    );
-}
-
-#[test]
-fn descending_config_overrides_schema_table_sections() {
-    let dir = TempDir::new("toml-fmt-schema", "desc-tables");
-    let xdg = TempDir::new("toml-fmt-schema", "desc-tables-xdg");
-    dir.write(
-        "toml-fmt.toml",
-        "[sort]\ntables = true\ntable_keys_order = \"descending\"\n",
-    );
-    let path = dir.write(
-        "pyproject.toml",
-        "[tool.ruff]\nline-length = 1\n\n[project]\nname = \"demo\"\n\n[build-system]\nrequires = []\n",
-    );
-    let out = cmd_isolated(xdg.path())
-        .current_dir(dir.path())
-        .arg(&path)
-        .output()
-        .unwrap();
-    assert_ok_stdout(
-        &out,
-        "[tool.ruff]\nline-length = 1\n\n[project]\nname = \"demo\"\n\n[build-system]\nrequires = []\n",
-    );
-}
-
-#[test]
 fn document_schema_directives_enable_key_sorting() {
     let dir = TempDir::new("toml-fmt-schema", "doc-dir");
     let xdg = TempDir::new("toml-fmt-schema", "doc-dir-xdg");
@@ -376,12 +343,15 @@ dependencies = [\"x\"]
         .unwrap();
     assert_ok_stdout(&dotted_out, expected);
 
+    let nested_path = dir.write("nested-pyproject.toml", nested);
+    // basename must be pyproject.toml
     let nested_file = dir.write("pyproject.toml", nested);
     let nested_out = cmd_isolated(xdg.path())
         .current_dir(dir.path())
         .arg(&nested_file)
         .output()
         .unwrap();
+    let _ = nested_path;
     assert_ok_stdout(
         &nested_out,
         "\
@@ -454,29 +424,6 @@ name = \"demo\"
 }
 
 #[test]
-fn cli_ascending_overrides_schema() {
-    let input = "\
-[project]
-name = \"demo\"
-dependencies = [\"x\"]
-";
-    let out = format_named(
-        "cli-asc",
-        "pyproject.toml",
-        input,
-        &["--sort-table-keys-order=ascending"],
-    );
-    assert_ok_stdout(
-        &out,
-        "\
-[project]
-dependencies = [\"x\"]
-name = \"demo\"
-",
-    );
-}
-
-#[test]
 fn cli_array_tables_order_overrides_rule() {
     let dir = TempDir::new("toml-fmt-schema", "aot");
     let xdg = TempDir::new("toml-fmt-schema", "aot-xdg");
@@ -513,9 +460,9 @@ name = \"a\"
 }
 
 #[test]
-fn cli_descending_overrides_schema_table_sections() {
-    let dir = TempDir::new("toml-fmt-schema", "cli-desc-tables");
-    let xdg = TempDir::new("toml-fmt-schema", "cli-desc-tables-xdg");
+fn descending_overrides_schema_table_section_order() {
+    let dir = TempDir::new("toml-fmt-schema", "desc-tables");
+    let xdg = TempDir::new("toml-fmt-schema", "desc-tables-xdg");
     dir.write(
         "toml-fmt.toml",
         "[sort]\ntables = true\ntable_keys_order = \"schema\"\n",
@@ -635,4 +582,18 @@ fn migrate_rewrites_directives_and_rejects_stdin() {
         .output()
         .unwrap();
     assert_err_exit(&stdin, 2, Some("stdin"));
+}
+
+#[test]
+fn schema_output_is_idempotent() {
+    let input = "\
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+";
+    let first = format_named("idem", "pyproject.toml", input, &[]);
+    assert_eq!(first.status.code(), Some(0));
+    let once = String::from_utf8(first.stdout).unwrap();
+    let second = format_named("idem2", "pyproject.toml", &once, &[]);
+    assert_ok_stdout(&second, &once);
 }
