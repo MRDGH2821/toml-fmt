@@ -20,7 +20,8 @@
     "npm-shrinkwrap.json",
     "package-lock.json",
     "pnpm-lock.yaml",
-    "report"
+    "report",
+    "src/schema_order.rs"
   ],
   "language": "en,en-GB",
   "noConfigSearch": true,
@@ -38,6 +39,7 @@
     "bunx",
     "capa",
     "Capify",
+    "cfgs",
     "clippy",
     "cocogitto",
     "devenv",

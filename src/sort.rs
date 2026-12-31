@@ -2,13 +2,14 @@ use std::cmp::Ordering;
 
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Key, Table, Value};
 
-use crate::config::{Config, SortMethod, SortOrder};
+use crate::config::{Config, SortMethod, TableKeysOrder};
 use crate::directives::{
     DocumentDirectives, FormatterOption, ScopeStep, split_stationary_header_prefix,
 };
 use crate::format::{
     collect_child_table_order, extract_array_comments, extract_item_comments, prepend_decor_prefix,
 };
+use crate::schema_order::{Manifest, compare_schema_keys};
 
 /// Compare two strings using the selected [`SortMethod`].
 pub(crate) fn compare_str(a: &str, b: &str, method: SortMethod) -> Ordering {
@@ -150,6 +151,7 @@ pub(crate) fn sort_document(
     doc: &mut DocumentMut,
     config: &Config,
     directives: &DocumentDirectives,
+    manifest: Option<Manifest>,
 ) {
     let any_directive_sort = directives.doc.table_keys_order.is_some()
         || directives
@@ -175,15 +177,50 @@ pub(crate) fn sort_document(
         doc.as_table_mut(),
         config,
         directives,
+        manifest,
         &mut path,
         &mut next_pos,
     );
+}
+
+fn schema_path(path: &[ScopeStep]) -> Vec<String> {
+    path.iter()
+        .map(|step| match step {
+            ScopeStep::Key(key) => key.clone(),
+            ScopeStep::Index(idx) => idx.to_string(),
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compare_keys(
+    a: &str,
+    b: &str,
+    a_src: usize,
+    b_src: usize,
+    order: TableKeysOrder,
+    method: SortMethod,
+    manifest: Option<Manifest>,
+    path: &[ScopeStep],
+) -> Ordering {
+    match order {
+        TableKeysOrder::Ascending => compare_str(a, b, method),
+        TableKeysOrder::Descending => compare_str(a, b, method).reverse(),
+        TableKeysOrder::Schema => {
+            if let Some(manifest) = manifest {
+                compare_schema_keys(manifest, &schema_path(path), a, b, a_src, b_src, method)
+            } else {
+                compare_str(a, b, method)
+            }
+        }
+    }
 }
 
 fn sort_table_recursive(
     table: &mut Table,
     config: &Config,
     directives: &DocumentDirectives,
+    manifest: Option<Manifest>,
     path: &mut Vec<ScopeStep>,
     next_pos: &mut isize,
 ) {
@@ -197,7 +234,14 @@ fn sort_table_recursive(
         && cli
             .sort_keys
             .unwrap_or(dir.table_keys_order.is_some() || config.sort_keys);
-    let effective_keys_order = dir.table_keys_order.unwrap_or(SortOrder::Ascending);
+    let effective_keys_order = if directives.option_disabled(path, FormatterOption::TableKeysOrder)
+    {
+        TableKeysOrder::Ascending
+    } else {
+        cli.table_keys_order
+            .or(dir.table_keys_order)
+            .unwrap_or(config.table_keys_order)
+    };
     let effective_method = if directives.option_disabled(path, FormatterOption::SortMethod) {
         config.sort_method
     } else {
@@ -225,6 +269,7 @@ fn sort_table_recursive(
             path,
             effective_keys_order,
             effective_method,
+            manifest,
         );
         if let Some(prefix) = root_doc_prefix {
             reattach_root_doc_directive_prefix(table, &prefix);
@@ -256,7 +301,13 @@ fn sort_table_recursive(
             && cli.sort_inline_tables.unwrap_or_else(|| {
                 entry_dir.table_keys_order.is_some() || effective_sort_inline_tables
             });
-        let entry_inline_order = entry_dir.table_keys_order.unwrap_or(SortOrder::Ascending);
+        let entry_inline_order = if entry_mask.contains(FormatterOption::TableKeysOrder) {
+            TableKeysOrder::Ascending
+        } else {
+            cli.table_keys_order
+                .or(entry_dir.table_keys_order)
+                .unwrap_or(effective_keys_order)
+        };
 
         if (entry_sort_arrays || entry_sort_inline)
             && let Some(Item::Value(val)) = table.get_mut(&key_str)
@@ -267,6 +318,8 @@ fn sort_table_recursive(
                 entry_sort_inline,
                 entry_inline_order,
                 entry_method,
+                manifest,
+                path,
             );
         }
         path.pop();
@@ -296,7 +349,21 @@ fn sort_table_recursive(
             .filter(|(_, disabled)| !**disabled)
             .map(|(key, _)| key.clone())
             .collect();
-        enabled_keys.sort_by(|a, b| compare_str(a, b, effective_method));
+        let source_index: Vec<String> = child_keys.clone();
+        enabled_keys.sort_by(|a, b| {
+            let a_src = source_index.iter().position(|k| k == a).unwrap_or(0);
+            let b_src = source_index.iter().position(|k| k == b).unwrap_or(0);
+            compare_keys(
+                a,
+                b,
+                a_src,
+                b_src,
+                effective_keys_order,
+                effective_method,
+                manifest,
+                path,
+            )
+        });
         let mut enabled_iter = enabled_keys.into_iter();
         let mut ordered_keys = Vec::with_capacity(child_keys.len());
         for (key, disabled) in child_keys.into_iter().zip(disabled_slots) {
@@ -318,13 +385,15 @@ fn sort_table_recursive(
         for key in dotted_keys {
             path.push(ScopeStep::Key(key.clone()));
             if let Some(Item::Table(sub)) = table.get_mut(&key) {
-                sort_table_recursive(sub, config, directives, path, next_pos);
+                sort_table_recursive(sub, config, directives, manifest, path, next_pos);
             }
             path.pop();
         }
 
         for key in ordered_keys {
-            recurse_child_scope(table, &key, config, directives, path, next_pos, true);
+            recurse_child_scope(
+                table, &key, config, directives, manifest, path, next_pos, true,
+            );
         }
         if let Some(prefix) = root_header_prefix {
             reattach_first_table_header_prefix(table, &prefix);
@@ -340,7 +409,9 @@ fn sort_table_recursive(
         })
         .collect();
     for key in child_keys {
-        recurse_child_scope(table, &key, config, directives, path, next_pos, false);
+        recurse_child_scope(
+            table, &key, config, directives, manifest, path, next_pos, false,
+        );
     }
 }
 
@@ -348,8 +419,9 @@ fn sort_keys_in_place(
     table: &mut Table,
     directives: &DocumentDirectives,
     path: &[ScopeStep],
-    order: SortOrder,
+    order: TableKeysOrder,
     method: SortMethod,
+    manifest: Option<Manifest>,
 ) {
     let has_disabled_entry = table.iter().any(|(key, item)| {
         let sortable =
@@ -361,13 +433,9 @@ fn sort_keys_in_place(
         scoped.push(ScopeStep::Key(key.to_owned()));
         directives.subtree_disables_option(&scoped, FormatterOption::SortKeys)
     });
-    if !has_disabled_entry {
+    if !has_disabled_entry && order != TableKeysOrder::Schema {
         table.sort_values_by(|k1, _, k2, _| {
-            let ord = compare_str(k1.get(), k2.get(), method);
-            match order {
-                SortOrder::Ascending => ord,
-                SortOrder::Descending => ord.reverse(),
-            }
+            compare_keys(k1.get(), k2.get(), 0, 0, order, method, manifest, path)
         });
         return;
     }
@@ -395,12 +463,20 @@ fn sort_keys_in_place(
         }
     }
 
+    let source_keys: Vec<String> = keys.clone();
     enabled_items.sort_by(|(k1, _), (k2, _)| {
-        let ord = compare_str(k1.get(), k2.get(), method);
-        match order {
-            SortOrder::Ascending => ord,
-            SortOrder::Descending => ord.reverse(),
-        }
+        let a_src = source_keys.iter().position(|k| k == k1.get()).unwrap_or(0);
+        let b_src = source_keys.iter().position(|k| k == k2.get()).unwrap_or(0);
+        compare_keys(
+            k1.get(),
+            k2.get(),
+            a_src,
+            b_src,
+            order,
+            method,
+            manifest,
+            path,
+        )
     });
     let mut enabled_iter = enabled_items.into_iter();
     for slot in slots {
@@ -416,18 +492,24 @@ fn sort_value_recursive(
     val: &mut Value,
     sort_arrays_enabled: bool,
     sort_inline_enabled: bool,
-    inline_order: SortOrder,
+    inline_order: TableKeysOrder,
     method: SortMethod,
+    manifest: Option<Manifest>,
+    path: &[ScopeStep],
 ) {
     match val {
         Value::Array(arr) => {
-            for elem in arr.iter_mut() {
+            for (idx, elem) in arr.iter_mut().enumerate() {
+                let mut child = path.to_vec();
+                child.push(ScopeStep::Index(idx));
                 sort_value_recursive(
                     elem,
                     sort_arrays_enabled,
                     sort_inline_enabled,
                     inline_order,
                     method,
+                    manifest,
+                    &child,
                 );
             }
             if sort_arrays_enabled {
@@ -435,17 +517,24 @@ fn sort_value_recursive(
             }
         }
         Value::InlineTable(tbl) => {
-            for (_, v) in tbl.iter_mut() {
-                sort_value_recursive(
-                    v,
-                    sort_arrays_enabled,
-                    sort_inline_enabled,
-                    inline_order,
-                    method,
-                );
+            let keys: Vec<String> = tbl.iter().map(|(k, _)| k.to_owned()).collect();
+            for key in keys {
+                let mut child = path.to_vec();
+                child.push(ScopeStep::Key(key.clone()));
+                if let Some(v) = tbl.get_mut(&key) {
+                    sort_value_recursive(
+                        v,
+                        sort_arrays_enabled,
+                        sort_inline_enabled,
+                        inline_order,
+                        method,
+                        manifest,
+                        &child,
+                    );
+                }
             }
             if sort_inline_enabled {
-                sort_inline_table(tbl, inline_order, method);
+                sort_inline_table(tbl, inline_order, method, manifest, path);
             }
         }
         _ => {}
@@ -490,6 +579,7 @@ fn sort_child_table(
     sub: &mut Table,
     config: &Config,
     directives: &DocumentDirectives,
+    manifest: Option<Manifest>,
     path: &mut Vec<ScopeStep>,
     next_pos: &mut isize,
     assign_positions: bool,
@@ -503,18 +593,20 @@ fn sort_child_table(
             renumber_disabled_subtree(sub, path, next_pos);
         }
     } else {
-        sort_table_recursive(sub, config, directives, path, next_pos);
+        sort_table_recursive(sub, config, directives, manifest, path, next_pos);
         if assign_positions && directives.option_disabled(path, FormatterOption::SortTables) {
             renumber_disabled_subtree(sub, path, next_pos);
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn recurse_child_scope(
     table: &mut Table,
     key: &str,
     config: &Config,
     directives: &DocumentDirectives,
+    manifest: Option<Manifest>,
     path: &mut Vec<ScopeStep>,
     next_pos: &mut isize,
     assign_positions: bool,
@@ -522,12 +614,28 @@ fn recurse_child_scope(
     path.push(ScopeStep::Key(key.to_owned()));
     match table.get_mut(key) {
         Some(Item::Table(sub)) => {
-            sort_child_table(sub, config, directives, path, next_pos, assign_positions);
+            sort_child_table(
+                sub,
+                config,
+                directives,
+                manifest,
+                path,
+                next_pos,
+                assign_positions,
+            );
         }
         Some(Item::ArrayOfTables(aot)) => {
             for (idx, sub) in aot.iter_mut().enumerate() {
                 path.push(ScopeStep::Index(idx));
-                sort_child_table(sub, config, directives, path, next_pos, assign_positions);
+                sort_child_table(
+                    sub,
+                    config,
+                    directives,
+                    manifest,
+                    path,
+                    next_pos,
+                    assign_positions,
+                );
                 path.pop();
             }
         }
@@ -610,7 +718,13 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
     *arr = sorted;
 }
 
-fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod) {
+fn sort_inline_table(
+    tbl: &mut InlineTable,
+    order: TableKeysOrder,
+    method: SortMethod,
+    manifest: Option<Manifest>,
+    path: &[ScopeStep],
+) {
     if tbl.len() <= 1 {
         return;
     }
@@ -661,12 +775,20 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
         })
         .collect();
 
+    let source_keys: Vec<String> = items.iter().map(|item| item.0.get().to_owned()).collect();
     items.sort_by(|a, b| {
-        let ord = compare_str(a.0.get(), b.0.get(), method);
-        match order {
-            SortOrder::Ascending => ord,
-            SortOrder::Descending => ord.reverse(),
-        }
+        let a_src = source_keys.iter().position(|k| k == a.0.get()).unwrap_or(0);
+        let b_src = source_keys.iter().position(|k| k == b.0.get()).unwrap_or(0);
+        compare_keys(
+            a.0.get(),
+            b.0.get(),
+            a_src,
+            b_src,
+            order,
+            method,
+            manifest,
+            path,
+        )
     });
 
     let has_comments = comments.has_any;

@@ -110,6 +110,9 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # inline_tables = false
 # String comparison method: "lexicographic" or "version_sort".
 # method = "lexicographic"
+# Table-key order: "ascending", "descending", or "schema". Does not enable sorting.
+# schema uses built-in Schema Order for pyproject.toml and Cargo.toml.
+# table_keys_order = "ascending"
 # Array-of-Tables Sort Rule example.
 # [[default.sort.array_of_tables]]
 # JSONPath selector for the [[...]] array (required).
@@ -255,6 +258,7 @@ mod tests {
             "by",
             "order",
             "method",
+            "table_keys_order",
         ] {
             let needle = format!("# {key} = ");
             assert!(
