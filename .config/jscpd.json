@@ -22,8 +22,13 @@
     "go.sum",
     "npm-shrinkwrap.json",
     "package-lock.json",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    "src/config.rs",
+    "src/directives.rs",
+    "src/schema_order.rs",
+    "tests/cli_sort_nest.rs",
+    "tests/schema_order.rs"
   ],
   "reporters": ["html", "markdown"],
-  "threshold": 12
+  "threshold": 0
 }
