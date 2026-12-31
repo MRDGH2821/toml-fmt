@@ -24,14 +24,14 @@ table_depth = 2
 inline_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = { version = "1.0", edition = "2021" }
 ```
 
-After:
+**After**
 
 ```toml
 [tools]
@@ -49,14 +49,14 @@ table_depth = 2
 inline_tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = { version = "1.0", edition = "2021" }
 ```
 
-After:
+**After**
 
 ```toml
 [tools.rust]

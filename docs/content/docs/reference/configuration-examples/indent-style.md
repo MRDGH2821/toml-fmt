@@ -24,7 +24,7 @@ respect_editorconfig = false
 indent_style = "space"
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -33,7 +33,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
@@ -51,7 +51,7 @@ respect_editorconfig = false
 indent_style = "tab"
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -60,7 +60,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
@@ -79,13 +79,13 @@ indent_style = "tab"
 max_line_length = 24
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [{ alpha = "one", beta = "two" }]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [

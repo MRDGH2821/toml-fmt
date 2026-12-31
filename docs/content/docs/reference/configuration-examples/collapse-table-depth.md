@@ -21,7 +21,7 @@ Config:
 respect_editorconfig = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -31,7 +31,7 @@ name = "demo"
 all-features = true
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -51,7 +51,7 @@ respect_editorconfig = false
 table_depth = 1
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -61,7 +61,7 @@ name = "demo"
 all-features = true
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -79,14 +79,14 @@ respect_editorconfig = false
 table_depth = 0
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
 name = "demo"
 ```
 
-After:
+**After**
 
 ```toml
 package.name = "demo"

@@ -27,14 +27,14 @@ empty_inline_tables = false
 empty_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = {}
 ```
 
-After:
+**After**
 
 ```toml
 [tools]
@@ -55,14 +55,14 @@ empty_inline_tables = true
 empty_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = {}
 ```
 
-After:
+**After**
 
 ```toml
 [tools.rust]

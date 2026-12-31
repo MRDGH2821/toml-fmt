@@ -23,14 +23,14 @@ respect_editorconfig = false
 keys = "preserve"
 ```
 
-Before:
+**Before**
 
 ```toml
 "bare" = 1
 "needs space" = 2
 ```
 
-After:
+**After**
 
 ```toml
 "bare" = 1
@@ -47,14 +47,14 @@ respect_editorconfig = false
 keys = "remove"
 ```
 
-Before:
+**Before**
 
 ```toml
 "bare" = 1
 "needs space" = 2
 ```
 
-After:
+**After**
 
 ```toml
 bare = 1
@@ -72,14 +72,14 @@ keys = "remove"
 style = "preserve"
 ```
 
-Before:
+**Before**
 
 ```toml
 "already_bare" = 1
 "dot.key" = 2
 ```
 
-After:
+**After**
 
 ```toml
 already_bare = 1

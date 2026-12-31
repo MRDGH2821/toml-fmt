@@ -22,7 +22,7 @@ respect_editorconfig = false
 allowed_blank_lines = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -31,7 +31,7 @@ a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -49,7 +49,7 @@ respect_editorconfig = false
 allowed_blank_lines = 1
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -58,7 +58,7 @@ a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -75,7 +75,7 @@ respect_editorconfig = false
 allowed_blank_lines = 0
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -84,7 +84,7 @@ a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -101,7 +101,7 @@ table_blank_lines = 2
 allowed_blank_lines = 0
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -113,7 +113,7 @@ b = 2
 x = 1
 ```
 
-After:
+**After**
 
 ```toml
 a = 1

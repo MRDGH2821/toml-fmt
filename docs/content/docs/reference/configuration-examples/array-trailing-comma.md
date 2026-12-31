@@ -23,13 +23,13 @@ array_trailing_comma = true
 max_line_length = 20
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["alpha", "beta"]
 ```
 
-After:
+**After**
 
 ```toml
 values = [
@@ -48,13 +48,13 @@ array_trailing_comma = false
 max_line_length = 20
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["alpha", "beta"]
 ```
 
-After:
+**After**
 
 ```toml
 values = [

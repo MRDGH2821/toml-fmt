@@ -23,14 +23,14 @@ respect_editorconfig = false
 style = "preserve"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 'hello'
 b = "world"
 ```
 
-After:
+**After**
 
 ```toml
 a = 'hello'
@@ -47,14 +47,14 @@ respect_editorconfig = false
 style = "double"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 'hello'
 b = "world"
 ```
 
-After:
+**After**
 
 ```toml
 a = "hello"
@@ -71,14 +71,14 @@ respect_editorconfig = false
 style = "single"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = "hello"
 b = "it's"
 ```
 
-After:
+**After**
 
 ```toml
 a = 'hello'
@@ -96,13 +96,13 @@ keys = "remove"
 style = "double"
 ```
 
-Before:
+**Before**
 
 ```toml
 "bare" = 'hello'
 ```
 
-After:
+**After**
 
 ```toml
 bare = "hello"

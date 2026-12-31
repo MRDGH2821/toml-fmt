@@ -23,13 +23,13 @@ respect_editorconfig = false
 arrays = false
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["b", "a"]
 ```
 
-After:
+**After**
 
 ```toml
 values = ["b", "a"]
@@ -45,13 +45,13 @@ respect_editorconfig = false
 arrays = true
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["b", "a"]
 ```
 
-After:
+**After**
 
 ```toml
 values = ["a", "b"]

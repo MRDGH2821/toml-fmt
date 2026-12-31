@@ -24,7 +24,7 @@ path = "$.bin"
 by = "first_key"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -36,7 +36,7 @@ name = "alpha"
 path = "a"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -59,7 +59,7 @@ path = "$.bin"
 by = "name"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -71,7 +71,7 @@ path = "a"
 name = "a"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -94,7 +94,7 @@ path = "$.bin"
 by = "name"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -105,7 +105,7 @@ name = "a"
 path = "a"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]

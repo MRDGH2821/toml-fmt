@@ -22,14 +22,14 @@ respect_editorconfig = false
 align_comments = false
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1 # one
 longer = 2 # two
 ```
 
-After:
+**After**
 
 ```toml
 a = 1 # one
@@ -45,14 +45,14 @@ respect_editorconfig = false
 align_comments = true
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1 # one
 longer = 2 # two
 ```
 
-After:
+**After**
 
 ```toml
 a = 1      # one
@@ -69,14 +69,14 @@ align_entries = true
 align_comments = true
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1 # one
 longer = 2 # two
 ```
 
-After:
+**After**
 
 ```toml
 a      = 1 # one

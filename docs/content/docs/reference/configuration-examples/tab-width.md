@@ -23,7 +23,7 @@ indent_size = "tab"
 tab_width = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -31,7 +31,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
@@ -49,7 +49,7 @@ indent_size = "tab"
 tab_width = 4
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -57,7 +57,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
@@ -75,7 +75,7 @@ indent_size = "tab"
 tab_width = 1
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -83,7 +83,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [

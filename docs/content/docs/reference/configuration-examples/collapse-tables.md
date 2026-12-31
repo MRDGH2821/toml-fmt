@@ -27,7 +27,7 @@ table_depth = 2
 tables = ["server.tls"]
 ```
 
-Before:
+**Before**
 
 ```toml
 [server.tls]
@@ -37,7 +37,7 @@ enabled = true
 path = "a"
 ```
 
-After:
+**After**
 
 ```toml
 [server]
@@ -57,7 +57,7 @@ table_depth = 2
 table_depth = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 [server.tls]
@@ -67,7 +67,7 @@ enabled = true
 path = "a"
 ```
 
-After:
+**After**
 
 ```toml
 [server.tls]

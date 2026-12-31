@@ -25,7 +25,7 @@ table_depth = 1
 tables = ["package.metadata.docs"]
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -35,7 +35,7 @@ name = "demo"
 all-features = true
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -55,7 +55,7 @@ respect_editorconfig = false
 table_depth = 1
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -65,7 +65,7 @@ name = "demo"
 all-features = true
 ```
 
-After:
+**After**
 
 ```toml
 [package]

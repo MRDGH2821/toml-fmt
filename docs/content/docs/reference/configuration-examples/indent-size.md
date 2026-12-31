@@ -1,5 +1,5 @@
 ---
-description: Before/After examples for indent_size numeric widths and tab.
+description: Before/After examples for indent_size default, a wider indent, the minimum width, and tab.
 title: indent_size examples
 ---
 
@@ -22,7 +22,7 @@ respect_editorconfig = false
 indent_size = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -31,7 +31,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
@@ -49,7 +49,7 @@ respect_editorconfig = false
 indent_size = 4
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -58,12 +58,39 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [
     1,
     2,
+]
+```
+
+## `indent_size = 1` boundary
+
+Config:
+
+```toml
+respect_editorconfig = false
+indent_size = 1
+```
+
+**Before**
+
+```toml
+outer = [
+  1,
+  2,
+]
+```
+
+**After**
+
+```toml
+outer = [
+ 1,
+ 2,
 ]
 ```
 
@@ -77,7 +104,7 @@ indent_size = "tab"
 tab_width = 4
 ```
 
-Before:
+**Before**
 
 ```toml
 outer = [
@@ -85,7 +112,7 @@ outer = [
 ]
 ```
 
-After:
+**After**
 
 ```toml
 outer = [

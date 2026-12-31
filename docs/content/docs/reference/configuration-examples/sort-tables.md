@@ -23,7 +23,7 @@ respect_editorconfig = false
 tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [b]
@@ -33,7 +33,7 @@ x = 1
 y = 2
 ```
 
-After:
+**After**
 
 ```toml
 [b]
@@ -53,7 +53,7 @@ respect_editorconfig = false
 tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 [b]
@@ -63,7 +63,7 @@ x = 1
 y = 2
 ```
 
-After:
+**After**
 
 ```toml
 [a]

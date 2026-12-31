@@ -24,14 +24,14 @@ respect_editorconfig = false
 trim_trailing_whitespace = false
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1␠␠␠
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1␠␠␠
@@ -47,14 +47,14 @@ respect_editorconfig = false
 trim_trailing_whitespace = true
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1␠␠␠
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1

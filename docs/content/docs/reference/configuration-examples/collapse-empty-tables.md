@@ -24,7 +24,7 @@ table_depth = 1
 empty_tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -33,7 +33,7 @@ name = "demo"
 [package.metadata]
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -52,7 +52,7 @@ table_depth = 1
 empty_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -61,7 +61,7 @@ name = "demo"
 [package.metadata]
 ```
 
-After:
+**After**
 
 ```toml
 [package]

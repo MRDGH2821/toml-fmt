@@ -23,7 +23,7 @@ table_blank_lines = 1
 allowed_blank_lines = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 [a]
@@ -34,7 +34,7 @@ x = 1
 y = 2
 ```
 
-After:
+**After**
 
 ```toml
 [a]
@@ -54,7 +54,7 @@ table_blank_lines = 2
 allowed_blank_lines = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 [a]
@@ -64,7 +64,7 @@ x = 1
 y = 2
 ```
 
-After:
+**After**
 
 ```toml
 [a]
@@ -85,7 +85,7 @@ table_blank_lines = 0
 allowed_blank_lines = 2
 ```
 
-Before:
+**Before**
 
 ```toml
 [a]
@@ -95,7 +95,7 @@ x = 1
 y = 2
 ```
 
-After:
+**After**
 
 ```toml
 [a]
@@ -114,7 +114,7 @@ table_blank_lines = 1
 allowed_blank_lines = 0
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -126,7 +126,7 @@ b = 2
 x = 1
 ```
 
-After:
+**After**
 
 ```toml
 a = 1

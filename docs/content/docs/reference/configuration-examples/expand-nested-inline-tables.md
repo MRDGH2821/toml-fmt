@@ -25,13 +25,13 @@ inline_tables = true
 nested_inline_tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 a = { b = { c = 1 } }
 ```
 
-After:
+**After**
 
 ```toml
 [a]
@@ -52,13 +52,13 @@ inline_tables = true
 nested_inline_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 a = { b = { c = 1 } }
 ```
 
-After:
+**After**
 
 ```toml
 [a]

@@ -22,13 +22,13 @@ respect_editorconfig = false
 insert_final_newline = true
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -43,13 +43,13 @@ respect_editorconfig = false
 insert_final_newline = false
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 ```
 
-After:
+**After**
 
 ```toml
 a = 1

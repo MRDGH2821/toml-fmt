@@ -24,14 +24,14 @@ keys = true
 table_keys_order = "ascending"
 ```
 
-Before:
+**Before**
 
 ```toml
 b = 2
 a = 1
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -49,14 +49,14 @@ keys = true
 table_keys_order = "descending"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 b = 2
@@ -80,7 +80,7 @@ keys = true
 table_keys_order = "schema"
 ```
 
-Before:
+**Before**
 
 ```toml
 [project]
@@ -89,7 +89,7 @@ name = "demo"
 version = "0.1.0"
 ```
 
-After:
+**After**
 
 ```toml
 [project]

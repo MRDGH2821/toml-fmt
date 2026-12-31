@@ -24,14 +24,14 @@ keys = true
 method = "lexicographic"
 ```
 
-Before:
+**Before**
 
 ```toml
 item10 = 1
 item2 = 2
 ```
 
-After:
+**After**
 
 ```toml
 item10 = 1
@@ -49,14 +49,14 @@ keys = true
 method = "version_sort"
 ```
 
-Before:
+**Before**
 
 ```toml
 item10 = 1
 item2 = 2
 ```
 
-After:
+**After**
 
 ```toml
 item2 = 2
@@ -74,14 +74,14 @@ keys = true
 method = "version_sort"
 ```
 
-Before:
+**Before**
 
 ```toml
 item2 = 2
 item10 = 1
 ```
 
-After:
+**After**
 
 ```toml
 item2 = 2

@@ -26,14 +26,14 @@ explicit_inline_tables = false
 tables = ["tools.rust"]
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = { version = "1.0" }
 ```
 
-After:
+**After**
 
 ```toml
 [tools]
@@ -53,14 +53,14 @@ explicit_inline_tables = true
 tables = ["tools.rust"]
 ```
 
-Before:
+**Before**
 
 ```toml
 [tools]
 rust = { version = "1.0" }
 ```
 
-After:
+**After**
 
 ```toml
 [tools.rust]

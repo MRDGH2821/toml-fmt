@@ -338,6 +338,8 @@ describe("configuration examples gallery", () => {
     for (const item of CHECKLIST) {
       if (NON_VISUAL.has(item.slug)) continue;
       const page = readFileSync(join(EXAMPLES_DIR, item.slug + ".md"), "utf8");
+      expect(page, item.slug).toContain("**Before**");
+      expect(page, item.slug).toContain("**After**");
       for (const triple of visualTriples(page)) {
         expect(triple.config, item.slug).toContain(
           "respect_editorconfig = false"

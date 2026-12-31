@@ -23,7 +23,7 @@ respect_editorconfig = false
 path = "$.bin"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -33,7 +33,7 @@ name = "item10"
 name = "item2"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -54,7 +54,7 @@ path = "$.bin"
 method = "lexicographic"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -64,7 +64,7 @@ name = "item10"
 name = "item2"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -85,7 +85,7 @@ path = "$.bin"
 method = "version_sort"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -95,7 +95,7 @@ name = "item10"
 name = "item2"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]

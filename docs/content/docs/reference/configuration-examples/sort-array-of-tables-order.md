@@ -24,7 +24,7 @@ path = "$.bin"
 order = "ascending"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -34,7 +34,7 @@ name = "zeta"
 name = "alpha"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -55,7 +55,7 @@ path = "$.bin"
 order = "descending"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -65,7 +65,7 @@ name = "alpha"
 name = "zeta"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -85,7 +85,7 @@ respect_editorconfig = false
 path = "$.bin"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -95,7 +95,7 @@ name = "zeta"
 name = "alpha"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]

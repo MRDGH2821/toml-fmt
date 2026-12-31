@@ -24,7 +24,7 @@ table_depth = 1
 commented_only_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -34,7 +34,7 @@ name = "demo"
 # note
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -55,7 +55,7 @@ table_depth = 1
 commented_only_tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -65,7 +65,7 @@ name = "demo"
 # note
 ```
 
-After:
+**After**
 
 ```toml
 [package]

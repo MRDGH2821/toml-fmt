@@ -23,14 +23,14 @@ respect_editorconfig = false
 keys = false
 ```
 
-Before:
+**Before**
 
 ```toml
 b = 1
 a = 2
 ```
 
-After:
+**After**
 
 ```toml
 b = 1
@@ -47,14 +47,14 @@ respect_editorconfig = false
 keys = true
 ```
 
-Before:
+**Before**
 
 ```toml
 b = 1
 a = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 2

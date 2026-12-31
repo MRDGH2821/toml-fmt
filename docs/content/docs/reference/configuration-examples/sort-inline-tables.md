@@ -23,13 +23,13 @@ respect_editorconfig = false
 inline_tables = false
 ```
 
-Before:
+**Before**
 
 ```toml
 t = { b = 1, a = 2 }
 ```
 
-After:
+**After**
 
 ```toml
 t = { b = 1, a = 2 }
@@ -45,13 +45,13 @@ respect_editorconfig = false
 inline_tables = true
 ```
 
-Before:
+**Before**
 
 ```toml
 t = { b = 1, a = 2 }
 ```
 
-After:
+**After**
 
 ```toml
 t = { a = 2, b = 1 }

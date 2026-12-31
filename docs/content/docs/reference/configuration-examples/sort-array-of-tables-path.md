@@ -23,7 +23,7 @@ respect_editorconfig = false
 path = "$.bin"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -33,7 +33,7 @@ name = "zeta"
 name = "alpha"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]
@@ -53,7 +53,7 @@ respect_editorconfig = false
 path = "$.package.authors"
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -66,7 +66,7 @@ name = "Zoe"
 name = "Ada"
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -89,7 +89,7 @@ respect_editorconfig = false
 path = "$.other"
 ```
 
-Before:
+**Before**
 
 ```toml
 [[bin]]
@@ -99,7 +99,7 @@ name = "zeta"
 name = "alpha"
 ```
 
-After:
+**After**
 
 ```toml
 [[bin]]

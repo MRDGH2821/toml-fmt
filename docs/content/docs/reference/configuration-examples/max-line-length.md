@@ -22,13 +22,13 @@ respect_editorconfig = false
 max_line_length = 80
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"]
 ```
 
-After:
+**After**
 
 ```toml
 values = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"]
@@ -43,13 +43,13 @@ respect_editorconfig = false
 max_line_length = 20
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["alpha", "beta", "gamma"]
 ```
 
-After:
+**After**
 
 ```toml
 values = [
@@ -68,13 +68,13 @@ respect_editorconfig = false
 max_line_length = "off"
 ```
 
-Before:
+**Before**
 
 ```toml
 values = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]
 ```
 
-After:
+**After**
 
 ```toml
 values = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]

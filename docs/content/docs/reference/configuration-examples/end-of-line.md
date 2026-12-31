@@ -22,14 +22,14 @@ respect_editorconfig = false
 end_of_line = "auto"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -45,14 +45,14 @@ respect_editorconfig = false
 end_of_line = "lf"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -68,14 +68,14 @@ respect_editorconfig = false
 end_of_line = "crlf"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
 b = 2
 ```
 
-After:
+**After**
 
 ```toml
 a = 1
@@ -95,7 +95,7 @@ respect_editorconfig = false
 end_of_line = "auto"
 ```
 
-Before:
+**Before**
 
 ```toml
 a = 1
@@ -103,7 +103,7 @@ b = 2
 c = 3
 ```
 
-After:
+**After**
 
 ```toml
 a = 1

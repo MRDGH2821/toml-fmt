@@ -25,7 +25,7 @@ table_depth = 1
 skip_on_max_line_length = false
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -35,7 +35,7 @@ name = "demo"
 long_key_name = "value"
 ```
 
-After:
+**After**
 
 ```toml
 [package]
@@ -55,7 +55,7 @@ table_depth = 1
 skip_on_max_line_length = true
 ```
 
-Before:
+**Before**
 
 ```toml
 [package]
@@ -65,7 +65,7 @@ name = "demo"
 long_key_name = "value"
 ```
 
-After:
+**After**
 
 ```toml
 [package]
