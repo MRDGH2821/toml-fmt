@@ -113,10 +113,6 @@ fn rejects_invalid_directives_with_exit_3() {
         ),
         ("# toml-fmt: disable-file = true\n\na = 1\n", "disable-file"),
         (
-            "# toml-fmt: disable-file = [\"sort_method\"]\n\na = 1\n",
-            "sort_method",
-        ),
-        (
             "# toml-fmt: disable-file = [\"toml_version\"]\n\na = 1\n",
             "toml_version",
         ),

@@ -5,7 +5,9 @@ Status: accepted
 `toml-fmt` structures configuration files around `[default]` and
 `[override."<path-or-glob>"]` (**File Override**) tables, while still allowing
 bare top-level keys (plus `[quote]`, `[sort]`, and `[[sort.array_of_tables]]`)
-as shorthand for `[default]`. Mixing `[default]` with bare top-level
+as shorthand for `[default]`. Scalar sort settings later moved into
+`[sort]` / `[default.sort]`; see
+[ADR 0008](./0008-nested-sort-config.md). Mixing `[default]` with bare top-level
 keys/tables in the same file is rejected.
 
 Each `[override."<path-or-glob>"]` key is a single non-empty path or glob

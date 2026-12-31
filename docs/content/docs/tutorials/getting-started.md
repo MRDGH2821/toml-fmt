@@ -89,14 +89,15 @@ Create `.config/toml-fmt.toml` to keep team formatting rules in one place:
 ```toml
 indent_size = 2
 max_line_length = 80
-sort_keys = true
+[sort]
+keys = true
 
 [collapse]
 table_depth = 1
 ```
 
 Now run `toml-fmt --diff sample.toml` again. Because `collapse.table_depth = 1`,
-`[server.tls]` collapses into dotted keys under `[server]`, and `sort_keys`
+`[server.tls]` collapses into dotted keys under `[server]`, and `sort.keys`
 sorts keys within each table.
 
 ## Next steps

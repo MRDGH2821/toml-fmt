@@ -60,7 +60,8 @@ or relative):
 
 ```toml
 indent_size = 4
-sort_method = "version_sort"
+[sort]
+method = "version_sort"
 ```
 
 Project config files and `.editorconfig` override XDG user defaults.

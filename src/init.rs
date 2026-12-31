@@ -60,21 +60,6 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Align trailing `#` comments across consecutive lines.
 # align_comments = false
 
-# Sort keys inside tables.
-# sort_keys = false
-
-# Sort [table] and [[array_of_tables]] sections by header name.
-# sort_tables = false
-
-# Sort elements inside arrays.
-# sort_arrays = false
-
-# Sort keys inside inline tables.
-# sort_inline_tables = false
-
-# String comparison method: "lexicographic" or "version_sort".
-# sort_method = "lexicographic"
-
 # Skip matching files completely. Later `!` patterns un-ignore earlier matches.
 # ignore_files = []
 
@@ -113,8 +98,19 @@ pub const STARTER_CONFIG: &str = r#"# toml-fmt starter configuration
 # Quote style: "preserve", "double", or "single".
 # style = "preserve"
 
-# Array-of-Tables Sort Rule example.
+# Sorting options.
 # [default.sort]
+# Sort keys inside tables.
+# keys = false
+# Sort [table] and [[array_of_tables]] sections by header name.
+# tables = false
+# Sort elements inside arrays.
+# arrays = false
+# Sort keys inside inline tables.
+# inline_tables = false
+# String comparison method: "lexicographic" or "version_sort".
+# method = "lexicographic"
+# Array-of-Tables Sort Rule example.
 # [[default.sort.array_of_tables]]
 # JSONPath selector for the [[...]] array (required).
 # path = "$.dependencies"
@@ -240,11 +236,6 @@ mod tests {
             "allowed_blank_lines",
             "align_entries",
             "align_comments",
-            "sort_keys",
-            "sort_tables",
-            "sort_arrays",
-            "sort_inline_tables",
-            "sort_method",
             "ignore_files",
             "table_depth",
             "inline_tables",
@@ -256,6 +247,9 @@ mod tests {
             "skip_on_max_line_length",
             "commented_only_tables",
             "keys",
+            "tables",
+            "arrays",
+            "inline_tables",
             "style",
             "path",
             "by",

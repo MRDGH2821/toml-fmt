@@ -198,10 +198,13 @@ fn sort_table_recursive(
             .sort_keys
             .unwrap_or(dir.table_keys_order.is_some() || config.sort_keys);
     let effective_keys_order = dir.table_keys_order.unwrap_or(SortOrder::Ascending);
-    let effective_method = cli
-        .sort_method
-        .or(dir.sort_method)
-        .unwrap_or(config.sort_method);
+    let effective_method = if directives.option_disabled(path, FormatterOption::SortMethod) {
+        config.sort_method
+    } else {
+        cli.sort_method
+            .or(dir.sort_method)
+            .unwrap_or(config.sort_method)
+    };
     let effective_sort_tables = !directives.option_disabled(path, FormatterOption::SortTables)
         && cli.sort_tables.unwrap_or(config.sort_tables);
     let effective_sort_arrays = !directives.option_disabled(path, FormatterOption::SortArrays)

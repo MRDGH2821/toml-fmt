@@ -25,8 +25,8 @@ table reshaping.
 | Key                                | Type             | Valid values                         | Notes                                                                                                                                                                              |
 | ---------------------------------- | ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `array_tables_order`               | string           | `"ascending"`, `"descending"`        | Orders `[[...]]` elements.                                                                                                                                                         |
-| `table_keys_order`                 | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort_keys = true` unless `--sort-keys` is passed on the CLI or `sort_keys` is disabled by a Disable Mask. |
-| `sort_method`                      | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`.                                                                                                                                                                   |
+| `table_keys_order`                 | string           | `"ascending"`, `"descending"`        | Orders keys inside the target table. On a document directive, also sets `sort.keys = true` unless `--sort-keys` is passed on the CLI or `sort.keys` is disabled by a Disable Mask. |
+| `sort.method`                      | string           | `"lexicographic"`, `"version_sort"`  | Alias: `method`. `sort_method` still works in 0.3.0 and warns; 0.4.0 rejects it. Mixing `sort_method` with `sort.method` in one file exits `3`.                                    |
 | `expand.table_depth`               | integer          | Non-negative integer (`>= 0`)        | Overrides `expand.table_depth`. Written as `expand.table_depth = 1` or `expand = { table_depth = 1 }`. Must be `<= collapse.table_depth` when both set.                            |
 | `expand.inline_tables`             | boolean          | `true`, `false`                      | Overrides `expand.inline_tables`. Written as `expand.inline_tables = true` or `expand = { inline_tables = true }`. CLI `--expand-inline-tables` overrides this directive.          |
 | `collapse.table_depth`             | integer          | Non-negative integer (`>= 0`)        | Overrides `collapse.table_depth`. Written as `collapse.table_depth = 1` or `collapse = { table_depth = 1 }`.                                                                       |
@@ -69,8 +69,10 @@ table reshaping.
 In `disable-file`, `all` disables every formatter option. In node-level
 `disable`, it disables every node-scoped option. An empty array
 disables nothing.
-`toml_version` is always validated and `sort_method` only selects the comparison
-method for active sorting passes, so neither is accepted in a mask.
+`toml_version` is always validated, so it is not accepted in a mask.
+`sort.method` selects the comparison method for active sorting passes.
+Disabling it ignores CLI and directive method overrides for that scope and
+keeps the config-file `sort.method`.
 `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` apply to
 the whole file and are rejected as individual entries inside node-level `disable`.
 
@@ -93,7 +95,8 @@ the whole file and are rejected as individual entries inside node-level `disable
 | `collapse.empty_tables`                                                               | Do not fold empty leaf tables into `name = {}`.                                                                                        |
 | `collapse.commented_only_tables`                                                      | Do not collapse tables that contain only comments.                                                                                     |
 | `collapse.skip_on_max_line_length`                                                    | Turn off the line-width skip rule so collapse can proceed.                                                                             |
-| `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`, `array_tables_order` | Skip that sorting pass for the scope.                                                                                                  |
+| `sort.keys`, `sort.tables`, `sort.arrays`, `sort.inline_tables`, `array_tables_order` | Skip that sorting pass for the scope.                                                                                                  |
+| `sort.method`                                                                         | Ignore CLI and directive `sort.method` overrides for the scope.                                                                        |
 | `quote.keys`, `quote.style`                                                           | Preserve key quoting or quote style for the scope.                                                                                     |
 | `trim_trailing_whitespace`                                                            | Skip trailing-whitespace trimming. `disable-file` only.                                                                                |
 | `all`                                                                                 | Disable every option listed above in `disable-file`; in node-level `disable`, disable every node-scoped option.                        |
@@ -112,7 +115,7 @@ scopes, and there is no re-enable syntax. Explicit CLI flags cannot re-enable a
 disabled option.
 
 Each disabled option acts as a barrier for its matching pass. For example, an
-entry with `sort_keys` disabled keeps its position while enabled siblings sort,
+entry with `sort.keys` disabled keeps its position while enabled siblings sort,
 and a table with `collapse.table_depth` disabled is not collapsed while enabled
 sibling tables still reshape. Alignment groups break at a disabled entry.
 

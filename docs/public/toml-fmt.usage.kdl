@@ -14,6 +14,7 @@ Examples:
   toml-fmt --toml-version v1.0.0 config.toml
   toml-fmt completion zsh
   toml-fmt init
+  toml-fmt migrate
   toml-fmt -- -dash-prefixed.toml
 """#
 unknown_flags error
@@ -180,5 +181,13 @@ cmd init help="Write a commented-out starter configuration file." {
     flag "-o --output" help="Destination path (use `-` to write the starter config to stdout)." {
         arg <PATH>
     }
+    flag "-h --help" help="Print help" action=help builtin=#true
+}
+cmd migrate help="Rewrite flat sort_* config keys into nested [sort] tables." {
+    flag --write help="Apply the rewrite. Without this flag, migrate only prints planned changes."
+    flag --config help="Migrate this config file instead of the discovered project config." {
+        arg <PATH>
+    }
+    flag --xdg help="Migrate the XDG user config instead of the project config."
     flag "-h --help" help="Print help" action=help builtin=#true
 }

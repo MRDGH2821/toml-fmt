@@ -277,7 +277,7 @@
         },
         "sort": {
           "additionalProperties": false,
-          "description": "Targeted sorting options (`[default.sort]`).",
+          "description": "Sorting options (`[default.sort]`), including scalar sort settings and Array-of-Tables Sort Rules.",
           "properties": {
             "array_of_tables": {
               "default": [],
@@ -304,7 +304,7 @@
                     ]
                   },
                   "method": {
-                    "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
+                    "description": "Optional per-rule comparison method override (inherits `sort.method` when unset).",
                     "oneOf": [
                       {
                         "const": "lexicographic",
@@ -349,28 +349,64 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "arrays": {
+              "default": false,
+              "description": "Sort elements inside arrays.",
+              "type": "boolean"
+            },
+            "inline_tables": {
+              "default": false,
+              "description": "Sort keys inside inline tables.",
+              "type": "boolean"
+            },
+            "keys": {
+              "default": false,
+              "description": "Sort keys inside tables (including dotted keys and nested tables).",
+              "type": "boolean"
+            },
+            "method": {
+              "default": "lexicographic",
+              "description": "String comparison method used for sorting.",
+              "oneOf": [
+                {
+                  "const": "lexicographic",
+                  "description": "Unicode case-sensitive lexicographic order (default).",
+                  "type": "string"
+                },
+                {
+                  "const": "version_sort",
+                  "description": "`tombi` / Rust Style Guide version-sort order.",
+                  "type": "string"
+                }
+              ]
+            },
+            "tables": {
+              "default": false,
+              "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+              "type": "boolean"
             }
           },
           "type": "object"
         },
         "sort_arrays": {
           "default": false,
-          "description": "Sort elements inside arrays.",
+          "description": "Deprecated alias for `sort.arrays` (warns in 0.3.0; rejected in 0.4.0).",
           "type": "boolean"
         },
         "sort_inline_tables": {
           "default": false,
-          "description": "Sort keys inside inline tables.",
+          "description": "Deprecated alias for `sort.inline_tables` (warns in 0.3.0; rejected in 0.4.0).",
           "type": "boolean"
         },
         "sort_keys": {
           "default": false,
-          "description": "Sort keys inside tables (including dotted keys and nested tables).",
+          "description": "Deprecated alias for `sort.keys` (warns in 0.3.0; rejected in 0.4.0).",
           "type": "boolean"
         },
         "sort_method": {
           "default": "lexicographic",
-          "description": "String comparison method used for sorting.",
+          "description": "Deprecated alias for `sort.method` (warns in 0.3.0; rejected in 0.4.0).",
           "oneOf": [
             {
               "const": "lexicographic",
@@ -386,7 +422,7 @@
         },
         "sort_tables": {
           "default": false,
-          "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+          "description": "Deprecated alias for `sort.tables` (warns in 0.3.0; rejected in 0.4.0).",
           "type": "boolean"
         },
         "tab_width": {
@@ -775,7 +811,7 @@
           },
           "sort": {
             "additionalProperties": false,
-            "description": "Targeted sorting options.",
+            "description": "Sorting options, including scalar sort settings and Array-of-Tables Sort Rules.",
             "properties": {
               "array_of_tables": {
                 "default": [],
@@ -802,7 +838,7 @@
                       ]
                     },
                     "method": {
-                      "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
+                      "description": "Optional per-rule comparison method override (inherits `sort.method` when unset).",
                       "oneOf": [
                         {
                           "const": "lexicographic",
@@ -847,28 +883,64 @@
                   "type": "object"
                 },
                 "type": "array"
+              },
+              "arrays": {
+                "default": false,
+                "description": "Sort elements inside arrays.",
+                "type": "boolean"
+              },
+              "inline_tables": {
+                "default": false,
+                "description": "Sort keys inside inline tables.",
+                "type": "boolean"
+              },
+              "keys": {
+                "default": false,
+                "description": "Sort keys inside tables (including dotted keys and nested tables).",
+                "type": "boolean"
+              },
+              "method": {
+                "default": "lexicographic",
+                "description": "String comparison method used for sorting.",
+                "oneOf": [
+                  {
+                    "const": "lexicographic",
+                    "description": "Unicode case-sensitive lexicographic order (default).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "version_sort",
+                    "description": "`tombi` / Rust Style Guide version-sort order.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "tables": {
+                "default": false,
+                "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+                "type": "boolean"
               }
             },
             "type": "object"
           },
           "sort_arrays": {
             "default": false,
-            "description": "Sort elements inside arrays.",
+            "description": "Deprecated alias for `sort.arrays` (warns in 0.3.0; rejected in 0.4.0).",
             "type": "boolean"
           },
           "sort_inline_tables": {
             "default": false,
-            "description": "Sort keys inside inline tables.",
+            "description": "Deprecated alias for `sort.inline_tables` (warns in 0.3.0; rejected in 0.4.0).",
             "type": "boolean"
           },
           "sort_keys": {
             "default": false,
-            "description": "Sort keys inside tables (including dotted keys and nested tables).",
+            "description": "Deprecated alias for `sort.keys` (warns in 0.3.0; rejected in 0.4.0).",
             "type": "boolean"
           },
           "sort_method": {
             "default": "lexicographic",
-            "description": "String comparison method used for sorting.",
+            "description": "Deprecated alias for `sort.method` (warns in 0.3.0; rejected in 0.4.0).",
             "oneOf": [
               {
                 "const": "lexicographic",
@@ -884,7 +956,7 @@
           },
           "sort_tables": {
             "default": false,
-            "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+            "description": "Deprecated alias for `sort.tables` (warns in 0.3.0; rejected in 0.4.0).",
             "type": "boolean"
           },
           "tab_width": {
@@ -981,7 +1053,7 @@
     },
     "sort": {
       "additionalProperties": false,
-      "description": "Targeted sorting options (`[sort]`).",
+      "description": "Sorting options (`[sort]`), including scalar sort settings and Array-of-Tables Sort Rules.",
       "properties": {
         "array_of_tables": {
           "default": [],
@@ -1008,7 +1080,7 @@
                 ]
               },
               "method": {
-                "description": "Optional per-rule comparison method override (inherits global `sort_method` when unset).",
+                "description": "Optional per-rule comparison method override (inherits `sort.method` when unset).",
                 "oneOf": [
                   {
                     "const": "lexicographic",
@@ -1053,28 +1125,64 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "arrays": {
+          "default": false,
+          "description": "Sort elements inside arrays.",
+          "type": "boolean"
+        },
+        "inline_tables": {
+          "default": false,
+          "description": "Sort keys inside inline tables.",
+          "type": "boolean"
+        },
+        "keys": {
+          "default": false,
+          "description": "Sort keys inside tables (including dotted keys and nested tables).",
+          "type": "boolean"
+        },
+        "method": {
+          "default": "lexicographic",
+          "description": "String comparison method used for sorting.",
+          "oneOf": [
+            {
+              "const": "lexicographic",
+              "description": "Unicode case-sensitive lexicographic order (default).",
+              "type": "string"
+            },
+            {
+              "const": "version_sort",
+              "description": "`tombi` / Rust Style Guide version-sort order.",
+              "type": "string"
+            }
+          ]
+        },
+        "tables": {
+          "default": false,
+          "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+          "type": "boolean"
         }
       },
       "type": "object"
     },
     "sort_arrays": {
       "default": false,
-      "description": "Sort elements inside arrays.",
+      "description": "Deprecated alias for `sort.arrays` (warns in 0.3.0; rejected in 0.4.0).",
       "type": "boolean"
     },
     "sort_inline_tables": {
       "default": false,
-      "description": "Sort keys inside inline tables.",
+      "description": "Deprecated alias for `sort.inline_tables` (warns in 0.3.0; rejected in 0.4.0).",
       "type": "boolean"
     },
     "sort_keys": {
       "default": false,
-      "description": "Sort keys inside tables (including dotted keys and nested tables).",
+      "description": "Deprecated alias for `sort.keys` (warns in 0.3.0; rejected in 0.4.0).",
       "type": "boolean"
     },
     "sort_method": {
       "default": "lexicographic",
-      "description": "String comparison method used for sorting.",
+      "description": "Deprecated alias for `sort.method` (warns in 0.3.0; rejected in 0.4.0).",
       "oneOf": [
         {
           "const": "lexicographic",
@@ -1090,7 +1198,7 @@
     },
     "sort_tables": {
       "default": false,
-      "description": "Sort `[table]` and `[[array_of_tables]]` sections by header name.",
+      "description": "Deprecated alias for `sort.tables` (warns in 0.3.0; rejected in 0.4.0).",
       "type": "boolean"
     },
     "tab_width": {

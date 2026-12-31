@@ -129,13 +129,23 @@ same-path ties favor the later override / higher layer; within a single block,
 
 ## Sorting
 
-| Config key           | CLI flag               | Default           | Notes                                 |
-| -------------------- | ---------------------- | ----------------- | ------------------------------------- |
-| `sort_keys`          | `--sort-keys`          | `false`           | Sort keys inside tables               |
-| `sort_tables`        | `--sort-tables`        | `false`           | Sort `[table]` and `[[...]]` sections |
-| `sort_arrays`        | `--sort-arrays`        | `false`           | Sort array elements                   |
-| `sort_inline_tables` | `--sort-inline-tables` | `false`           | Sort keys inside inline tables        |
-| `sort_method`        | `--sort-method`        | `"lexicographic"` | `"lexicographic"` or `"version_sort"` |
+| Config key           | CLI flag               | Default           | Notes                                     |
+| -------------------- | ---------------------- | ----------------- | ----------------------------------------- |
+| `sort.keys`          | `--sort-keys`          | `false`           | Sort keys inside tables                   |
+| `sort.tables`        | `--sort-tables`        | `false`           | Sort `[table]` and `[[...]]` sections     |
+| `sort.arrays`        | `--sort-arrays`        | `false`           | Sort array elements                       |
+| `sort.inline_tables` | `--sort-inline-tables` | `false`           | Sort keys inside inline tables            |
+| `sort.method`        | `--sort-method`        | `"lexicographic"` | `"lexicographic"` or `"version_sort"`     |
+| `sort_keys`          | `--sort-keys`          | `false`           | Deprecated alias for `sort.keys`          |
+| `sort_tables`        | `--sort-tables`        | `false`           | Deprecated alias for `sort.tables`        |
+| `sort_arrays`        | `--sort-arrays`        | `false`           | Deprecated alias for `sort.arrays`        |
+| `sort_inline_tables` | `--sort-inline-tables` | `false`           | Deprecated alias for `sort.inline_tables` |
+| `sort_method`        | `--sort-method`        | `"lexicographic"` | Deprecated alias for `sort.method`        |
+
+Put these keys in `[sort]`, `[default.sort]`, or `[override."...".sort]`.
+In 0.3.0 the flat aliases `sort_keys`, `sort_tables`, `sort_arrays`,
+`sort_inline_tables`, and `sort_method` still parse and warn on stderr.
+0.4.0 rejects those aliases. `toml-fmt migrate` rewrites them.
 
 `version_sort` uses the `tombi` / Rust Style Guide chunk order: version
 operators, separators (`_` and `-` equal, ahead of alphanumerics),
@@ -162,7 +172,7 @@ specific `[[...]]` blocks with `[[sort.array_of_tables]]`:
 path = "$.dependencies"
 by = "first_key" # default; or an explicit key name
 order = "ascending" # default; or "descending"
-method = "version_sort" # optional; inherits global sort_method
+method = "version_sort" # optional; inherits sort.method
 ```
 
 - Patterns in `[override."<path-or-glob>"]` containing `/` resolve relative
@@ -214,8 +224,8 @@ while Array-of-Tables Sort Rules reorder the other elements.
 Leading `#:` header comments (such as `#:schema`) stay anchored at the top of
 the file across sorting and table reshaping.
 
-Supported keys: `array_tables_order`, `table_keys_order`, `sort_method` (alias
-`method`), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
+Supported keys: `array_tables_order`, `table_keys_order`, `sort.method` (alias
+`method`; `sort_method` warns in 0.3.0), `expand.table_depth`, `collapse.table_depth`, `expand.tables`,
 `collapse.tables`, `expand.inline_tables`, `collapse.arrays_of_tables`,
 `collapse.empty_tables`, `collapse.skip_on_max_line_length`,
 `collapse.commented_only_tables`, `quote.keys`, `quote.style`, `disable-file`,
@@ -223,7 +233,7 @@ and `disable`. Explicit CLI flags override matching directive settings.
 `expand.empty_inline_tables`, `expand.nested_inline_tables`, and
 `expand.explicit_inline_tables` are Disable Mask names only.
 
-`disable-file = ["sort_keys", "quote.style"]` in the leading comment block before
+`disable-file = ["sort.keys", "quote.style"]` in the leading comment block before
 the first TOML content token applies a **Disable Mask** to the whole
 file. `disable = [...]` directly above a key, `[table]`, or `[[...]]`
 element applies the mask only to that node: one entry, a whole table subtree,

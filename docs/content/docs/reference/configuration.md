@@ -165,13 +165,27 @@ top-level shorthand (exit code `3`).
 
 ## Sorting keys
 
-| Key                  | Type    | Default           | Valid values / constraints                            |
-| -------------------- | ------- | ----------------- | ----------------------------------------------------- |
-| `sort_keys`          | boolean | `false`           | Sort keys inside tables.                              |
-| `sort_tables`        | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name. |
-| `sort_arrays`        | boolean | `false`           | Sort elements inside arrays.                          |
-| `sort_inline_tables` | boolean | `false`           | Sort keys inside inline tables.                       |
-| `sort_method`        | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                   |
+These keys live under `[sort]`, `[default.sort]`, and
+`[override."...".sort]`. Bare `[sort]` is shorthand for `[default.sort]`
+when `[default]` is absent.
+
+| Key                  | Type    | Default           | Valid values / constraints                                  |
+| -------------------- | ------- | ----------------- | ----------------------------------------------------------- |
+| `sort.keys`          | boolean | `false`           | Sort keys inside tables.                                    |
+| `sort.tables`        | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name.       |
+| `sort.arrays`        | boolean | `false`           | Sort elements inside arrays.                                |
+| `sort.inline_tables` | boolean | `false`           | Sort keys inside inline tables.                             |
+| `sort.method`        | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                         |
+| `sort_keys`          | boolean | `false`           | Deprecated alias for `sort.keys` (warns in 0.3.0).          |
+| `sort_tables`        | boolean | `false`           | Deprecated alias for `sort.tables` (warns in 0.3.0).        |
+| `sort_arrays`        | boolean | `false`           | Deprecated alias for `sort.arrays` (warns in 0.3.0).        |
+| `sort_inline_tables` | boolean | `false`           | Deprecated alias for `sort.inline_tables` (warns in 0.3.0). |
+| `sort_method`        | string  | `"lexicographic"` | Deprecated alias for `sort.method` (warns in 0.3.0).        |
+
+In 0.3.0, flat `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`,
+and `sort_method` still parse in those same tables and warn on stderr. Setting
+both a flat key and the matching nested key in one table exits `3`. 0.4.0
+rejects leftover flat keys.
 
 ## Array-of-Tables Sort Rules (`[[sort.array_of_tables]]`)
 
@@ -186,7 +200,7 @@ wins.
 | `path`   | yes      | string | —                      | JSONPath subset selecting the `[[...]]` array to sort.                                                                                                                                          |
 | `by`     | no       | string | `"first_key"`          | `"first_key"` captures each element's first source key before `sort_keys` runs; any other non-empty string selects that key (missing keys fall back to the element's alphabetically first key). |
 | `order`  | no       | string | `"ascending"`          | `"ascending"`, `"descending"`                                                                                                                                                                   |
-| `method` | no       | string | inherits `sort_method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
+| `method` | no       | string | inherits `sort.method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
 
 `files` is disallowed inside `sort.array_of_tables` (exit code `3`); use
 `[override."<path-or-glob>"]` instead.

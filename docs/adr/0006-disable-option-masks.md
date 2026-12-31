@@ -21,9 +21,10 @@ keeps its position while enabled siblings sort, and a table with
 still reshape. Other formatter options still run.
 
 Validation still runs: TOML syntax, Comment Directive syntax, and the requested
-`toml_version` are checked. `toml_version` is validation-only and `sort_method`
-selects a comparison method for sorting passes, so neither is accepted in a
-mask. `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are
+`toml_version` are checked. `toml_version` is validation-only and is not accepted in a mask.
+Mask names for sort options are `sort.keys`, `sort.tables`, `sort.arrays`,
+`sort.inline_tables`, and `sort.method`; see
+[ADR 0008](./0008-nested-sort-config.md). `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are
 file-level passes and are rejected as individual entries inside node-level
 `disable`.
 

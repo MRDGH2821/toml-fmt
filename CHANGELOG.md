@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## Unreleased
+
+### Migration
+
+Sort settings now live under `[sort]`, `[default.sort]`, and
+`[override."...".sort]` as `keys`, `tables`, `arrays`, `inline_tables`, and
+`method`. Comment Directive and Disable Mask names are `sort.keys`,
+`sort.tables`, `sort.arrays`, `sort.inline_tables`, and `sort.method`.
+The directive alias `method` still means `sort.method`.
+
+In 0.3.0, flat `sort_keys`, `sort_tables`, `sort_arrays`,
+`sort_inline_tables`, and `sort_method` still parse and warn on stderr.
+The old directive and mask names do the same. Mixing a flat key with the
+matching nested key, or mixing an old name with the new name in one file,
+exits `3`. 0.4.0 rejects leftover flat keys and old directive or mask names.
+
+Run `toml-fmt migrate` to preview the config rewrite, then
+`toml-fmt migrate --write` to apply it. Migrate edits config files only.
+
+---
+
 ## [0.2.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.2.0..v0.2.1) - 2026-12-29
 
 ### Bug Fixes

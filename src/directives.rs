@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::io::Write;
 
 use toml_edit::{DocumentMut, Item, Table, Value};
 
@@ -48,11 +49,12 @@ pub(crate) enum FormatterOption {
     QuoteKeys,
     QuoteStyle,
     ArrayTablesOrder,
+    SortMethod,
     TrimTrailingWhitespace,
 }
 
 impl FormatterOption {
-    const COUNT: u32 = 31;
+    const COUNT: u32 = 32;
 
     const ALL: [FormatterOption; Self::COUNT as usize] = [
         Self::IndentStyle,
@@ -85,6 +87,7 @@ impl FormatterOption {
         Self::QuoteKeys,
         Self::QuoteStyle,
         Self::ArrayTablesOrder,
+        Self::SortMethod,
         Self::TrimTrailingWhitespace,
     ];
 
@@ -117,10 +120,11 @@ impl FormatterOption {
             "expand.empty_inline_tables" => Self::ExpandEmptyInlineTables,
             "expand.nested_inline_tables" => Self::ExpandNestedInlineTables,
             "expand.explicit_inline_tables" => Self::ExpandExplicitInlineTables,
-            "sort_keys" => Self::SortKeys,
-            "sort_tables" => Self::SortTables,
-            "sort_arrays" => Self::SortArrays,
-            "sort_inline_tables" => Self::SortInlineTables,
+            "sort.keys" | "sort_keys" => Self::SortKeys,
+            "sort.tables" | "sort_tables" => Self::SortTables,
+            "sort.arrays" | "sort_arrays" => Self::SortArrays,
+            "sort.inline_tables" | "sort_inline_tables" => Self::SortInlineTables,
+            "sort.method" | "sort_method" => Self::SortMethod,
             "quote.keys" => Self::QuoteKeys,
             "quote.style" => Self::QuoteStyle,
             "array_tables_order" => Self::ArrayTablesOrder,
@@ -487,6 +491,8 @@ pub(crate) fn parse_directives(
     file_context: &FileContext,
 ) -> Result<DocumentDirectives, String> {
     let mut out = DocumentDirectives::default();
+    DEPRECATED_SORT_NAMES.with(|names| names.borrow_mut().clear());
+    NESTED_SORT_NAMES.with(|names| names.borrow_mut().clear());
     let raw_lines: Vec<&str> = normalized.lines().collect();
     let first_content_line = scan_first_content_line(normalized);
 
@@ -537,6 +543,37 @@ pub(crate) fn parse_directives(
 
     let mut path = Vec::new();
     collect_ast_directives(doc.as_table(), &mut path, &mut out);
+
+    let old_names = DEPRECATED_SORT_NAMES.with(|names| names.borrow().clone());
+    let new_names = NESTED_SORT_NAMES.with(|names| names.borrow().clone());
+    for old in &old_names {
+        if new_names.iter().any(|name| name == old) {
+            return Err(format_ctx_error(
+                file_context,
+                &format!("cannot mix deprecated sort name with '{old}' in the same file"),
+            ));
+        }
+    }
+    if !old_names.is_empty() {
+        let mut seen = Vec::new();
+        for canonical in old_names {
+            if seen.contains(&canonical) {
+                continue;
+            }
+            seen.push(canonical);
+            let old = match canonical {
+                "sort.keys" => "sort_keys",
+                "sort.tables" => "sort_tables",
+                "sort.arrays" => "sort_arrays",
+                "sort.inline_tables" => "sort_inline_tables",
+                _ => "sort_method",
+            };
+            let _ = writeln!(
+                std::io::stderr(),
+                "toml-fmt: deprecated directive or mask name '{old}'; use '{canonical}' (accepted with a warning in 0.3.0, rejected in 0.4.0)"
+            );
+        }
+    }
 
     Ok(out)
 }
@@ -789,7 +826,27 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
                 dir.table_keys_order = Some(parse_sort_order(key, value)?);
             }
             "sort_method" | "method" => {
+                if key == "sort_method" {
+                    DEPRECATED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
+                }
                 dir.sort_method = Some(parse_sort_method(key, value)?);
+            }
+            "sort" => {
+                let sort_tbl = value.as_inline_table().ok_or_else(|| {
+                    "invalid value for directive 'sort': expected a table".to_owned()
+                })?;
+                for (sub_key, sub_val) in sort_tbl.iter() {
+                    let full_key = format!("sort.{sub_key}");
+                    match sub_key {
+                        "method" => {
+                            NESTED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
+                            dir.sort_method = Some(parse_sort_method(&full_key, sub_val)?);
+                        }
+                        _ => {
+                            return Err(format!("unknown directive key '{full_key}'"));
+                        }
+                    }
+                }
             }
             "expand" => {
                 let expand_tbl = value.as_inline_table().ok_or_else(|| {
@@ -916,6 +973,35 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
     Ok(out)
 }
 
+fn deprecated_sort_mask_name(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "sort_keys" => "sort.keys",
+        "sort_tables" => "sort.tables",
+        "sort_arrays" => "sort.arrays",
+        "sort_inline_tables" => "sort.inline_tables",
+        "sort_method" => "sort.method",
+        _ => return None,
+    })
+}
+
+fn nested_sort_mask_name(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "sort.keys" => "sort.keys",
+        "sort.tables" => "sort.tables",
+        "sort.arrays" => "sort.arrays",
+        "sort.inline_tables" => "sort.inline_tables",
+        "sort.method" => "sort.method",
+        _ => return None,
+    })
+}
+
+thread_local! {
+    static DEPRECATED_SORT_NAMES: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static NESTED_SORT_NAMES: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn parse_disable_mask(key: &str, value: &Value, node_scoped: bool) -> Result<DisableMask, String> {
     let Some(arr) = value.as_array() else {
         return Err(format!(
@@ -938,6 +1024,12 @@ fn parse_disable_mask(key: &str, value: &Value, node_scoped: bool) -> Result<Dis
                 "invalid value for directive '{key}': unknown formatter option '{name}'"
             ));
         };
+        if let Some(canonical) = deprecated_sort_mask_name(name) {
+            DEPRECATED_SORT_NAMES.with(|names| names.borrow_mut().push(canonical));
+        }
+        if let Some(canonical) = nested_sort_mask_name(name) {
+            NESTED_SORT_NAMES.with(|names| names.borrow_mut().push(canonical));
+        }
         if node_scoped && opt.is_document_only() {
             return Err(format!(
                 "invalid value for directive '{key}': formatter option '{name}' applies to the whole file and can only be used with 'disable-file'"
