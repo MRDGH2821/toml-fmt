@@ -24,6 +24,10 @@ _Avoid_: File rule, scoped config
 A configuration rule with a path selector that orders the elements of a `[[...]]` array by a chosen key's value, defaulting to each element's first key as written in source. Scoped to specific files via a File Override.
 _Avoid_: Table sort rule, custom order
 
+**Schema Order**:
+A table-key order that places keys named by the built-in `pyproject.toml` or `Cargo.toml` metadata first, then leaves every other key in its source order.
+_Avoid_: Schema-aware sort, Tombi order
+
 **Comment Directive**:
 A `# toml-fmt:` comment that overrides config-file formatting and sorting settings for a document
 (ordinary formatting directives apply at document scope when they sit in the leading comment block
