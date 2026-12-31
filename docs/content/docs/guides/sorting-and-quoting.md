@@ -102,3 +102,8 @@ When `quote.style = "single"`, a single-line basic string stays double-quoted if
 it contains `'` or a control character. A multiline basic string stays
 double-quoted if it contains `'''`, ends in `'`, contains a control character
 other than `\n`, or has a line-ending backslash in the source.
+
+## See also
+
+- [Sorting keys reference](/toml-fmt/reference/configuration/#sorting-keys)
+- [Quoting examples](/toml-fmt/reference/configuration-examples/quote-keys/)
