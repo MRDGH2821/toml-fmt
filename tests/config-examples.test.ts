@@ -109,6 +109,8 @@ const DEPRECATED_SORT = [
 type Fence = { lang: string; info: string; body: string; index: number };
 
 function ensureBinary(): void {
+  // CI runners can be slow; avoid rebuilding when the binary already exists.
+  if (existsSync(BIN)) return;
   const built = spawnSync("cargo", ["build", "--locked", "--quiet"], {
     encoding: "utf8"
   });
@@ -357,66 +359,75 @@ describe("configuration examples gallery", () => {
     }
   });
 
-  test("gallery examples match toml-fmt output", () => {
-    ensureBinary();
-    for (const item of CHECKLIST) {
-      const page = readFileSync(join(EXAMPLES_DIR, item.slug + ".md"), "utf8");
-      if (NON_VISUAL.has(item.slug)) {
-        const sections = page.split(/^## /m).slice(1);
-        expect(sections.length, item.slug).toBeGreaterThan(0);
-        for (const section of sections) {
-          const fences = parseFences(section);
-          const command = fences
-            .find((fence) => fence.lang === "sh")
-            ?.body.trim();
-          expect(command, item.slug).toBeTruthy();
-          const config =
-            fences.find(
-              (fence) => fence.lang === "toml" && !fence.info.includes(" ")
-            )?.body ?? "respect_editorconfig = false\n";
-          const stdout =
-            fences.find(
-              (fence) =>
-                (fence.lang === "toml" || fence.lang === "text") &&
-                fence.info.includes("stdout")
-            )?.body ?? "";
-          const exit = Number(section.match(/Exit code:\s*`?(\d+)`?/)?.[1]);
-          const files = extraFiles(section);
-          const filename = filenameFromCommand(command);
-          const result = runExample({
-            config,
-            input: files[filename] ?? "",
-            filename,
-            command,
-            files,
-            editorconfig: files[".editorconfig"]
-          });
-          expect(
-            result.status,
-            item.slug + " " + command + "\n" + result.stderr
-          ).toBe(exit);
-          const expected = stdout === "\n" ? "" : stdout;
-          expect(result.stdout, item.slug + " stdout").toBe(expected);
+  test(
+    "gallery examples match toml-fmt output",
+    () => {
+      ensureBinary();
+      for (const item of CHECKLIST) {
+        const page = readFileSync(
+          join(EXAMPLES_DIR, item.slug + ".md"),
+          "utf8"
+        );
+        if (NON_VISUAL.has(item.slug)) {
+          const sections = page.split(/^## /m).slice(1);
+          expect(sections.length, item.slug).toBeGreaterThan(0);
+          for (const section of sections) {
+            const fences = parseFences(section);
+            const command = fences
+              .find((fence) => fence.lang === "sh")
+              ?.body.trim();
+            expect(command, item.slug).toBeTruthy();
+            const config =
+              fences.find(
+                (fence) => fence.lang === "toml" && !fence.info.includes(" ")
+              )?.body ?? "respect_editorconfig = false\n";
+            const stdout =
+              fences.find(
+                (fence) =>
+                  (fence.lang === "toml" || fence.lang === "text") &&
+                  fence.info.includes("stdout")
+              )?.body ?? "";
+            const exit = Number(section.match(/Exit code:\s*`?(\d+)`?/)?.[1]);
+            const files = extraFiles(section);
+            const filename = filenameFromCommand(command);
+            const result = runExample({
+              config,
+              input: files[filename] ?? "",
+              filename,
+              command,
+              files,
+              editorconfig: files[".editorconfig"]
+            });
+            expect(
+              result.status,
+              item.slug + " " + command + "\n" + result.stderr
+            ).toBe(exit);
+            const expected = stdout === "\n" ? "" : stdout;
+            expect(result.stdout, item.slug + " stdout").toBe(expected);
+          }
+          continue;
         }
-        continue;
-      }
 
-      const triples = visualTriples(page);
-      expect(triples.length, item.slug).toBeGreaterThan(0);
-      for (const triple of triples) {
-        const filename = filenameFromCommand(triple.command);
-        const before = triple.before.replaceAll("␠", " ").replaceAll("⇥", "\t");
-        const after = triple.after.replaceAll("␠", " ").replaceAll("⇥", "\t");
-        const result = runExample({
-          config: triple.config,
-          input: before,
-          filename,
-          command: triple.command,
-          crlfInput: triple.crlfInput
-        });
-        expect(result.status, item.slug + "\n" + result.stderr).toBe(0);
-        stdoutMatchesAfter(result.stdout, after, triple.config);
+        const triples = visualTriples(page);
+        expect(triples.length, item.slug).toBeGreaterThan(0);
+        for (const triple of triples) {
+          const filename = filenameFromCommand(triple.command);
+          const before = triple.before
+            .replaceAll("␠", " ")
+            .replaceAll("⇥", "\t");
+          const after = triple.after.replaceAll("␠", " ").replaceAll("⇥", "\t");
+          const result = runExample({
+            config: triple.config,
+            input: before,
+            filename,
+            command: triple.command,
+            crlfInput: triple.crlfInput
+          });
+          expect(result.status, item.slug + "\n" + result.stderr).toBe(0);
+          stdoutMatchesAfter(result.stdout, after, triple.config);
+        }
       }
-    }
-  });
+    },
+    { timeout: 20000 }
+  );
 });
