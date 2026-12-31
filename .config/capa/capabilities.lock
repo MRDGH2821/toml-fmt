@@ -1,6 +1,6 @@
 version: 1
-generator: capa@3.1.0
-generatedAt: '2026-12-27T10:49:22.351Z'
+generator: capa@3.1.2
+generatedAt: '2026-12-30T03:12:18.053Z'
 skills:
   - id: accuracy-verifier
     source: github
@@ -58,14 +58,6 @@ skills:
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
-  - id: docs-guard
-    source: github
-    repo: amelnagdy/guard-skills
-    skillName: docs-guard
-    requestedVersion: null
-    requestedRef: null
-    resolvedRef: d63607391ffd6b2763a3e62cb05a8e00b891a937
-    resolvedVersion: v1.0.0
   - id: docs-humanizer
     source: github
     repo: meharshit/technical-writing-pro-max-skill
@@ -105,14 +97,6 @@ skills:
     requestedVersion: null
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
-    resolvedVersion: null
-  - id: documentation-writer
-    source: github
-    repo: github/awesome-copilot
-    skillName: documentation-writer
-    requestedVersion: null
-    requestedRef: null
-    resolvedRef: 72b50b3a8e3730d0d4f715cb8202740894414f74
     resolvedVersion: null
   - id: fact-ledger
     source: github
