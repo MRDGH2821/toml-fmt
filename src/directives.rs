@@ -129,8 +129,8 @@ impl FormatterOption {
             "sort.method" | "sort_method" => Self::SortMethod,
             "quote.keys" => Self::QuoteKeys,
             "quote.style" => Self::QuoteStyle,
-            "array_tables_order" => Self::ArrayTablesOrder,
-            "table_keys_order" => Self::TableKeysOrder,
+            "array_tables_order" | "sort.array_tables_order" => Self::ArrayTablesOrder,
+            "table_keys_order" | "sort.table_keys_order" => Self::TableKeysOrder,
             "trim_trailing_whitespace" => Self::TrimTrailingWhitespace,
             _ => return None,
         })
@@ -575,6 +575,8 @@ pub(crate) fn parse_directives(
                 "sort.tables" => "sort_tables",
                 "sort.arrays" => "sort_arrays",
                 "sort.inline_tables" => "sort_inline_tables",
+                "sort.table_keys_order" => "table_keys_order",
+                "sort.array_tables_order" => "array_tables_order",
                 _ => "sort_method",
             };
             let _ = writeln!(
@@ -828,10 +830,24 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
 
     for (key, value) in table.iter() {
         match key {
-            "array_tables_order" => {
+            "array_tables_order" | "sort.array_tables_order" => {
+                if key == "array_tables_order" {
+                    DEPRECATED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                } else {
+                    NESTED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                }
                 dir.array_tables_order = Some(parse_sort_order(key, value)?);
             }
-            "table_keys_order" => {
+            "table_keys_order" | "sort.table_keys_order" => {
+                if key == "table_keys_order" {
+                    DEPRECATED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                } else {
+                    NESTED_SORT_NAMES
+                        .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                }
                 dir.table_keys_order = Some(parse_table_keys_order(key, value)?);
             }
             "sort_method" | "sort.method" | "method" => {
@@ -852,6 +868,17 @@ fn parse_directive_body(body: &str, ctx: ParseContext) -> Result<ParsedLine, Str
                         "method" => {
                             NESTED_SORT_NAMES.with(|names| names.borrow_mut().push("sort.method"));
                             dir.sort_method = Some(parse_sort_method(&full_key, sub_val)?);
+                        }
+                        "table_keys_order" => {
+                            NESTED_SORT_NAMES
+                                .with(|names| names.borrow_mut().push("sort.table_keys_order"));
+                            dir.table_keys_order =
+                                Some(parse_table_keys_order(&full_key, sub_val)?);
+                        }
+                        "array_tables_order" => {
+                            NESTED_SORT_NAMES
+                                .with(|names| names.borrow_mut().push("sort.array_tables_order"));
+                            dir.array_tables_order = Some(parse_sort_order(&full_key, sub_val)?);
                         }
                         _ => {
                             return Err(format!("unknown directive key '{full_key}'"));
@@ -991,6 +1018,8 @@ fn deprecated_sort_mask_name(name: &str) -> Option<&'static str> {
         "sort_arrays" => "sort.arrays",
         "sort_inline_tables" => "sort.inline_tables",
         "sort_method" => "sort.method",
+        "table_keys_order" => "sort.table_keys_order",
+        "array_tables_order" => "sort.array_tables_order",
         _ => return None,
     })
 }
@@ -1002,6 +1031,8 @@ fn nested_sort_mask_name(name: &str) -> Option<&'static str> {
         "sort.arrays" => "sort.arrays",
         "sort.inline_tables" => "sort.inline_tables",
         "sort.method" => "sort.method",
+        "sort.table_keys_order" => "sort.table_keys_order",
+        "sort.array_tables_order" => "sort.array_tables_order",
         _ => return None,
     })
 }

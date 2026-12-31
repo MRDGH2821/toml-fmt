@@ -1,6 +1,8 @@
 mod common;
 
-use common::{TempDir, assert_ok_stdout, cmd_isolated, run_isolated, run_stdin_isolated};
+use common::{
+    TempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_isolated, run_stdin_isolated,
+};
 
 fn schema_config() -> &'static str {
     "[sort]\nkeys = true\ntables = true\ninline_tables = true\ntable_keys_order = \"schema\"\n"
@@ -336,5 +338,114 @@ fn descending_config_overrides_schema_table_sections() {
     assert_ok_stdout(
         &out,
         "[tool.ruff]\nline-length = 1\n\n[project]\nname = \"demo\"\n\n[build-system]\nrequires = []\n",
+    );
+}
+
+#[test]
+fn document_schema_directives_enable_key_sorting() {
+    let dir = TempDir::new("toml-fmt-schema", "doc-dir");
+    let xdg = TempDir::new("toml-fmt-schema", "doc-dir-xdg");
+    let dotted = "\
+# toml-fmt: sort.table_keys_order = \"schema\"
+
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+";
+    let nested = "\
+# toml-fmt: sort = { table_keys_order = \"schema\" }
+
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+";
+    let expected = "\
+# toml-fmt: sort.table_keys_order = \"schema\"
+
+[project]
+name = \"demo\"
+dependencies = [\"x\"]
+";
+    let dotted_path = dir.write("pyproject.toml", dotted);
+    let dotted_out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&dotted_path)
+        .output()
+        .unwrap();
+    assert_ok_stdout(&dotted_out, expected);
+
+    let nested_file = dir.write("pyproject.toml", nested);
+    let nested_out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&nested_file)
+        .output()
+        .unwrap();
+    assert_ok_stdout(
+        &nested_out,
+        "\
+# toml-fmt: sort = { table_keys_order = \"schema\" }
+
+[project]
+name = \"demo\"
+dependencies = [\"x\"]
+",
+    );
+}
+
+#[test]
+fn old_table_keys_order_warns_and_mix_exits_3() {
+    let dir = TempDir::new("toml-fmt-schema", "old-name");
+    let xdg = TempDir::new("toml-fmt-schema", "old-name-xdg");
+    let old = run_stdin_isolated(
+        xdg.path(),
+        dir.path(),
+        &[],
+        "# toml-fmt: table_keys_order = \"ascending\"\n\nb = 1\na = 2\n",
+    );
+    assert_eq!(old.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&old.stderr).contains("table_keys_order"),
+        "{}",
+        String::from_utf8_lossy(&old.stderr)
+    );
+
+    let mixed = run_stdin_isolated(
+        xdg.path(),
+        dir.path(),
+        &[],
+        "# toml-fmt: table_keys_order = \"ascending\"\n# toml-fmt: sort.table_keys_order = \"descending\"\n\na = 1\n",
+    );
+    assert_err_exit(&mixed, 3, Some("sort.table_keys_order"));
+}
+
+#[test]
+fn disable_table_keys_order_keeps_ascending() {
+    let dir = TempDir::new("toml-fmt-schema", "mask");
+    let xdg = TempDir::new("toml-fmt-schema", "mask-xdg");
+    dir.write("toml-fmt.toml", schema_config());
+    let path = dir.write(
+        "pyproject.toml",
+        "\
+# toml-fmt: disable-file = [\"sort.table_keys_order\"]
+
+[project]
+name = \"demo\"
+dependencies = [\"x\"]
+",
+    );
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert_ok_stdout(
+        &out,
+        "\
+# toml-fmt: disable-file = [\"sort.table_keys_order\"]
+
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+",
     );
 }
