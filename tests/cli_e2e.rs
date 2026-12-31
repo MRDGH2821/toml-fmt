@@ -117,6 +117,56 @@ fn toml_version_v1_0_0_rejects_v1_1_syntax() {
 }
 
 #[test]
+fn toml_version_v1_0_0_accepts_multiline_array_inside_inline_table() {
+    let input = "x = { a = [\n  1\n] }\n";
+    let out = run_with_stdin(&["--toml-version", "v1.0.0"], input);
+
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stderr.is_empty());
+    let formatted = String::from_utf8(out.stdout).unwrap();
+    assert!(formatted.contains("1"));
+    let second = run_with_stdin(&["--toml-version", "v1.0.0"], &formatted);
+    assert_eq!(
+        second.status.code(),
+        Some(0),
+        "output must remain valid v1.0.0; stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    assert_eq!(String::from_utf8(second.stdout).unwrap(), formatted);
+}
+
+#[test]
+fn toml_version_v1_0_0_formats_nav_sample_and_rejects_multiline_braces() {
+    let nav = "nav = [\n  { Home = \"index.md\" },\n  { Tutorials = [\n    { \"Create Your First Project\" = \"tutorials/first-project.md\" },\n    { \"Use the Agent Plugin\" = \"tutorials/using-agent-plugin.md\" }\n  ] }\n]\n";
+    let out = run_with_stdin(&["--toml-version", "v1.0.0"], nav);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let formatted = String::from_utf8(out.stdout).unwrap();
+    let second = run_with_stdin(&["--toml-version", "v1.0.0"], &formatted);
+    assert_eq!(second.status.code(), Some(0));
+    assert_eq!(String::from_utf8(second.stdout).unwrap(), formatted);
+
+    let bad = run_with_stdin(
+        &["--toml-version", "v1.0.0"],
+        "x = { a = [\n  1\n],\n  b = 2 }\n",
+    );
+    assert_eq!(bad.status.code(), Some(3));
+    assert!(
+        String::from_utf8_lossy(&bad.stderr)
+            .contains("multiline inline tables are not allowed in TOML v1.0.0")
+    );
+}
+
+#[test]
 fn cli_usage_errors_exit_2_with_prefixed_stderr() {
     for args in [&["--unknown-flag"][..], &["--toml-version", "v9.9.9"][..]] {
         let out = run_args(args);

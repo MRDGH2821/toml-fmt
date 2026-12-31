@@ -1363,10 +1363,16 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
         MultilineLiteral,
     }
 
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Container {
+        InlineTable,
+        Array,
+    }
+
     let bytes = input.as_bytes();
     let mut i = 0;
     let mut state = State::Normal;
-    let mut inline_depth: usize = 0;
+    let mut containers: Vec<Container> = Vec::new();
 
     while i < bytes.len() {
         match state {
@@ -1395,17 +1401,25 @@ fn validate_v1_0_syntax(input: &str) -> Result<(), &'static str> {
                     }
                 }
                 b'{' => {
-                    inline_depth += 1;
+                    containers.push(Container::InlineTable);
                     i += 1;
                 }
                 b'}' => {
-                    inline_depth = inline_depth.saturating_sub(1);
+                    containers.pop();
                     i += 1;
                 }
-                b'\n' if inline_depth > 0 => {
+                b'[' => {
+                    containers.push(Container::Array);
+                    i += 1;
+                }
+                b']' => {
+                    containers.pop();
+                    i += 1;
+                }
+                b'\n' if containers.last() == Some(&Container::InlineTable) => {
                     return Err("multiline inline tables are not allowed in TOML v1.0.0");
                 }
-                b',' if inline_depth > 0 => {
+                b',' if containers.last() == Some(&Container::InlineTable) => {
                     if is_trailing_comma(&bytes[i + 1..]) {
                         return Err(
                             "trailing commas in inline tables are not allowed in TOML v1.0.0",
