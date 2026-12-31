@@ -1,6 +1,7 @@
 [fmt]
 ignorePatterns = [
   "**/*.lock",
+  "**/*.mdx",
   "**/.mise/**",
   "**/AGENTS.md",
   "**/CLAUDE.md",

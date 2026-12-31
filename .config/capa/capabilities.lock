@@ -1,6 +1,6 @@
 version: 1
 generator: capa@3.1.2
-generatedAt: '2026-12-30T03:12:18.053Z'
+generatedAt: '2026-12-31T06:09:43.371Z'
 skills:
   - id: accuracy-verifier
     source: github
@@ -42,6 +42,14 @@ skills:
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
+  - id: cli-developer
+    source: github
+    repo: jeffallan/claude-skills
+    skillName: cli-developer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2a775921812cc1621a104c29adc2a72d0d243b9d
+    resolvedVersion: v0.7.1
   - id: cli-for-agents
     source: github
     repo: pproenca/dot-skills
@@ -146,6 +154,14 @@ skills:
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
+  - id: rust-engineer
+    source: github
+    repo: jeffallan/claude-skills
+    skillName: rust-engineer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2a775921812cc1621a104c29adc2a72d0d243b9d
+    resolvedVersion: v0.7.1
   - id: source-analyzer
     source: github
     repo: meharshit/technical-writing-pro-max-skill
