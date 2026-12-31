@@ -61,6 +61,12 @@ Format TOML files to stdout without modifying them on disk.
 - **`--sort-method <SORT_METHOD>`** — String comparison method used for sorting (default: lexicographic).
 
   **Choices:** `lexicographic`, `version_sort`
+- **`--sort-table-keys-order <SORT_TABLE_KEYS_ORDER>`** — Table-key order strategy (default: ascending). Does not enable sorting.
+
+  **Choices:** `ascending`, `descending`, `schema`
+- **`--sort-array-tables-order <SORT_ARRAY_TABLES_ORDER>`** — Array-of-tables sort direction override (default: rule or ascending).
+
+  **Choices:** `ascending`, `descending`
 - **`--quote-keys <QUOTE_KEYS>`** — Key unquoting policy (default: preserve).
 
   **Choices:** `preserve`, `remove`

@@ -113,18 +113,25 @@ part of the key name.
 
 ### Sorting and quoting
 
-| Flag                            | Values                          | Default         | Config key           |
-| ------------------------------- | ------------------------------- | --------------- | -------------------- |
-| `--sort-keys[=<BOOL>]`          | `true`, `false`                 | `false`         | `sort.keys`          |
-| `--sort-tables[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort.tables`        |
-| `--sort-arrays[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort.arrays`        |
-| `--sort-inline-tables[=<BOOL>]` | `true`, `false`                 | `false`         | `sort.inline_tables` |
-| `--sort-method <VALUE>`         | `lexicographic`, `version_sort` | `lexicographic` | `sort.method`        |
-| `--quote-keys <VALUE>`          | `preserve`, `remove`            | `preserve`      | `quote.keys`         |
-| `--quote-style <VALUE>`         | `preserve`, `double`, `single`  | `preserve`      | `quote.style`        |
+| Flag                                | Values                              | Default             | Config key                        |
+| ----------------------------------- | ----------------------------------- | ------------------- | --------------------------------- |
+| `--sort-keys[=<BOOL>]`              | `true`, `false`                     | `false`             | `sort.keys`                       |
+| `--sort-tables[=<BOOL>]`            | `true`, `false`                     | `false`             | `sort.tables`                     |
+| `--sort-arrays[=<BOOL>]`            | `true`, `false`                     | `false`             | `sort.arrays`                     |
+| `--sort-inline-tables[=<BOOL>]`     | `true`, `false`                     | `false`             | `sort.inline_tables`              |
+| `--sort-method <VALUE>`             | `lexicographic`, `version_sort`     | `lexicographic`     | `sort.method`                     |
+| `--sort-table-keys-order <VALUE>`   | `ascending`, `descending`, `schema` | `ascending`         | `sort.table_keys_order`           |
+| `--sort-array-tables-order <VALUE>` | `ascending`, `descending`           | rule or `ascending` | Array-of-Tables Sort Rule `order` |
+| `--quote-keys <VALUE>`              | `preserve`, `remove`                | `preserve`          | `quote.keys`                      |
+| `--quote-style <VALUE>`             | `preserve`, `double`, `single`      | `preserve`          | `quote.style`                     |
 
-Array-of-Tables Sort Rules (`[[sort.array_of_tables]]`) are configured only in
-TOML config files; there is no CLI flag for them.
+`--sort-table-keys-order` and `--sort-array-tables-order` set order only. They
+override config and Comment Directives. A Disable Mask still wins. Disabling
+an order option keeps ascending order for that scope.
+
+Array-of-Tables Sort Rules (`[[sort.array_of_tables]]`) are configured in
+TOML config files. `--sort-array-tables-order` overrides a matched rule's
+direction and does not add a scalar config key.
 
 ## Shell completions
 

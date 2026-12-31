@@ -435,6 +435,7 @@ dependencies = [\"x\"]
     );
     let out = cmd_isolated(xdg.path())
         .current_dir(dir.path())
+        .args(["--sort-table-keys-order=schema"])
         .arg(&path)
         .output()
         .unwrap();
@@ -446,6 +447,107 @@ dependencies = [\"x\"]
 [project]
 dependencies = [\"x\"]
 name = \"demo\"
+",
+    );
+}
+
+#[test]
+fn cli_ascending_overrides_schema() {
+    let input = "\
+[project]
+name = \"demo\"
+dependencies = [\"x\"]
+";
+    let out = format_named(
+        "cli-asc",
+        "pyproject.toml",
+        input,
+        &["--sort-table-keys-order=ascending"],
+    );
+    assert_ok_stdout(
+        &out,
+        "\
+[project]
+dependencies = [\"x\"]
+name = \"demo\"
+",
+    );
+}
+
+#[test]
+fn cli_array_tables_order_overrides_rule() {
+    let dir = TempDir::new("toml-fmt-schema", "aot");
+    let xdg = TempDir::new("toml-fmt-schema", "aot-xdg");
+    dir.write(
+        "toml-fmt.toml",
+        "[[sort.array_of_tables]]\npath = \"$.items\"\nby = \"name\"\n",
+    );
+    let path = dir.write(
+        "plain.toml",
+        "\
+[[items]]
+name = \"a\"
+
+[[items]]
+name = \"b\"
+",
+    );
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--sort-array-tables-order=descending"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert_ok_stdout(
+        &out,
+        "\
+[[items]]
+name = \"b\"
+
+[[items]]
+name = \"a\"
+",
+    );
+}
+
+#[test]
+fn cli_descending_overrides_schema_table_sections() {
+    let dir = TempDir::new("toml-fmt-schema", "cli-desc-tables");
+    let xdg = TempDir::new("toml-fmt-schema", "cli-desc-tables-xdg");
+    dir.write(
+        "toml-fmt.toml",
+        "[sort]\ntables = true\ntable_keys_order = \"schema\"\n",
+    );
+    let path = dir.write(
+        "pyproject.toml",
+        "\
+[tool.ruff]
+line-length = 1
+
+[project]
+name = \"demo\"
+
+[build-system]
+requires = []
+",
+    );
+    let out = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["--sort-table-keys-order=descending"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert_ok_stdout(
+        &out,
+        "\
+[tool.ruff]
+line-length = 1
+
+[project]
+name = \"demo\"
+
+[build-system]
+requires = []
 ",
     );
 }

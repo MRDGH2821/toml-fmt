@@ -142,6 +142,23 @@ flag --sort-method help="String comparison method used for sorting (default: lex
         }
     }
 }
+flag --sort-table-keys-order help="Table-key order strategy (default: ascending). Does not enable sorting." {
+    arg <SORT_TABLE_KEYS_ORDER> {
+        choices {
+            choice ascending
+            choice descending
+            choice schema
+        }
+    }
+}
+flag --sort-array-tables-order help="Array-of-tables sort direction override (default: rule or ascending)." {
+    arg <SORT_ARRAY_TABLES_ORDER> {
+        choices {
+            choice ascending
+            choice descending
+        }
+    }
+}
 flag --quote-keys help="Key unquoting policy (default: preserve)." {
     arg <QUOTE_KEYS> {
         choices {
