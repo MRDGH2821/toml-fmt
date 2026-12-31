@@ -1,0 +1,5 @@
+# Starlight publishes Docs pages under the repository base path.
+# Map those root-relative links back onto the Docs source so lychee can check them.
+fallback_extensions = ["md", "mdx"]
+remap = ["docs/content/docs/toml-fmt/ docs/content/docs/"]
+root_dir = "docs/content/docs"

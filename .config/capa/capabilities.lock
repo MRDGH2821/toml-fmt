@@ -1,6 +1,6 @@
 version: 1
 generator: capa@3.1.2
-generatedAt: '2026-12-30T03:12:18.053Z'
+generatedAt: '2026-12-31T07:39:49.952Z'
 skills:
   - id: accuracy-verifier
     source: github
@@ -24,16 +24,16 @@ skills:
     skillName: bootstrap
     requestedVersion: null
     requestedRef: null
-    resolvedRef: e615336673afe5445919ee91e567710bc2ac95cb
-    resolvedVersion: v3.1.0
+    resolvedRef: f98d2f20f7c4575b9338587e5f7e196937248d06
+    resolvedVersion: v3.1.2
   - id: capabilities-manager
     source: github
     repo: infragate/capa
     skillName: capabilities-manager
     requestedVersion: null
     requestedRef: null
-    resolvedRef: e615336673afe5445919ee91e567710bc2ac95cb
-    resolvedVersion: v3.1.0
+    resolvedRef: f98d2f20f7c4575b9338587e5f7e196937248d06
+    resolvedVersion: v3.1.2
   - id: clarifying-questions
     source: github
     repo: meharshit/technical-writing-pro-max-skill
@@ -42,6 +42,14 @@ skills:
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
+  - id: cli-developer
+    source: github
+    repo: jeffallan/claude-skills
+    skillName: cli-developer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2a775921812cc1621a104c29adc2a72d0d243b9d
+    resolvedVersion: v0.7.1
   - id: cli-for-agents
     source: github
     repo: pproenca/dot-skills
@@ -128,7 +136,7 @@ skills:
     skillName: git-commit
     requestedVersion: null
     requestedRef: null
-    resolvedRef: 72b50b3a8e3730d0d4f715cb8202740894414f74
+    resolvedRef: a76e5d427864407dd014a49602153da65083da3e
     resolvedVersion: null
   - id: how-to-writer
     source: github
@@ -146,6 +154,14 @@ skills:
     requestedRef: null
     resolvedRef: 2395f3cf72ceb6b2cc73265add52bd763727e035
     resolvedVersion: null
+  - id: rust-engineer
+    source: github
+    repo: jeffallan/claude-skills
+    skillName: rust-engineer
+    requestedVersion: null
+    requestedRef: null
+    resolvedRef: 2a775921812cc1621a104c29adc2a72d0d243b9d
+    resolvedVersion: v0.7.1
   - id: source-analyzer
     source: github
     repo: meharshit/technical-writing-pro-max-skill
@@ -213,10 +229,10 @@ plugins:
     requestedSearchName: null
     requestedVersion: null
     requestedRef: null
-    resolvedRef: 90564152e1bc01612530a427bdcab4c3b1d2f201
-    resolvedVersion: v0.40.0
+    resolvedRef: b79fc0d036095910c62180091fa136405fbf5af6
+    resolvedVersion: v0.44.0
     manifestName: copier-mr-mise
-    manifestVersion: 0.40.0
+    manifestVersion: 0.44.0
   - id: mattpocock-skills
     source: github
     repo: mattpocock/skills
@@ -246,7 +262,7 @@ plugins:
     requestedSearchName: null
     requestedVersion: null
     requestedRef: null
-    resolvedRef: aa7dc12c9105ef4262d68a83cd525b653ce39ecc
+    resolvedRef: 012490836211ac88b52854a5df2539bde6e6b32b
     resolvedVersion: null
     manifestName: paad
     manifestVersion: 2.1.0
