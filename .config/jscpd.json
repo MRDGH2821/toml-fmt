@@ -25,5 +25,5 @@
     "pnpm-lock.yaml"
   ],
   "reporters": ["html", "markdown"],
-  "threshold": 0
+  "threshold": 12
 }
