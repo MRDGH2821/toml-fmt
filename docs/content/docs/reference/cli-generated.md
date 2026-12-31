@@ -102,3 +102,15 @@ Write a commented-out starter configuration file.
 - **`--force`** — Overwrite an existing target file.
 - **`-o --output <PATH>`** — Destination path (use `-` to write the starter config to stdout).
 - **`-h --help`** — Print help
+
+## `toml-fmt migrate`
+
+- **Usage:** `toml-fmt migrate [FLAGS]`
+
+Rewrite flat sort_* config keys into nested [sort] tables.
+
+### Flags
+- **`--write`** — Apply the rewrite. Without this flag, migrate only prints planned changes.
+- **`--config <PATH>`** — Migrate this config file instead of the discovered project config.
+- **`--xdg`** — Migrate the XDG user config instead of the project config.
+- **`-h --help`** — Print help

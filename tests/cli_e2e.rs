@@ -53,7 +53,7 @@ fn cli_flags_do_not_format_disabled_document() {
 
 #[test]
 fn cli_flag_does_not_override_matching_disabled_option() {
-    let input = "# toml-fmt: disable-file = [\"sort_keys\"]\n\nz = 1\na = 2\n";
+    let input = "# toml-fmt: disable-file = [\"sort.keys\"]\n\nz = 1\na = 2\n";
     let out = run_with_stdin(&["--sort-keys"], input);
     assert_ok_stdout(&out, input);
     assert!(out.stderr.is_empty());

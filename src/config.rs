@@ -1,5 +1,6 @@
 use std::fmt;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -686,6 +687,7 @@ pub(crate) struct ParsedConfigFile {
     pub(crate) default: PartialConfig,
     pub(crate) default_ignore_files: Vec<String>,
     pub(crate) overrides: Vec<FileOverride>,
+    warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -933,7 +935,8 @@ pub fn file_is_ignored(
     };
 
     let discovery_path = Some(abs_path(target_path));
-    let (xdg_doc, layer_doc) = load_config_layers(discovery_path.as_deref(), explicit_config)?;
+    let (xdg_doc, layer_doc) =
+        load_config_layers_quiet(discovery_path.as_deref(), explicit_config)?;
 
     let mut ignored = false;
     if let Some(ref doc) = xdg_doc {
@@ -943,6 +946,37 @@ pub fn file_is_ignored(
         apply_ignore_files(doc, target_path, &mut ignored);
     }
     Ok(ignored)
+}
+
+fn load_config_layers_quiet(
+    discovery_path: Option<&Path>,
+    explicit_config: Option<&Path>,
+) -> Result<(Option<ParsedConfigFile>, Option<ParsedConfigFile>), ConfigError> {
+    let xdg_doc = if explicit_config.is_none()
+        && let Some(xdg_path) = xdg_config_path()
+        && xdg_path.is_file()
+    {
+        Some(load_config_doc_quiet(&xdg_path)?)
+    } else {
+        None
+    };
+    let layer_doc = if let Some(explicit) = explicit_config {
+        Some(load_config_doc_quiet(explicit)?)
+    } else if let Some(path) = discovery_path
+        && let Some(project_path) = find_project_config(path)
+    {
+        Some(load_config_doc_quiet(&project_path)?)
+    } else {
+        None
+    };
+    Ok((xdg_doc, layer_doc))
+}
+
+fn load_config_doc_quiet(path: &Path) -> Result<ParsedConfigFile, ConfigError> {
+    let content = fs::read_to_string(path).map_err(|err| ConfigError {
+        message: format!("{}: {err}", path.display()),
+    })?;
+    parse_config_doc(&content, Some(path))
 }
 
 fn load_layer_doc(
@@ -1051,12 +1085,16 @@ pub(crate) fn load_config_doc(path: &Path) -> Result<ParsedConfigFile, ConfigErr
     let content = fs::read_to_string(path).map_err(|err| ConfigError {
         message: format!("{}: {err}", path.display()),
     })?;
-    parse_config_doc(&content, Some(path))
+    let parsed = parse_config_doc(&content, Some(path))?;
+    emit_deprecation_warnings(Some(path), &parsed.warnings);
+    Ok(parsed)
 }
 
 /// Strictly parse a `toml-fmt` configuration document, returning the `[default]` layer.
 pub fn parse_config_str(input: &str, source: Option<&Path>) -> Result<PartialConfig, ConfigError> {
-    Ok(parse_config_doc(input, source)?.default)
+    let parsed = parse_config_doc(input, source)?;
+    emit_deprecation_warnings(source, &parsed.warnings);
+    Ok(parsed.default)
 }
 
 pub(crate) fn parse_config_doc(
@@ -1219,23 +1257,23 @@ macro_rules! define_raw_config_struct {
             #[serde(default)]
             #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
             align_comments: Option<bool>,
-            /// Sort keys inside tables (including dotted keys and nested tables).
+            /// Deprecated alias for `sort.keys` (warns in 0.3.0; rejected in 0.4.0).
             #[serde(default)]
             #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
             sort_keys: Option<bool>,
-            /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
+            /// Deprecated alias for `sort.tables` (warns in 0.3.0; rejected in 0.4.0).
             #[serde(default)]
             #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
             sort_tables: Option<bool>,
-            /// Sort elements inside arrays.
+            /// Deprecated alias for `sort.arrays` (warns in 0.3.0; rejected in 0.4.0).
             #[serde(default)]
             #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
             sort_arrays: Option<bool>,
-            /// Sort keys inside inline tables.
+            /// Deprecated alias for `sort.inline_tables` (warns in 0.3.0; rejected in 0.4.0).
             #[serde(default)]
             #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
             sort_inline_tables: Option<bool>,
-            /// String comparison method used for sorting.
+            /// Deprecated alias for `sort.method` (warns in 0.3.0; rejected in 0.4.0).
             #[serde(default)]
             #[cfg_attr(
                 test,
@@ -1286,7 +1324,7 @@ define_raw_config_struct!(
         overrides: Option<OrderedOverrides>,
     },
     quote_doc = "Key unquoting and quote-style normalization options (`[quote]`).",
-    sort_doc = "Targeted sorting options (`[sort]`).",
+    sort_doc = "Sorting options (`[sort]`), including scalar sort settings and Array-of-Tables Sort Rules.",
     expand_doc = "Table expansion options (`[expand]`).",
     expand_ty = RawDefaultExpandConfig,
     expand_schema = "RawDefaultExpandConfig",
@@ -1299,7 +1337,7 @@ define_raw_config_struct!(
     /// Configuration block allowed in `[default]`.
     struct RawDefaultConfig {},
     quote_doc = "Key unquoting and quote-style normalization options (`[default.quote]`).",
-    sort_doc = "Targeted sorting options (`[default.sort]`).",
+    sort_doc = "Sorting options (`[default.sort]`), including scalar sort settings and Array-of-Tables Sort Rules.",
     expand_doc = "Table expansion options (`[default.expand]`).",
     expand_ty = RawDefaultExpandConfig,
     expand_schema = "RawDefaultExpandConfig",
@@ -1312,7 +1350,7 @@ define_raw_config_struct!(
     /// Configuration block allowed in `[override."<path-or-glob>"]`.
     struct RawOverrideConfig {},
     quote_doc = "Key unquoting and quote-style normalization options.",
-    sort_doc = "Targeted sorting options.",
+    sort_doc = "Sorting options, including scalar sort settings and Array-of-Tables Sort Rules.",
     expand_doc = "Table expansion options.",
     expand_ty = RawOverrideExpandConfig,
     expand_schema = "RawOverrideExpandConfig",
@@ -1482,10 +1520,33 @@ struct RawQuoteConfig {
 }
 
 /// Targeted sorting options (`[sort]`).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 struct RawSortConfig {
+    /// Sort keys inside tables (including dotted keys and nested tables).
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    keys: Option<bool>,
+    /// Sort `[table]` and `[[array_of_tables]]` sections by header name.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    tables: Option<bool>,
+    /// Sort elements inside arrays.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    arrays: Option<bool>,
+    /// Sort keys inside inline tables.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "bool", extend("default" = false)))]
+    inline_tables: Option<bool>,
+    /// String comparison method used for sorting.
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "SortMethod", extend("default" = "lexicographic"))
+    )]
+    method: Option<SortMethod>,
     /// Ordered list of `[[sort.array_of_tables]]` rules; the first matching rule wins.
     #[serde(default, deserialize_with = "deserialize_aot_rules")]
     #[cfg_attr(
@@ -1526,7 +1587,7 @@ struct RawArrayOfTablesRule {
         schemars(with = "SortOrder", extend("default" = "ascending"))
     )]
     order: Option<SortOrder>,
-    /// Optional per-rule comparison method override (inherits global `sort_method` when unset).
+    /// Optional per-rule comparison method override (inherits `sort.method` when unset).
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "SortMethod"))]
     method: Option<SortMethod>,
@@ -1700,6 +1761,7 @@ impl RawConfigFile {
     }
 
     fn into_parsed(self, source: Option<&Path>) -> Result<ParsedConfigFile, ConfigError> {
+        let _ = take_sort_warnings();
         let has_bare = self.has_bare_fields();
         if self.default.is_some() && has_bare {
             return Err(config_error(
@@ -1772,12 +1834,57 @@ impl RawConfigFile {
         }
 
         let base_dir = source.and_then(config_base_dir);
+        let warnings = take_sort_warnings();
         Ok(ParsedConfigFile {
             base_dir,
             default,
             default_ignore_files,
             overrides,
+            warnings,
         })
+    }
+}
+
+fn resolve_sort_alias<T: Copy>(
+    source: Option<&Path>,
+    prefix: &str,
+    flat: &str,
+    nested: &str,
+    flat_value: Option<T>,
+    nested_value: Option<T>,
+) -> Result<Option<T>, ConfigError> {
+    match (flat_value, nested_value) {
+        (Some(_), Some(_)) => Err(config_error(
+            source,
+            &format!("cannot set both {prefix}{flat} and {prefix}{nested} in the same table"),
+        )),
+        (Some(value), None) => {
+            SORT_WARNINGS.with(|warnings| {
+                warnings.borrow_mut().push(format!(
+                    "deprecated config key '{prefix}{flat}'; use '{prefix}{nested}' (accepted with a warning in 0.3.0, rejected in 0.4.0)"
+                ));
+            });
+            Ok(Some(value))
+        }
+        (None, nested_value) => Ok(nested_value),
+    }
+}
+
+thread_local! {
+    static SORT_WARNINGS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn take_sort_warnings() -> Vec<String> {
+    SORT_WARNINGS.with(|warnings| warnings.replace(Vec::new()))
+}
+
+fn emit_deprecation_warnings(source: Option<&Path>, warnings: &[String]) {
+    if warnings.is_empty() {
+        return;
+    }
+    let _ = source;
+    for warning in warnings {
+        let _ = writeln!(std::io::stderr(), "toml-fmt: {warning}");
     }
 }
 
@@ -1826,7 +1933,48 @@ macro_rules! raw_config_into_partial {
             Some(q) => (q.keys, q.style),
             None => (None, None),
         };
-        let sort_array_of_tables = match $self.sort.and_then(|s| s.array_of_tables) {
+        let nested = $self.sort.unwrap_or_default();
+        let sort_keys = resolve_sort_alias(
+            $source,
+            $prefix,
+            "sort_keys",
+            "sort.keys",
+            $self.sort_keys,
+            nested.keys,
+        )?;
+        let sort_tables = resolve_sort_alias(
+            $source,
+            $prefix,
+            "sort_tables",
+            "sort.tables",
+            $self.sort_tables,
+            nested.tables,
+        )?;
+        let sort_arrays = resolve_sort_alias(
+            $source,
+            $prefix,
+            "sort_arrays",
+            "sort.arrays",
+            $self.sort_arrays,
+            nested.arrays,
+        )?;
+        let sort_inline_tables = resolve_sort_alias(
+            $source,
+            $prefix,
+            "sort_inline_tables",
+            "sort.inline_tables",
+            $self.sort_inline_tables,
+            nested.inline_tables,
+        )?;
+        let sort_method = resolve_sort_alias(
+            $source,
+            $prefix,
+            "sort_method",
+            "sort.method",
+            $self.sort_method,
+            nested.method,
+        )?;
+        let sort_array_of_tables = match nested.array_of_tables {
             Some(raw_rules) => {
                 let mut rules = Vec::with_capacity(raw_rules.len());
                 for raw_rule in raw_rules {
@@ -1851,11 +1999,11 @@ macro_rules! raw_config_into_partial {
             allowed_blank_lines: $self.allowed_blank_lines,
             align_entries: $self.align_entries,
             align_comments: $self.align_comments,
-            sort_keys: $self.sort_keys,
-            sort_tables: $self.sort_tables,
-            sort_arrays: $self.sort_arrays,
-            sort_inline_tables: $self.sort_inline_tables,
-            sort_method: $self.sort_method,
+            sort_keys,
+            sort_tables,
+            sort_arrays,
+            sort_inline_tables,
+            sort_method,
             trim_trailing_whitespace: $self.trim_trailing_whitespace,
             quote_keys,
             quote_style,
@@ -2393,6 +2541,10 @@ mod tests {
             one_of_consts(&props["sort_method"]),
             vec!["lexicographic", "version_sort"]
         );
+        assert_eq!(
+            one_of_consts(&props["sort"]["properties"]["method"]),
+            vec!["lexicographic", "version_sort"]
+        );
 
         // [quote]
         let quote = &props["quote"];
@@ -2413,6 +2565,26 @@ mod tests {
         let sort = &props["sort"];
         assert_eq!(sort["additionalProperties"], json!(false));
         assert!(sort.get("required").is_none());
+        assert_eq!(
+            sort["properties"]["keys"]["default"],
+            json!(defaults.sort_keys)
+        );
+        assert_eq!(
+            sort["properties"]["tables"]["default"],
+            json!(defaults.sort_tables)
+        );
+        assert_eq!(
+            sort["properties"]["arrays"]["default"],
+            json!(defaults.sort_arrays)
+        );
+        assert_eq!(
+            sort["properties"]["inline_tables"]["default"],
+            json!(defaults.sort_inline_tables)
+        );
+        assert_eq!(
+            sort["properties"]["method"]["default"],
+            json!("lexicographic")
+        );
         let aot_array = &sort["properties"]["array_of_tables"];
         assert_eq!(aot_array["default"], json!([]));
         let rule = &aot_array["items"];

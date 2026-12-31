@@ -216,11 +216,16 @@ fn collect_table_snapshots(
 
                     if let Some(matched) = rules.iter().find(|r| match_path(&r.segments, path)) {
                         let order = aot_dir.array_tables_order.unwrap_or(matched.rule.order);
-                        let method = cli
-                            .sort_method
-                            .or(aot_dir.sort_method)
-                            .or(matched.rule.method)
-                            .unwrap_or(config.sort_method);
+                        let method = if directives
+                            .option_disabled(&scope_path, FormatterOption::SortMethod)
+                        {
+                            matched.rule.method.unwrap_or(config.sort_method)
+                        } else {
+                            cli.sort_method
+                                .or(aot_dir.sort_method)
+                                .or(matched.rule.method)
+                                .unwrap_or(config.sort_method)
+                        };
                         let keys = aot
                             .iter()
                             .map(|elem| extract_sort_key(elem, &matched.rule.by))
@@ -233,10 +238,15 @@ fn collect_table_snapshots(
                             fixed_slots: fixed_slots.clone(),
                         });
                     } else if let Some(order) = aot_dir.array_tables_order {
-                        let method = cli
-                            .sort_method
-                            .or(aot_dir.sort_method)
-                            .unwrap_or(config.sort_method);
+                        let method = if directives
+                            .option_disabled(&scope_path, FormatterOption::SortMethod)
+                        {
+                            config.sort_method
+                        } else {
+                            cli.sort_method
+                                .or(aot_dir.sort_method)
+                                .unwrap_or(config.sort_method)
+                        };
                         let keys = aot
                             .iter()
                             .map(|elem| extract_sort_key(elem, &ArraySortBy::FirstKey))

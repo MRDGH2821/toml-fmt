@@ -9,6 +9,7 @@ title: CLI Reference
 toml-fmt [OPTIONS] [PATH]...
 toml-fmt completion <SHELL> [--install] [--force]
 toml-fmt init [--force] [-o PATH]
+toml-fmt migrate [--write] [--config PATH] [--xdg]
 toml-fmt help [SUBCOMMAND]
 ```
 
@@ -47,10 +48,10 @@ For the complete flag-and-choice reference generated directly from
 Value-taking boolean formatting flags use `require_equals` with
 `default_missing = "true"`:
 
-- `--sort-keys` sets `sort_keys` to `true`.
-- `--sort-keys=true` sets `sort_keys` to `true`.
-- `--sort-keys=false` sets `sort_keys` to `false`.
-- `--sort-keys config.toml` sets `sort_keys` to `true` and treats `config.toml`
+- `--sort-keys` sets `sort.keys` to `true`.
+- `--sort-keys=true` sets `sort.keys` to `true`.
+- `--sort-keys=false` sets `sort.keys` to `false`.
+- `--sort-keys config.toml` sets `sort.keys` to `true` and treats `config.toml`
   as an input path.
 
 Presence-only switches such as `--in-place`, `--check`, `--diff`, `--install`,
@@ -114,11 +115,11 @@ part of the key name.
 
 | Flag                            | Values                          | Default         | Config key           |
 | ------------------------------- | ------------------------------- | --------------- | -------------------- |
-| `--sort-keys[=<BOOL>]`          | `true`, `false`                 | `false`         | `sort_keys`          |
-| `--sort-tables[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort_tables`        |
-| `--sort-arrays[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort_arrays`        |
-| `--sort-inline-tables[=<BOOL>]` | `true`, `false`                 | `false`         | `sort_inline_tables` |
-| `--sort-method <VALUE>`         | `lexicographic`, `version_sort` | `lexicographic` | `sort_method`        |
+| `--sort-keys[=<BOOL>]`          | `true`, `false`                 | `false`         | `sort.keys`          |
+| `--sort-tables[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort.tables`        |
+| `--sort-arrays[=<BOOL>]`        | `true`, `false`                 | `false`         | `sort.arrays`        |
+| `--sort-inline-tables[=<BOOL>]` | `true`, `false`                 | `false`         | `sort.inline_tables` |
+| `--sort-method <VALUE>`         | `lexicographic`, `version_sort` | `lexicographic` | `sort.method`        |
 | `--quote-keys <VALUE>`          | `preserve`, `remove`            | `preserve`      | `quote.keys`         |
 | `--quote-style <VALUE>`         | `preserve`, `double`, `single`  | `preserve`      | `quote.style`        |
 
@@ -180,6 +181,25 @@ created automatically.
   `--check`, `--diff`), or `--config` exits `2`. Unknown flags and extra
   positional arguments also exit `2`.
 - To format a literal file named `init`, pass `./init` or `-- init`.
+
+## Migrate flat sort keys (`toml-fmt migrate`)
+
+```sh
+toml-fmt migrate [--write] [--config PATH] [--xdg]
+```
+
+`toml-fmt migrate` rewrites config files only. It moves flat `sort_keys`,
+`sort_tables`, `sort_arrays`, `sort_inline_tables`, and `sort_method` into
+`[sort]`, `[default.sort]`, or `[override."...".sort]`. The default is a
+dry-run that prints the planned moves. `--write` applies them. If a table
+already sets both the flat key and the nested key, migrate reports the
+conflict and does not write. It does not edit `# toml-fmt:` lines in
+formatted TOML files.
+
+Without `--config` or `--xdg`, migrate uses the project config discovered
+from the current directory (`.config/toml-fmt.toml`, otherwise
+`toml-fmt.toml`). `--config PATH` migrates that file. `--xdg` migrates the
+XDG user config.
 
 ## Directory discovery and multi-file behavior
 

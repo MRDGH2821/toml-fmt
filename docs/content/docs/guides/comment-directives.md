@@ -12,7 +12,7 @@ Place `# toml-fmt:` in the leading comment block, separated from the first
 TOML content by at least one blank line:
 
 ```toml
-# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.inline_tables = true, sort_method = "version_sort"
+# toml-fmt: expand.table_depth = 1, collapse.table_depth = 1, expand.inline_tables = true, sort.method = "version_sort"
 
 [package]
 name = "demo"
@@ -85,7 +85,7 @@ the Disable Mask.
 To disable only selected formatter options for a file:
 
 ```toml
-# toml-fmt: disable-file = ["sort_keys", "quote.style"]
+# toml-fmt: disable-file = ["sort.keys", "quote.style"]
 
 z = 1
 a = 2

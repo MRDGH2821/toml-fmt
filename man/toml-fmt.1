@@ -135,6 +135,9 @@ Generate or install shell completion scripts.
 .TP
 \fBinit\fR
 Write a commented\-out starter configuration file.
+.TP
+\fBmigrate\fR
+Rewrite flat sort_* config keys into nested [sort] tables.
 .SH "TOML-FMT COMPLETION"
 Generate or install shell completion scripts.
 .PP
@@ -171,6 +174,25 @@ Overwrite an existing target file.
 .TP
 \fB\-o, \-\-output\fR \fI<PATH>\fR
 Destination path (use `\-` to write the starter config to stdout).
+.TP
+\fB\-h, \-\-help\fR
+Print help
+.SH "TOML-FMT MIGRATE"
+Rewrite flat sort_* config keys into nested [sort] tables.
+.PP
+\fBUsage:\fR toml\-fmt migrate [OPTIONS]
+.PP
+\fBOptions:\fR
+.PP
+.TP
+\fB\-\-write\fR
+Apply the rewrite. Without this flag, migrate only prints planned changes.
+.TP
+\fB\-\-config\fR \fI<PATH>\fR
+Migrate this config file instead of the discovered project config.
+.TP
+\fB\-\-xdg\fR
+Migrate the XDG user config instead of the project config.
 .TP
 \fB\-h, \-\-help\fR
 Print help

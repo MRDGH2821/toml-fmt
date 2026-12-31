@@ -11,11 +11,12 @@ Sort Rules, and `[quote]` options.
 Turn on only the sorting passes you want in `.config/toml-fmt.toml`:
 
 ```toml
-sort_keys = true
-sort_tables = true
-sort_arrays = true
-sort_inline_tables = true
-sort_method = "version_sort" # or "lexicographic" (default)
+[sort]
+keys = true
+tables = true
+arrays = true
+inline_tables = true
+method = "version_sort" # or "lexicographic" (default)
 ```
 
 Use `version_sort` when sorting identifiers with numbers, version operators,
@@ -39,7 +40,7 @@ Add one or more `[[sort.array_of_tables]]` Array-of-Tables Sort Rules to
 path = "$.dependencies"
 by = "first_key"       # default; or an explicit key name
 order = "ascending"    # default; or "descending"
-method = "version_sort" # optional; inherits global sort_method
+method = "version_sort" # optional; inherits sort.method
 ```
 
 Key behaviors:

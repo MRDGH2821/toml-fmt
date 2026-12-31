@@ -1,6 +1,7 @@
 mod atomic;
 mod diff;
 mod init;
+mod migrate;
 mod walk;
 
 use std::ffi::{OsStr, OsString};
@@ -139,6 +140,8 @@ enum Commands {
     Completion(Completion),
     /// Write a commented-out starter configuration file.
     Init(InitArgs),
+    /// Rewrite flat sort_* config keys into nested [sort] tables.
+    Migrate(MigrateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -150,6 +153,21 @@ struct InitArgs {
     /// Destination path (use `-` to write the starter config to stdout).
     #[usage(short = 'o', long, value_name = "PATH")]
     output: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+struct MigrateArgs {
+    /// Apply the rewrite. Without this flag, migrate only prints planned changes.
+    #[usage(long)]
+    write: bool,
+
+    /// Migrate this config file instead of the discovered project config.
+    #[usage(long, value_name = "PATH")]
+    config: Option<PathBuf>,
+
+    /// Migrate the XDG user config instead of the project config.
+    #[usage(long)]
+    xdg: bool,
 }
 
 #[derive(Debug, UsageCli)]
@@ -173,6 +191,7 @@ Examples:
   toml-fmt --toml-version v1.0.0 config.toml
   toml-fmt completion zsh
   toml-fmt init
+  toml-fmt migrate
   toml-fmt -- -dash-prefixed.toml"
 )]
 struct Cli {
@@ -565,6 +584,26 @@ fn main() -> ExitCode {
                         return ExitCode::from(EXIT_SUCCESS);
                     }
                     Ok(None) => return ExitCode::from(EXIT_SUCCESS),
+                    Err(err) => {
+                        write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
+                        return ExitCode::from(EXIT_IO_OR_PARSE);
+                    }
+                }
+            }
+            Commands::Migrate(args) => {
+                if args.config.is_some() && args.xdg {
+                    write_stderr_prefix(
+                        stderr_color,
+                        ANSI_BOLD_RED,
+                        "cannot use --config and --xdg together",
+                    );
+                    return ExitCode::from(EXIT_USAGE);
+                }
+                let result =
+                    migrate::run(args.write, args.config.as_deref(), args.xdg, &mut stdout);
+                drop(stdout);
+                match result {
+                    Ok(()) => return ExitCode::from(EXIT_SUCCESS),
                     Err(err) => {
                         write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
                         return ExitCode::from(EXIT_IO_OR_PARSE);

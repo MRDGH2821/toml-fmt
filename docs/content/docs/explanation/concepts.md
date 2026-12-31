@@ -97,10 +97,10 @@ For each input, `toml-fmt` runs these passes in order:
 
 ## `version_sort` vs `lexicographic`
 
-By default, `sort_method = "lexicographic"` compares strings in case-sensitive
+By default, `sort.method = "lexicographic"` compares strings in case-sensitive
 Unicode code-point order (`"item10"` before `"item2"`).
 
-Setting `sort_method = "version_sort"` uses the `tombi` / Rust Style Guide
+Setting `sort.method = "version_sort"` uses the `tombi` / Rust Style Guide
 chunk comparison:
 
 1. Version operators (`===`, `>=`, `<=`, `==`, `!=`, `~=`, `~>`, `>`, `<`,

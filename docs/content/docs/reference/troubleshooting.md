@@ -90,7 +90,7 @@ default `--toml-version v1.1.0`.
   — Add at least one `key = value` pair or remove the line.
 - `invalid directive syntax` / `unknown directive key`
   — Format the body as a TOML inline table without outer braces (for example,
-  `# toml-fmt: quote.keys = "remove", sort_method = "version_sort"`). Check
+  `# toml-fmt: quote.keys = "remove", sort.method = "version_sort"`). Check
   supported keys in the
   [Comment Directives reference](/toml-fmt/reference/comment-directives/).
 
