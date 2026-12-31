@@ -4,7 +4,9 @@ title: Configuration examples
 ---
 
 Each page shows the config snippet, **Before** input, and **After** output from
-the current `toml-fmt` binary. Open a key from the
+the current `toml-fmt` binary. When Markdown cannot store a tab, trailing space,
+CRLF line ending, or missing final newline, the page marks or notes that byte.
+Open a key from the
 [Configuration Reference](/toml-fmt/reference/configuration/).
 
 ## `[default]` versus bare shorthand
