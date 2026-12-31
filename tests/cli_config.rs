@@ -369,6 +369,14 @@ fn cli_toml_version_from_config_is_not_masked_by_default() {
         stderr.starts_with("toml-fmt:") && stderr.contains("v1.0.0"),
         "expected v1.0.0 error, got: {stderr:?}"
     );
+
+    let ok = run_stdin_isolated(xdg.path(), dir.path(), &[], "x = { a = [\n  1\n] }\n");
+    assert_eq!(
+        ok.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
 }
 
 #[test]

@@ -48,18 +48,42 @@ fn rejects_v1_1_syntax_when_toml_version_is_v1_0_0() {
 
     let cases = [
         ("multiline inline table", "inline = {\n  a = 1\n}\n"),
+        (
+            "newline in inline table after multiline array",
+            "inline = { a = [\n  1\n],\n  b = 2 }\n",
+        ),
+        (
+            "multiline inline table inside multiline array",
+            "outer = { a = [\n  {\n    b = 1\n  }\n] }\n",
+        ),
         ("trailing comma in inline table", "inline = { a = 1, }\n"),
+        (
+            "trailing comma after multiline array in inline table",
+            "inline = { a = [\n  1,\n], }\n",
+        ),
+        (
+            "trailing comma in nested inline table inside multiline array",
+            "outer = { a = [\n  { b = 1, }\n] }\n",
+        ),
         (
             "trailing comma with comment in inline table",
             "inline = { a = 1, # ok\n}\n",
         ),
         ("escape \\e in basic string", "s = \"\\e\"\n"),
+        (
+            "escape \\e inside multiline array in inline table",
+            "x = { a = [\n  \"\\e\"\n] }\n",
+        ),
         ("escape \\xHH in basic string", "s = \"\\x41\"\n"),
         (
             "escape \\e in multiline basic string",
             "s = \"\"\"\\e\"\"\"\n",
         ),
         ("time without seconds", "t = 07:32\n"),
+        (
+            "time without seconds inside multiline array in inline table",
+            "x = { a = [\n  07:32\n] }\n",
+        ),
         (
             "offset datetime without seconds",
             "dt = 1979-05-27T07:32Z\n",
@@ -75,6 +99,18 @@ fn rejects_v1_1_syntax_when_toml_version_is_v1_0_0() {
             "expected v1.0.0 mention for {name}, got: {err}"
         );
     }
+
+    let err = format(
+        "inline = { a = [\n  1\n],\n  b = 2 }\n",
+        &config,
+        &FileContext::default(),
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("multiline inline tables are not allowed in TOML v1.0.0"),
+        "unexpected error: {err}"
+    );
 }
 
 #[test]
@@ -100,6 +136,45 @@ date = 1979-05-27
 
     let output = fmt_with(input, &config);
     assert_eq!(output, input);
+}
+
+#[test]
+fn accepts_v1_0_0_multiline_arrays_inside_inline_tables() {
+    let config = Config {
+        toml_version: TomlVersion::V1_0_0,
+        ..Config::default()
+    };
+    let cases = [
+        ("minimal", "x = { a = [\n  1\n] }\n"),
+        (
+            "zensical nav",
+            "nav = [\n  { Home = \"index.md\" },\n  { Tutorials = [\n    { \"Create Your First Project\" = \"tutorials/first-project.md\" },\n    { \"Use the Agent Plugin\" = \"tutorials/using-agent-plugin.md\" }\n  ] }\n]\n",
+        ),
+        (
+            "nested arrays",
+            "x = { a = [\n  [\n    1,\n    2,\n  ],\n] }\n",
+        ),
+        (
+            "inline table inside array inside inline table",
+            "x = { a = [\n  { b = [\n    1,\n    2,\n  ] },\n] }\n",
+        ),
+        (
+            "comments strings escapes and delimiters",
+            "x = { a = [\n  # comment with ] } , { [\n  \"basic ] } , \\\" #\\\\\",\n  'literal ] } , { [ #',\n  \"\"\"\n  multiline ] } , { [\n  \"\"\",\n  '''\n  ml literal ] } , { [\n  ''',\n  { k = \"v, }\" }, # trailing ] } {\n] }\n",
+        ),
+        (
+            "sibling inline table after multiline array",
+            "x = { a = [\n  1,\n], b = { c = [\n  2,\n] } }\n",
+        ),
+    ];
+
+    for (name, input) in cases {
+        let once = format(input, &config, &FileContext::default())
+            .unwrap_or_else(|err| panic!("expected v1.0.0 accept for {name}, got: {err}"));
+        let twice = format(&once, &config, &FileContext::default())
+            .unwrap_or_else(|err| panic!("output for {name} was not valid v1.0.0: {err}\n{once}"));
+        assert_eq!(once, twice, "not idempotent for {name}");
+    }
 }
 
 #[test]

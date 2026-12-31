@@ -565,6 +565,7 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
         return;
     }
 
+    let outer_decor = arr.decor().clone();
     let had_trailing_comma = arr.trailing_comma();
     let raw_trailing = arr.trailing().as_str().unwrap_or("").to_owned();
     let mut comments = extract_array_comments(arr, &raw_trailing);
@@ -604,6 +605,7 @@ fn sort_array(arr: &mut Array, method: SortMethod) {
         has_comments,
         had_trailing_comma,
     ));
+    *sorted.decor_mut() = outer_decor;
 
     *arr = sorted;
 }
@@ -613,6 +615,7 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
         return;
     }
 
+    let outer_decor = tbl.decor().clone();
     let had_trailing_comma = tbl.trailing_comma();
     let raw_trailing = tbl.trailing().as_str().unwrap_or("").to_owned();
 
@@ -690,6 +693,7 @@ fn sort_inline_table(tbl: &mut InlineTable, order: SortOrder, method: SortMethod
         has_comments,
         had_trailing_comma,
     ));
+    *sorted.decor_mut() = outer_decor;
 
     *tbl = sorted;
 }
