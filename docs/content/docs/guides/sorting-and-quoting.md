@@ -17,7 +17,12 @@ tables = true
 arrays = true
 inline_tables = true
 method = "version_sort" # or "lexicographic" (default)
+table_keys_order = "schema" # optional; pyproject.toml and Cargo.toml
 ```
+
+`table_keys_order = "schema"` uses Schema Order for files named
+`pyproject.toml` or `Cargo.toml`. Other files and stdin fall back to
+`sort.method`. Schema Order does not turn sorting on by itself.
 
 Use `version_sort` when sorting identifiers with numbers, version operators,
 or `_`/`-` separators (for example, `item2` before `item10`). See

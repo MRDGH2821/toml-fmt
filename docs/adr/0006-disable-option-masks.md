@@ -23,7 +23,8 @@ still reshape. Other formatter options still run.
 Validation still runs: TOML syntax, Comment Directive syntax, and the requested
 `toml_version` are checked. `toml_version` is validation-only and is not accepted in a mask.
 Mask names for sort options are `sort.keys`, `sort.tables`, `sort.arrays`,
-`sort.inline_tables`, and `sort.method`; see
+`sort.inline_tables`, `sort.method`, `sort.table_keys_order`, and
+`sort.array_tables_order`; see
 [ADR 0008](./0008-nested-sort-config.md). `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` are
 file-level passes and are rejected as individual entries inside node-level
 `disable`.

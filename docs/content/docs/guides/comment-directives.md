@@ -58,7 +58,7 @@ Attach an ordinary `# toml-fmt:` formatting directive directly above a table
 header or key-value entry:
 
 ```toml
-# toml-fmt: table_keys_order = "descending"
+# toml-fmt: sort.table_keys_order = "descending"
 [features]
 alpha = []
 zeta = []

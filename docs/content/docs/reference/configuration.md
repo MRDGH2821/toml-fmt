@@ -169,18 +169,19 @@ These keys live under `[sort]`, `[default.sort]`, and
 `[override."...".sort]`. Bare `[sort]` is shorthand for `[default.sort]`
 when `[default]` is absent.
 
-| Key                  | Type    | Default           | Valid values / constraints                                  |
-| -------------------- | ------- | ----------------- | ----------------------------------------------------------- |
-| `sort.keys`          | boolean | `false`           | Sort keys inside tables.                                    |
-| `sort.tables`        | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name.       |
-| `sort.arrays`        | boolean | `false`           | Sort elements inside arrays.                                |
-| `sort.inline_tables` | boolean | `false`           | Sort keys inside inline tables.                             |
-| `sort.method`        | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                         |
-| `sort_keys`          | boolean | `false`           | Deprecated alias for `sort.keys` (warns in 0.3.0).          |
-| `sort_tables`        | boolean | `false`           | Deprecated alias for `sort.tables` (warns in 0.3.0).        |
-| `sort_arrays`        | boolean | `false`           | Deprecated alias for `sort.arrays` (warns in 0.3.0).        |
-| `sort_inline_tables` | boolean | `false`           | Deprecated alias for `sort.inline_tables` (warns in 0.3.0). |
-| `sort_method`        | string  | `"lexicographic"` | Deprecated alias for `sort.method` (warns in 0.3.0).        |
+| Key                     | Type    | Default           | Valid values / constraints                                                                                                                                                                                           |
+| ----------------------- | ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sort.keys`             | boolean | `false`           | Sort keys inside tables.                                                                                                                                                                                             |
+| `sort.tables`           | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name, using `sort.table_keys_order` and `sort.method`.                                                                                                               |
+| `sort.arrays`           | boolean | `false`           | Sort elements inside arrays.                                                                                                                                                                                         |
+| `sort.inline_tables`    | boolean | `false`           | Sort keys inside inline tables.                                                                                                                                                                                      |
+| `sort.method`           | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                                                                                                                                                                                  |
+| `sort.table_keys_order` | string  | `"ascending"`     | `"ascending"`, `"descending"`, `"schema"`. Chooses order only; does not enable sorting. `schema` uses built-in Schema Order for `pyproject.toml` and `Cargo.toml`; other names and stdin fall back to `sort.method`. |
+| `sort_keys`             | boolean | `false`           | Deprecated alias for `sort.keys` (warns in 0.3.0).                                                                                                                                                                   |
+| `sort_tables`           | boolean | `false`           | Deprecated alias for `sort.tables` (warns in 0.3.0).                                                                                                                                                                 |
+| `sort_arrays`           | boolean | `false`           | Deprecated alias for `sort.arrays` (warns in 0.3.0).                                                                                                                                                                 |
+| `sort_inline_tables`    | boolean | `false`           | Deprecated alias for `sort.inline_tables` (warns in 0.3.0).                                                                                                                                                          |
+| `sort_method`           | string  | `"lexicographic"` | Deprecated alias for `sort.method` (warns in 0.3.0).                                                                                                                                                                 |
 
 In 0.3.0, flat `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`,
 and `sort_method` still parse in those same tables and warn on stderr. Setting
