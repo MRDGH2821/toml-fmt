@@ -117,6 +117,30 @@ fn toml_version_v1_0_0_rejects_v1_1_syntax() {
 }
 
 #[test]
+fn toml_version_v1_0_0_accepts_multiline_array_inside_inline_table() {
+    let input = "x = { a = [\n  1\n] }\n";
+    let out = run_with_stdin(&["--toml-version", "v1.0.0"], input);
+
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stderr.is_empty());
+    let formatted = String::from_utf8(out.stdout).unwrap();
+    assert!(formatted.contains("1"));
+    let second = run_with_stdin(&["--toml-version", "v1.0.0"], &formatted);
+    assert_eq!(
+        second.status.code(),
+        Some(0),
+        "output must remain valid v1.0.0; stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    assert_eq!(String::from_utf8(second.stdout).unwrap(), formatted);
+}
+
+#[test]
 fn cli_usage_errors_exit_2_with_prefixed_stderr() {
     for args in [&["--unknown-flag"][..], &["--toml-version", "v9.9.9"][..]] {
         let out = run_args(args);
