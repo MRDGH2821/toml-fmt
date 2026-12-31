@@ -111,9 +111,12 @@ Write a commented-out starter configuration file.
 
 ## `toml-fmt migrate`
 
-- **Usage:** `toml-fmt migrate [FLAGS]`
+- **Usage:** `toml-fmt migrate [FLAGS] [PATH]…`
 
-Rewrite flat sort_* config keys into nested [sort] tables.
+Rewrite flat sort_* config keys and deprecated directive names.
+
+### Arguments
+- **`[PATH]…`** — TOML files or directories whose deprecated directive and mask names should be rewritten.
 
 ### Flags
 - **`--write`** — Apply the rewrite. Without this flag, migrate only prints planned changes.

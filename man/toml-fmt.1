@@ -143,7 +143,7 @@ Generate or install shell completion scripts.
 Write a commented\-out starter configuration file.
 .TP
 \fBmigrate\fR
-Rewrite flat sort_* config keys into nested [sort] tables.
+Rewrite flat sort_* config keys and deprecated directive names.
 .SH "TOML-FMT COMPLETION"
 Generate or install shell completion scripts.
 .PP
@@ -184,9 +184,9 @@ Destination path (use `\-` to write the starter config to stdout).
 \fB\-h, \-\-help\fR
 Print help
 .SH "TOML-FMT MIGRATE"
-Rewrite flat sort_* config keys into nested [sort] tables.
+Rewrite flat sort_* config keys and deprecated directive names.
 .PP
-\fBUsage:\fR toml\-fmt migrate [OPTIONS]
+\fBUsage:\fR toml\-fmt migrate [OPTIONS] [<PATH>] ...
 .PP
 \fBOptions:\fR
 .PP
@@ -202,3 +202,8 @@ Migrate the XDG user config instead of the project config.
 .TP
 \fB\-h, \-\-help\fR
 Print help
+\fBArguments:\fR
+.PP
+.TP
+\fB<PATH>\fR
+TOML files or directories whose deprecated directive and mask names should be rewritten.

@@ -178,7 +178,7 @@ enum Commands {
     Completion(Completion),
     /// Write a commented-out starter configuration file.
     Init(InitArgs),
-    /// Rewrite flat sort_* config keys into nested [sort] tables.
+    /// Rewrite flat sort_* config keys and deprecated directive names.
     Migrate(MigrateArgs),
 }
 
@@ -206,6 +206,10 @@ struct MigrateArgs {
     /// Migrate the XDG user config instead of the project config.
     #[usage(long)]
     xdg: bool,
+
+    /// TOML files or directories whose deprecated directive and mask names should be rewritten.
+    #[usage(value_name = "PATH")]
+    paths: Vec<PathBuf>,
 }
 
 #[derive(Debug, UsageCli)]
@@ -230,6 +234,7 @@ Examples:
   toml-fmt completion zsh
   toml-fmt init
   toml-fmt migrate
+  toml-fmt migrate pyproject.toml
   toml-fmt -- -dash-prefixed.toml"
 )]
 struct Cli {
@@ -647,11 +652,20 @@ fn main() -> ExitCode {
                     );
                     return ExitCode::from(EXIT_USAGE);
                 }
-                let result =
-                    migrate::run(args.write, args.config.as_deref(), args.xdg, &mut stdout);
+                let result = migrate::run(
+                    args.write,
+                    args.config.as_deref(),
+                    args.xdg,
+                    &args.paths,
+                    &mut stdout,
+                );
                 drop(stdout);
                 match result {
                     Ok(()) => return ExitCode::from(EXIT_SUCCESS),
+                    Err(err) if err.contains("does not read stdin") => {
+                        write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
+                        return ExitCode::from(EXIT_USAGE);
+                    }
                     Err(err) => {
                         write_stderr_prefix(stderr_color, ANSI_BOLD_RED, &err);
                         return ExitCode::from(EXIT_IO_OR_PARSE);

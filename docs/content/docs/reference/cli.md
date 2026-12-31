@@ -9,7 +9,7 @@ title: CLI Reference
 toml-fmt [OPTIONS] [PATH]...
 toml-fmt completion <SHELL> [--install] [--force]
 toml-fmt init [--force] [-o PATH]
-toml-fmt migrate [--write] [--config PATH] [--xdg]
+toml-fmt migrate [--write] [--config PATH] [--xdg] [PATH]...
 toml-fmt help [SUBCOMMAND]
 ```
 
@@ -189,22 +189,32 @@ created automatically.
   positional arguments also exit `2`.
 - To format a literal file named `init`, pass `./init` or `-- init`.
 
-## Migrate flat sort keys (`toml-fmt migrate`)
+## Migrate sort keys and directives (`toml-fmt migrate`)
 
 ```sh
-toml-fmt migrate [--write] [--config PATH] [--xdg]
+toml-fmt migrate [--write] [--config PATH] [--xdg] [PATH]...
 ```
 
-`toml-fmt migrate` rewrites config files only. It moves flat `sort_keys`,
-`sort_tables`, `sort_arrays`, `sort_inline_tables`, and `sort_method` into
-`[sort]`, `[default.sort]`, or `[override."...".sort]`. The default is a
-dry-run that prints the planned moves. `--write` applies them. If a table
-already sets both the flat key and the nested key, migrate reports the
-conflict and does not write. It does not edit `# toml-fmt:` lines in
-formatted TOML files.
+With no `PATH` arguments, `toml-fmt migrate` rewrites the selected config
+file. It moves flat `sort_keys`, `sort_tables`, `sort_arrays`,
+`sort_inline_tables`, and `sort_method` into `[sort]`, `[default.sort]`, or
+`[override."...".sort]`.
 
-Without `--config` or `--xdg`, migrate uses the project config discovered
-from the current directory (`.config/toml-fmt.toml`, otherwise
+With `PATH` arguments, migrate rewrites deprecated Comment Directive and
+Disable Mask names in those TOML files and directories: `sort_keys`,
+`sort_tables`, `sort_arrays`, `sort_inline_tables`, `sort_method`,
+`table_keys_order`, and `array_tables_order`. It writes the dotted form and
+does not format the files. `--config` or `--xdg` may be combined with paths.
+A directory walk skips `.git`, non-`.toml` files, and files matched by
+`ignore_files`. An explicit file path is still rewritten.
+
+The default is a dry-run that prints the planned changes. `--write` applies
+them. If a table or file already sets both an old name and the matching new
+name, migrate reports the conflict and does not write that file. `migrate -`
+exits `2`.
+
+Without `--config` or `--xdg`, config migrate uses the project config
+discovered from the current directory (`.config/toml-fmt.toml`, otherwise
 `toml-fmt.toml`). `--config PATH` migrates that file. `--xdg` migrates the
 XDG user config.
 

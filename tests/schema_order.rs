@@ -1,5 +1,7 @@
 mod common;
 
+use std::fs;
+
 use common::{
     TempDir, assert_err_exit, assert_ok_stdout, cmd_isolated, run_isolated, run_stdin_isolated,
 };
@@ -550,4 +552,87 @@ name = \"demo\"
 requires = []
 ",
     );
+}
+
+#[test]
+fn migrate_leaves_nested_sort_order_directives() {
+    let dir = TempDir::new("toml-fmt-schema", "migrate-nested");
+    let xdg = TempDir::new("toml-fmt-schema", "migrate-nested-xdg");
+    let input = "\
+# toml-fmt: sort = { table_keys_order = \"schema\", array_tables_order = \"descending\" }
+
+name = \"demo\"
+";
+    let path = dir.write("pyproject.toml", input);
+    let written = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["migrate", "--write", "pyproject.toml"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        written.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), input);
+}
+
+#[test]
+fn migrate_rewrites_directives_and_rejects_stdin() {
+    let dir = TempDir::new("toml-fmt-schema", "migrate-path");
+    let xdg = TempDir::new("toml-fmt-schema", "migrate-path-xdg");
+    let path = dir.write(
+        "pyproject.toml",
+        "# toml-fmt: table_keys_order = \"ascending\"\n# toml-fmt: sort_keys = true\n\nname = \"demo\"\n",
+    );
+    let dry = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["migrate", "pyproject.toml"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        dry.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    let dry_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&dry.stdout),
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    assert!(dry_text.contains("table_keys_order"), "{dry_text}");
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("table_keys_order")
+    );
+
+    let written = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["migrate", "--write", "pyproject.toml"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        written.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    let migrated = fs::read_to_string(&path).unwrap();
+    assert!(migrated.contains("sort.table_keys_order"), "{migrated}");
+    assert!(migrated.contains("sort.keys"), "{migrated}");
+    assert!(
+        !migrated.contains("toml-fmt: table_keys_order"),
+        "{migrated}"
+    );
+    assert!(!migrated.contains("toml-fmt: sort_keys"), "{migrated}");
+
+    let stdin = cmd_isolated(xdg.path())
+        .current_dir(dir.path())
+        .args(["migrate", "-"])
+        .output()
+        .unwrap();
+    assert_err_exit(&stdin, 2, Some("stdin"));
 }
