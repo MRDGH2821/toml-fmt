@@ -49,6 +49,59 @@ c = 3
 }
 
 #[test]
+fn sort_inline_tables_preserves_outer_comments_and_keeps_array_multiline() {
+    let cfg = Config {
+        sort_inline_tables: true,
+        ..Config::default()
+    };
+
+    // Comment before a 2-key inline table inside an array (already sorted and unsorted).
+    for input in [
+        "a = [\n  # comment\n  { a = \"1\", b = \"2\" }\n]\n",
+        "a = [\n  # comment\n  { b = \"2\", a = \"1\" }\n]\n",
+    ] {
+        let expected = "a = [\n  # comment\n  { a = \"1\", b = \"2\" },\n]\n";
+        let out = fmt_with(input, &cfg);
+        assert_eq!(out, expected);
+        assert_eq!(fmt_with(&out, &cfg), expected);
+    }
+
+    // Trailing comment after a top-level inline table.
+    let top = "a = { b = 2, a = 1 } # after\n";
+    let top_expected = "a = { a = 1, b = 2 } # after\n";
+    let top_out = fmt_with(top, &cfg);
+    assert_eq!(top_out, top_expected);
+    assert_eq!(fmt_with(&top_out, &cfg), top_expected);
+
+    // Outer and inner comments together on an inline table inside an array.
+    let inner = "\
+a = [
+  # outer note
+  {
+    # about b
+    b = 2, # inline b
+    # about a
+    a = 1, # inline a
+  }, # outer after
+]
+";
+    let inner_expected = "\
+a = [
+  # outer note
+  {
+    # about a
+    a = 1, # inline a
+    # about b
+    b = 2, # inline b
+  }, # outer after
+]
+";
+    let inner_out = fmt_with(inner, &cfg);
+    assert_eq!(inner_out, inner_expected);
+    assert_eq!(fmt_with(&inner_out, &cfg), inner_expected);
+}
+
+#[test]
 fn sort_keys_version_sort_orders_numeric_leading_zeros_operators_and_case() {
     let vs_cfg = Config {
         sort_keys: true,
