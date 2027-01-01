@@ -506,6 +506,24 @@ After:
 "a" = 1
 ```
 
+#### `disable-file = ["all"]` (leading block, no blank line required)
+
+Before:
+
+```toml
+# toml-fmt: disable-file = ["all"]
+"b"=2
+"a"=1
+```
+
+After:
+
+```toml
+# toml-fmt: disable-file = ["all"]
+"b"=2
+"a"=1
+```
+
 #### `disable-file = []` (disable nothing)
 
 Before:
@@ -568,6 +586,34 @@ After:
 a = 2
 # toml-fmt: disable = []
 b = 1
+```
+
+#### `disable = ["all"]` on an `[[...]]` element (element scope, not group scope)
+
+Before:
+
+```toml
+[[tools]]
+"b" = 2
+"a" = 1
+
+# toml-fmt: disable = ["all"]
+[[tools]]
+"b" = 4
+"a" = 3
+```
+
+After:
+
+```toml
+[[tools]]
+a = 1
+b = 2
+
+# toml-fmt: disable = ["all"]
+[[tools]]
+"b" = 4
+"a" = 3
 ```
 
 ## Override directives from the CLI
