@@ -69,3 +69,78 @@ name = "demo"
 
 [package.metadata]
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+empty_tables = true
+```
+
+**Before**
+
+```toml
+# toml-fmt: collapse.empty_tables = false
+
+[package]
+name = "demo"
+
+[package.metadata]
+```
+
+**After**
+
+```toml
+# toml-fmt: collapse.empty_tables = false
+
+[package]
+name = "demo"
+
+[package.metadata]
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+empty_tables = true
+```
+
+**Before**
+
+```toml
+[first]
+name = "a"
+
+[first.metadata]
+
+# toml-fmt: collapse.empty_tables = false
+[second]
+name = "b"
+
+[second.metadata]
+```
+
+**After**
+
+```toml
+[first]
+name = "a"
+metadata = {}
+
+# toml-fmt: collapse.empty_tables = false
+[second]
+name = "b"
+
+[second.metadata]
+```

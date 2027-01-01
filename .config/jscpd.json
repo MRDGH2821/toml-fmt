@@ -17,6 +17,7 @@
     ".agents/**",
     "AGENTS.md",
     "CLAUDE.md",
+    "docs/content/docs/reference/comment-directive-examples/**",
     "docs/content/docs/reference/configuration-examples/**",
     "docs/public/schema.json",
     "go.sum",

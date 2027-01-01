@@ -87,3 +87,71 @@ item10 = 1
 item2 = 2
 item10 = 1
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/). `method` is an alias for `sort.method` in Comment Directives.
+
+Config:
+
+```toml
+respect_editorconfig = false
+[sort]
+keys = true
+method = "lexicographic"
+```
+
+**Before**
+
+```toml
+# toml-fmt: sort.method = "version_sort"
+
+item10 = 1
+item2 = 2
+```
+
+**After**
+
+```toml
+# toml-fmt: sort.method = "version_sort"
+
+item2 = 2
+item10 = 1
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[sort]
+keys = true
+method = "lexicographic"
+```
+
+**Before**
+
+```toml
+[first]
+item10 = 1
+item2 = 2
+
+# toml-fmt: sort.method = "version_sort"
+[second]
+item10 = 1
+item2 = 2
+```
+
+**After**
+
+```toml
+[first]
+item10 = 1
+item2 = 2
+
+# toml-fmt: sort.method = "version_sort"
+[second]
+item2 = 2
+item10 = 1
+```

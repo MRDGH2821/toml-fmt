@@ -107,3 +107,59 @@ style = "double"
 ```toml
 bare = "hello"
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[quote]
+style = "double"
+```
+
+**Before**
+
+```toml
+# toml-fmt: quote.style = "single"
+
+a = "hello"
+b = "world"
+```
+
+**After**
+
+```toml
+# toml-fmt: quote.style = "single"
+
+a = 'hello'
+b = 'world'
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[quote]
+style = "double"
+```
+
+**Before**
+
+```toml
+a = 'hello'
+# toml-fmt: quote.style = "single"
+b = "world"
+```
+
+**After**
+
+```toml
+a = "hello"
+# toml-fmt: quote.style = "single"
+b = 'world'
+```

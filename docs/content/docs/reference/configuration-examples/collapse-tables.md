@@ -74,3 +74,77 @@ path = "a"
 enabled = true
 certs.path = "a"
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[expand]
+table_depth = 2
+[collapse]
+table_depth = 2
+```
+
+**Before**
+
+```toml
+# toml-fmt: collapse.tables = ["server.tls"]
+
+[server.tls]
+enabled = true
+
+[server.tls.certs]
+path = "a"
+```
+
+**After**
+
+```toml
+# toml-fmt: collapse.tables = ["server.tls"]
+
+[server]
+tls.enabled = true
+tls.certs.path = "a"
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[expand]
+table_depth = 2
+[collapse]
+table_depth = 2
+```
+
+**Before**
+
+```toml
+# toml-fmt: collapse.tables = ["server.tls"]
+[server]
+host = "localhost"
+
+[server.http]
+port = 80
+
+[server.tls]
+enabled = true
+```
+
+**After**
+
+```toml
+# toml-fmt: collapse.tables = ["server.tls"]
+[server]
+host = "localhost"
+tls.enabled = true
+
+[server.http]
+port = 80
+```

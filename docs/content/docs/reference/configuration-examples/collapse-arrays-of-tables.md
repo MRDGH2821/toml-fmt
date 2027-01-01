@@ -72,3 +72,81 @@ name = "Ada"
 name = "demo"
 authors = [{ name = "Ada" }]
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+arrays_of_tables = false
+```
+
+**Before**
+
+```toml
+# toml-fmt: collapse.arrays_of_tables = true
+
+[package]
+name = "demo"
+
+[[package.authors]]
+name = "Ada"
+```
+
+**After**
+
+```toml
+# toml-fmt: collapse.arrays_of_tables = true
+
+[package]
+name = "demo"
+authors = [{ name = "Ada" }]
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+arrays_of_tables = false
+```
+
+**Before**
+
+```toml
+[first]
+name = "a"
+
+[[first.authors]]
+name = "Ada"
+
+# toml-fmt: collapse.arrays_of_tables = true
+[second]
+name = "b"
+
+[[second.authors]]
+name = "Grace"
+```
+
+**After**
+
+```toml
+[first]
+name = "a"
+
+[[first.authors]]
+name = "Ada"
+
+# toml-fmt: collapse.arrays_of_tables = true
+[second]
+name = "b"
+authors = [{ name = "Grace" }]
+```
