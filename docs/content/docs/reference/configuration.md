@@ -53,27 +53,30 @@ The schema is generated from the Rust config structs via `schemars` and
 committed at `docs/public/schema.json`. Run `UPDATE_SCHEMA=1 cargo test` to
 regenerate it; `cargo test --locked` fails if the committed file drifts.
 
+Before/After examples for every key are in
+[Configuration examples](/toml-fmt/reference/configuration-examples/).
+
 ## Core keys
 
 All config keys use `snake_case`.
 
-| Key                        | Type              | Default    | Valid values / constraints                                   |
-| -------------------------- | ----------------- | ---------- | ------------------------------------------------------------ |
-| `toml_version`             | string            | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`                                       |
-| `indent_style`             | string            | `"space"`  | `"space"`, `"tab"`                                           |
-| `indent_size`              | integer or string | `2`        | Positive integer (`>= 1`) or `"tab"` (uses `tab_width`)      |
-| `tab_width`                | integer           | `2`        | Positive integer (`>= 1`); defaults to numeric `indent_size` |
-| `max_line_length`          | integer or string | `80`       | Positive integer (`>= 1`) or `"off"` (disables wrapping)     |
-| `respect_editorconfig`     | boolean           | `true`     | `true`, `false`                                              |
-| `end_of_line`              | string            | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`                                   |
-| `insert_final_newline`     | boolean           | `true`     | `true`, `false`                                              |
-| `trim_trailing_whitespace` | boolean           | `false`    | `true`, `false` (preserves multiline strings)                |
-| `array_trailing_comma`     | boolean           | `true`     | `true`, `false`                                              |
-| `table_blank_lines`        | integer           | `1`        | Non-negative integer (`>= 0`)                                |
-| `allowed_blank_lines`      | integer           | `2`        | Non-negative integer (`>= 0`)                                |
-| `align_entries`            | boolean           | `false`    | `true`, `false`                                              |
-| `align_comments`           | boolean           | `false`    | `true`, `false`                                              |
-| `ignore_files`             | array of strings  | `[]`       | Non-empty glob patterns; later `!` patterns un-ignore        |
+| Key                                                                                                | Type              | Default    | Valid values / constraints                                   |
+| -------------------------------------------------------------------------------------------------- | ----------------- | ---------- | ------------------------------------------------------------ |
+| [`toml_version`](/toml-fmt/reference/configuration-examples/toml-version/)                         | string            | `"v1.1.0"` | `"v1.0.0"`, `"v1.1.0"`                                       |
+| [`indent_style`](/toml-fmt/reference/configuration-examples/indent-style/)                         | string            | `"space"`  | `"space"`, `"tab"`                                           |
+| [`indent_size`](/toml-fmt/reference/configuration-examples/indent-size/)                           | integer or string | `2`        | Positive integer (`>= 1`) or `"tab"` (uses `tab_width`)      |
+| [`tab_width`](/toml-fmt/reference/configuration-examples/tab-width/)                               | integer           | `2`        | Positive integer (`>= 1`); defaults to numeric `indent_size` |
+| [`max_line_length`](/toml-fmt/reference/configuration-examples/max-line-length/)                   | integer or string | `80`       | Positive integer (`>= 1`) or `"off"` (disables wrapping)     |
+| [`respect_editorconfig`](/toml-fmt/reference/configuration-examples/respect-editorconfig/)         | boolean           | `true`     | `true`, `false`                                              |
+| [`end_of_line`](/toml-fmt/reference/configuration-examples/end-of-line/)                           | string            | `"auto"`   | `"auto"`, `"lf"`, `"crlf"`                                   |
+| [`insert_final_newline`](/toml-fmt/reference/configuration-examples/insert-final-newline/)         | boolean           | `true`     | `true`, `false`                                              |
+| [`trim_trailing_whitespace`](/toml-fmt/reference/configuration-examples/trim-trailing-whitespace/) | boolean           | `false`    | `true`, `false` (preserves multiline strings)                |
+| [`array_trailing_comma`](/toml-fmt/reference/configuration-examples/array-trailing-comma/)         | boolean           | `true`     | `true`, `false`                                              |
+| [`table_blank_lines`](/toml-fmt/reference/configuration-examples/table-blank-lines/)               | integer           | `1`        | Non-negative integer (`>= 0`)                                |
+| [`allowed_blank_lines`](/toml-fmt/reference/configuration-examples/allowed-blank-lines/)           | integer           | `2`        | Non-negative integer (`>= 0`)                                |
+| [`align_entries`](/toml-fmt/reference/configuration-examples/align-entries/)                       | boolean           | `false`    | `true`, `false`                                              |
+| [`align_comments`](/toml-fmt/reference/configuration-examples/align-comments/)                     | boolean           | `false`    | `true`, `false`                                              |
+| [`ignore_files`](/toml-fmt/reference/configuration-examples/ignore-files/)                         | array of strings  | `[]`       | Non-empty glob patterns; later `!` patterns un-ignore        |
 
 `end_of_line = "auto"` emits CRLF only when the input has strictly more CRLF
 endings than LF endings. Ties and single-line inputs emit LF.
@@ -135,26 +138,26 @@ Each key is a single non-empty path or glob pattern:
 
 ## Table reshaping keys
 
-| Key                                | Type    | Default | Valid values / constraints                                                                                                             |
-| ---------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `expand.table_depth`               | integer | unset   | Non-negative integer (`>= 0`). Expand dotted keys at or below this depth into `[table]` headers.                                       |
-| `expand.inline_tables`             | boolean | `false` | Expand eligible inline tables into `[table]` headers. Inline tables inside arrays stay inline.                                         |
-| `expand.empty_inline_tables`       | boolean | `false` | Expand empty `{}` inline tables into empty `[name]` headers. Still subject to `collapse.empty_tables`.                                 |
-| `expand.nested_inline_tables`      | boolean | `true`  | Recurse nested inline tables while they remain eligible. When `false`, only a root inline table expands.                               |
-| `expand.explicit_inline_tables`    | boolean | `false` | Expand inline tables matched by `expand.tables` while `expand.inline_tables` is `false`.                                               |
-| `collapse.table_depth`             | integer | unset   | Non-negative integer (`>= 0`). Collapse tables deeper than this depth into dotted keys. Must be `>= expand.table_depth` when both set. |
-| `collapse.arrays_of_tables`        | boolean | `false` | Fold `[[...]]` deeper than `collapse.table_depth` into inline-table arrays.                                                            |
-| `collapse.empty_tables`            | boolean | `true`  | Fold empty leaf tables deeper than `collapse.table_depth` into `name = {}`.                                                            |
-| `collapse.skip_on_max_line_length` | boolean | `false` | Keep a header when any collapsed `key = value` entry would exceed `max_line_length` (ignored when `max_line_length = "off"`).          |
-| `collapse.commented_only_tables`   | boolean | `false` | Allow collapsing tables that contain only comments.                                                                                    |
+| Key                                                                                                                | Type    | Default | Valid values / constraints                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [`expand.table_depth`](/toml-fmt/reference/configuration-examples/expand-table-depth/)                             | integer | unset   | Non-negative integer (`>= 0`). Expand dotted keys at or below this depth into `[table]` headers.                                       |
+| [`expand.inline_tables`](/toml-fmt/reference/configuration-examples/expand-inline-tables/)                         | boolean | `false` | Expand eligible inline tables into `[table]` headers. Inline tables inside arrays stay inline.                                         |
+| [`expand.empty_inline_tables`](/toml-fmt/reference/configuration-examples/expand-empty-inline-tables/)             | boolean | `false` | Expand empty `{}` inline tables into empty `[name]` headers. Still subject to `collapse.empty_tables`.                                 |
+| [`expand.nested_inline_tables`](/toml-fmt/reference/configuration-examples/expand-nested-inline-tables/)           | boolean | `true`  | Recurse nested inline tables while they remain eligible. When `false`, only a root inline table expands.                               |
+| [`expand.explicit_inline_tables`](/toml-fmt/reference/configuration-examples/expand-explicit-inline-tables/)       | boolean | `false` | Expand inline tables matched by `expand.tables` while `expand.inline_tables` is `false`.                                               |
+| [`collapse.table_depth`](/toml-fmt/reference/configuration-examples/collapse-table-depth/)                         | integer | unset   | Non-negative integer (`>= 0`). Collapse tables deeper than this depth into dotted keys. Must be `>= expand.table_depth` when both set. |
+| [`collapse.arrays_of_tables`](/toml-fmt/reference/configuration-examples/collapse-arrays-of-tables/)               | boolean | `false` | Fold `[[...]]` deeper than `collapse.table_depth` into inline-table arrays.                                                            |
+| [`collapse.empty_tables`](/toml-fmt/reference/configuration-examples/collapse-empty-tables/)                       | boolean | `true`  | Fold empty leaf tables deeper than `collapse.table_depth` into `name = {}`.                                                            |
+| [`collapse.skip_on_max_line_length`](/toml-fmt/reference/configuration-examples/collapse-skip-on-max-line-length/) | boolean | `false` | Keep a header when any collapsed `key = value` entry would exceed `max_line_length` (ignored when `max_line_length = "off"`).          |
+| [`collapse.commented_only_tables`](/toml-fmt/reference/configuration-examples/collapse-commented-only-tables/)     | boolean | `false` | Allow collapsing tables that contain only comments.                                                                                    |
 
 Inside `[override."<path-or-glob>"]`, `[override."...".expand]` and
 `[override."...".collapse]` also accept:
 
-| Key               | Type             | Valid values / constraints                                |
-| ----------------- | ---------------- | --------------------------------------------------------- |
-| `expand.tables`   | array of strings | Valid TOML key paths always emitted as `[table]` headers. |
-| `collapse.tables` | array of strings | Valid TOML key paths always collapsed into dotted keys.   |
+| Key                                                                              | Type             | Valid values / constraints                                |
+| -------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------- |
+| [`expand.tables`](/toml-fmt/reference/configuration-examples/expand-tables/)     | array of strings | Valid TOML key paths always emitted as `[table]` headers. |
+| [`collapse.tables`](/toml-fmt/reference/configuration-examples/collapse-tables/) | array of strings | Valid TOML key paths always collapsed into dotted keys.   |
 
 `expand.inline_tables`, `expand.empty_inline_tables`,
 `expand.nested_inline_tables`, and `expand.explicit_inline_tables` are accepted
@@ -169,19 +172,19 @@ These keys live under `[sort]`, `[default.sort]`, and
 `[override."...".sort]`. Bare `[sort]` is shorthand for `[default.sort]`
 when `[default]` is absent.
 
-| Key                     | Type    | Default           | Valid values / constraints                                                                                                                                                                                           |
-| ----------------------- | ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sort.keys`             | boolean | `false`           | Sort keys inside tables.                                                                                                                                                                                             |
-| `sort.tables`           | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name, using `sort.table_keys_order` and `sort.method`.                                                                                                               |
-| `sort.arrays`           | boolean | `false`           | Sort elements inside arrays.                                                                                                                                                                                         |
-| `sort.inline_tables`    | boolean | `false`           | Sort keys inside inline tables.                                                                                                                                                                                      |
-| `sort.method`           | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                                                                                                                                                                                  |
-| `sort.table_keys_order` | string  | `"ascending"`     | `"ascending"`, `"descending"`, `"schema"`. Chooses order only; does not enable sorting. `schema` uses built-in Schema Order for `pyproject.toml` and `Cargo.toml`; other names and stdin fall back to `sort.method`. |
-| `sort_keys`             | boolean | `false`           | Deprecated alias for `sort.keys` (warns in 0.3.0).                                                                                                                                                                   |
-| `sort_tables`           | boolean | `false`           | Deprecated alias for `sort.tables` (warns in 0.3.0).                                                                                                                                                                 |
-| `sort_arrays`           | boolean | `false`           | Deprecated alias for `sort.arrays` (warns in 0.3.0).                                                                                                                                                                 |
-| `sort_inline_tables`    | boolean | `false`           | Deprecated alias for `sort.inline_tables` (warns in 0.3.0).                                                                                                                                                          |
-| `sort_method`           | string  | `"lexicographic"` | Deprecated alias for `sort.method` (warns in 0.3.0).                                                                                                                                                                 |
+| Key                                                                                          | Type    | Default           | Valid values / constraints                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------- | ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`sort.keys`](/toml-fmt/reference/configuration-examples/sort-keys/)                         | boolean | `false`           | Sort keys inside tables.                                                                                                                                                                                             |
+| [`sort.tables`](/toml-fmt/reference/configuration-examples/sort-tables/)                     | boolean | `false`           | Sort `[table]` and `[[...]]` sections by header name, using `sort.table_keys_order` and `sort.method`.                                                                                                               |
+| [`sort.arrays`](/toml-fmt/reference/configuration-examples/sort-arrays/)                     | boolean | `false`           | Sort elements inside arrays.                                                                                                                                                                                         |
+| [`sort.inline_tables`](/toml-fmt/reference/configuration-examples/sort-inline-tables/)       | boolean | `false`           | Sort keys inside inline tables.                                                                                                                                                                                      |
+| [`sort.method`](/toml-fmt/reference/configuration-examples/sort-method/)                     | string  | `"lexicographic"` | `"lexicographic"`, `"version_sort"`                                                                                                                                                                                  |
+| [`sort.table_keys_order`](/toml-fmt/reference/configuration-examples/sort-table-keys-order/) | string  | `"ascending"`     | `"ascending"`, `"descending"`, `"schema"`. Chooses order only; does not enable sorting. `schema` uses built-in Schema Order for `pyproject.toml` and `Cargo.toml`; other names and stdin fall back to `sort.method`. |
+| [`sort_keys`](/toml-fmt/reference/configuration-examples/sort-keys/)                         | boolean | `false`           | Deprecated alias for `sort.keys` (warns in 0.3.0).                                                                                                                                                                   |
+| [`sort_tables`](/toml-fmt/reference/configuration-examples/sort-tables/)                     | boolean | `false`           | Deprecated alias for `sort.tables` (warns in 0.3.0).                                                                                                                                                                 |
+| [`sort_arrays`](/toml-fmt/reference/configuration-examples/sort-arrays/)                     | boolean | `false`           | Deprecated alias for `sort.arrays` (warns in 0.3.0).                                                                                                                                                                 |
+| [`sort_inline_tables`](/toml-fmt/reference/configuration-examples/sort-inline-tables/)       | boolean | `false`           | Deprecated alias for `sort.inline_tables` (warns in 0.3.0).                                                                                                                                                          |
+| [`sort_method`](/toml-fmt/reference/configuration-examples/sort-method/)                     | string  | `"lexicographic"` | Deprecated alias for `sort.method` (warns in 0.3.0).                                                                                                                                                                 |
 
 In 0.3.0, flat `sort_keys`, `sort_tables`, `sort_arrays`, `sort_inline_tables`,
 and `sort_method` still parse in those same tables and warn on stderr. Setting
@@ -196,12 +199,12 @@ using `[override."<path-or-glob>"]`. Later matching override rules prepend ahead
 of earlier matching overrides and `[default]` rules so the first matching rule
 wins.
 
-| Field    | Required | Type   | Default                | Behavior                                                                                                                                                                                        |
-| -------- | -------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`   | yes      | string | —                      | JSONPath subset selecting the `[[...]]` array to sort.                                                                                                                                          |
-| `by`     | no       | string | `"first_key"`          | `"first_key"` captures each element's first source key before `sort_keys` runs; any other non-empty string selects that key (missing keys fall back to the element's alphabetically first key). |
-| `order`  | no       | string | `"ascending"`          | `"ascending"`, `"descending"`                                                                                                                                                                   |
-| `method` | no       | string | inherits `sort.method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
+| Field                                                                               | Required | Type   | Default                | Behavior                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------- | -------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`path`](/toml-fmt/reference/configuration-examples/sort-array-of-tables-path/)     | yes      | string | —                      | JSONPath subset selecting the `[[...]]` array to sort.                                                                                                                                          |
+| [`by`](/toml-fmt/reference/configuration-examples/sort-array-of-tables-by/)         | no       | string | `"first_key"`          | `"first_key"` captures each element's first source key before `sort_keys` runs; any other non-empty string selects that key (missing keys fall back to the element's alphabetically first key). |
+| [`order`](/toml-fmt/reference/configuration-examples/sort-array-of-tables-order/)   | no       | string | `"ascending"`          | `"ascending"`, `"descending"`                                                                                                                                                                   |
+| [`method`](/toml-fmt/reference/configuration-examples/sort-array-of-tables-method/) | no       | string | inherits `sort.method` | `"lexicographic"`, `"version_sort"`                                                                                                                                                             |
 
 `files` is disallowed inside `sort.array_of_tables` (exit code `3`); use
 `[override."<path-or-glob>"]` instead.
@@ -220,10 +223,10 @@ wins.
 
 ## Quoting keys (`[quote]`)
 
-| Key           | Type   | Default      | Valid values                                                                                 |
-| ------------- | ------ | ------------ | -------------------------------------------------------------------------------------------- |
-| `quote.keys`  | string | `"preserve"` | `"preserve"`, `"remove"` (strips quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`) |
-| `quote.style` | string | `"preserve"` | `"preserve"`, `"double"`, `"single"` (applies to string values and non-bare keys)            |
+| Key                                                                      | Type   | Default      | Valid values                                                                                 |
+| ------------------------------------------------------------------------ | ------ | ------------ | -------------------------------------------------------------------------------------------- |
+| [`quote.keys`](/toml-fmt/reference/configuration-examples/quote-keys/)   | string | `"preserve"` | `"preserve"`, `"remove"` (strips quotes from bare-safe ASCII keys matching `[A-Za-z0-9_-]+`) |
+| [`quote.style`](/toml-fmt/reference/configuration-examples/quote-style/) | string | `"preserve"` | `"preserve"`, `"double"`, `"single"` (applies to string values and non-bare keys)            |
 
 String values are never unquoted. With `quote.style = "single"`, a single-line
 basic string stays double-quoted if it contains `'` or a control character. A

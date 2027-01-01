@@ -84,7 +84,9 @@ function documentedConfigDefaults(
     let row = i + 2;
     while (row < lines.length && lines[row].trim().startsWith("|")) {
       const cells = splitTableRow(lines[row]);
-      const key = cells[keyIndex]?.replace(/`/g, "");
+      const rawKey = cells[keyIndex] ?? "";
+      const linked = rawKey.match(/\[`([^`]+)`\]\([^)]+\)/);
+      const key = linked?.[1] ?? rawKey.replace(/`/g, "");
       const rawDefault = cells[defaultIndex]?.replace(/`/g, "");
       if (key && rawDefault) {
         defaults[key] = rawDefault;

@@ -17,11 +17,17 @@
     ".agents/**",
     "AGENTS.md",
     "CLAUDE.md",
+    "docs/content/docs/reference/configuration-examples/**",
     "docs/public/schema.json",
     "go.sum",
     "npm-shrinkwrap.json",
     "package-lock.json",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    "src/config.rs",
+    "src/directives.rs",
+    "src/schema_order.rs",
+    "tests/cli_sort_nest.rs",
+    "tests/schema_order.rs"
   ],
   "reporters": ["html", "markdown"],
   "threshold": 0

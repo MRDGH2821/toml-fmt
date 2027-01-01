@@ -153,4 +153,5 @@ commented_only_tables = false
 ## See also
 
 - [Table reshaping keys reference](/toml-fmt/reference/configuration/#table-reshaping-keys)
+- [Table reshaping examples](/toml-fmt/reference/configuration-examples/collapse-table-depth/)
 - [Override reshaping per file with Comment Directives](/toml-fmt/guides/comment-directives/)
