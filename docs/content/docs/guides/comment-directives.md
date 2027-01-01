@@ -410,6 +410,12 @@ b = {}
 
 ### `collapse.skip_on_max_line_length`
 
+For this example, run with:
+
+```sh
+toml-fmt --config /dev/null --max-line-length 20 -
+```
+
 Before:
 
 ```toml
@@ -420,7 +426,7 @@ Before:
 all-features = true
 ```
 
-After (`toml-fmt --config /dev/null --max-line-length 20 -`):
+After:
 
 ```toml
 # toml-fmt: collapse.table_depth = 1, collapse.skip_on_max_line_length = true
