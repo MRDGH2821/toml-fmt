@@ -63,3 +63,69 @@ rust = { version = "1.0", edition = "2021" }
 version = "1.0"
 edition = "2021"
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[expand]
+table_depth = 2
+inline_tables = false
+```
+
+**Before**
+
+```toml
+# toml-fmt: expand.inline_tables = true
+
+[tools]
+rust = { version = "1.0", edition = "2021" }
+```
+
+**After**
+
+```toml
+# toml-fmt: expand.inline_tables = true
+
+[tools.rust]
+version = "1.0"
+edition = "2021"
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[expand]
+table_depth = 2
+inline_tables = false
+```
+
+**Before**
+
+```toml
+[first]
+rust = { version = "1.0", edition = "2021" }
+
+# toml-fmt: expand.inline_tables = true
+[second]
+rust = { version = "1.0", edition = "2021" }
+```
+
+**After**
+
+```toml
+[first]
+rust = { version = "1.0", edition = "2021" }
+
+# toml-fmt: expand.inline_tables = true
+[second.rust]
+version = "1.0"
+edition = "2021"
+```

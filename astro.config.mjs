@@ -255,6 +255,28 @@ export default defineConfig({
               label: "Comment Directives",
               slug: "reference/comment-directives"
             },
+            {
+              label: "Comment Directive examples",
+              collapsed: true,
+              items: [
+                {
+                  label: "Index",
+                  slug: "reference/comment-directive-examples"
+                },
+                {
+                  label: "sort.array_tables_order",
+                  slug: "reference/comment-directive-examples/sort-array-tables-order"
+                },
+                {
+                  label: "disable-file",
+                  slug: "reference/comment-directive-examples/disable-file"
+                },
+                {
+                  label: "disable",
+                  slug: "reference/comment-directive-examples/disable"
+                }
+              ]
+            },
             { label: "Troubleshooting", slug: "reference/troubleshooting" }
           ]
         }

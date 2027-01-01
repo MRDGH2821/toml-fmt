@@ -16,7 +16,41 @@ const DOCS_DIR = join("docs", "content", "docs");
 const EXAMPLES_DIR = join(DOCS_DIR, "reference", "configuration-examples");
 const INDEX = join(DOCS_DIR, "reference", "configuration-examples.md");
 const CONFIG_REF = join(DOCS_DIR, "reference", "configuration.md");
+const DIRECTIVE_EXAMPLES_DIR = join(
+  DOCS_DIR,
+  "reference",
+  "comment-directive-examples"
+);
+const DIRECTIVE_INDEX = join(
+  DOCS_DIR,
+  "reference",
+  "comment-directive-examples.md"
+);
+const DIRECTIVE_REF = join(DOCS_DIR, "reference", "comment-directives.md");
+const DIRECTIVE_GUIDE = join(DOCS_DIR, "guides", "comment-directives.md");
 const BIN = resolve("target", "debug", "toml-fmt");
+
+const DIRECTIVE_MATCHING_KEYS = new Set([
+  "sort.method",
+  "sort.table_keys_order",
+  "expand.table_depth",
+  "expand.inline_tables",
+  "expand.tables",
+  "collapse.table_depth",
+  "collapse.arrays_of_tables",
+  "collapse.empty_tables",
+  "collapse.skip_on_max_line_length",
+  "collapse.commented_only_tables",
+  "collapse.tables",
+  "quote.keys",
+  "quote.style"
+]);
+
+const DIRECTIVE_ONLY_PAGES: { key: string; slug: string }[] = [
+  { key: "sort.array_tables_order", slug: "sort-array-tables-order" },
+  { key: "disable-file", slug: "disable-file" },
+  { key: "disable", slug: "disable" }
+];
 
 const CHECKLIST: {
   key: string;
@@ -92,6 +126,10 @@ const CHECKLIST: {
   { key: "quote.style", slug: "quote-style", kind: "enum" }
 ];
 
+const DIRECTIVE_MATCHING = CHECKLIST.filter((item) =>
+  DIRECTIVE_MATCHING_KEYS.has(item.key)
+);
+
 const NON_VISUAL = new Set([
   "toml-version",
   "respect-editorconfig",
@@ -135,11 +173,27 @@ function parseFences(markdown: string): Fence[] {
   return fences;
 }
 
-function nearestCommand(markdown: string, before: number): string | undefined {
-  const fences = parseFences(markdown).filter(
-    (fence) => fence.lang === "sh" && fence.index < before
-  );
-  return fences.at(-1)?.body.trim();
+type Section = { heading: string; body: string };
+
+function splitSections(markdown: string): {
+  preamble: string;
+  sections: Section[];
+} {
+  const parts = markdown.split(/^## /m);
+  const preamble = parts[0] ?? "";
+  const sections = parts.slice(1).map((chunk) => {
+    const newline = chunk.indexOf("\n");
+    const heading = (newline === -1 ? chunk : chunk.slice(0, newline)).trim();
+    const body = newline === -1 ? "" : chunk.slice(newline + 1);
+    return { heading, body };
+  });
+  return { preamble, sections };
+}
+
+function defaultPageCommand(preamble: string): string | undefined {
+  return parseFences(preamble)
+    .findLast((fence) => fence.lang === "sh")
+    ?.body.trim();
 }
 
 function filenameFromCommand(command: string | undefined): string {
@@ -204,29 +258,54 @@ function runExample(opts: {
   }
 }
 
-function visualTriples(markdown: string): {
+type VisualTriple = {
+  heading: string;
+  isDirective: boolean;
   config: string;
   before: string;
   after: string;
   command?: string;
+  sectionCommand?: string;
   crlfInput: boolean;
-}[] {
-  const fences = parseFences(markdown).filter((fence) => fence.lang === "toml");
-  const triples = [];
-  for (let i = 0; i + 2 < fences.length; i += 3) {
-    const config = fences[i];
-    const before = fences[i + 1];
-    const after = fences[i + 2];
-    const section = markdown.slice(config.index, after.index);
-    triples.push({
-      config: config.body,
-      before: before.body,
-      after: after.body,
-      command: nearestCommand(markdown, config.index),
-      crlfInput: /Input line endings:\s*CRLF/.test(section)
-    });
+};
+
+function sectionTriples(markdown: string): VisualTriple[] {
+  const { preamble, sections } = splitSections(markdown);
+  const pageCommand = defaultPageCommand(preamble);
+  const triples: VisualTriple[] = [];
+  for (const section of sections) {
+    const isDirective = section.heading.startsWith("Comment Directive");
+    const fences = parseFences(section.body);
+    const tomlFences = fences.filter((fence) => fence.lang === "toml");
+    for (let i = 0; i + 2 < tomlFences.length; i += 3) {
+      const config = tomlFences[i];
+      const before = tomlFences[i + 1];
+      const after = tomlFences[i + 2];
+      const sectionCommand = fences
+        .findLast((fence) => fence.lang === "sh" && fence.index < config.index)
+        ?.body.trim();
+      const slice = section.body.slice(0, after.index);
+      triples.push({
+        heading: section.heading,
+        isDirective,
+        config: config.body,
+        before: before.body,
+        after: after.body,
+        command: sectionCommand ?? pageCommand,
+        sectionCommand,
+        crlfInput: /Input line endings:\s*CRLF/.test(slice)
+      });
+    }
   }
   return triples;
+}
+
+function visualTriples(markdown: string): VisualTriple[] {
+  return sectionTriples(markdown).filter((triple) => !triple.isDirective);
+}
+
+function directiveTriples(markdown: string): VisualTriple[] {
+  return sectionTriples(markdown).filter((triple) => triple.isDirective);
 }
 
 function stdoutMatchesAfter(
@@ -251,6 +330,21 @@ function stdoutMatchesAfter(
     return;
   }
   expect(stdout).toBe(after);
+}
+
+function verifyTriple(triple: VisualTriple, label: string): void {
+  const filename = filenameFromCommand(triple.command);
+  const before = triple.before.replaceAll("␠", " ").replaceAll("⇥", "\t");
+  const after = triple.after.replaceAll("␠", " ").replaceAll("⇥", "\t");
+  const result = runExample({
+    config: triple.config,
+    input: before,
+    filename,
+    command: triple.command,
+    crlfInput: triple.crlfInput
+  });
+  expect(result.status, label + "\n" + result.stderr).toBe(0);
+  stdoutMatchesAfter(result.stdout, after, triple.config);
 }
 
 describe("configuration examples gallery", () => {
@@ -411,20 +505,201 @@ describe("configuration examples gallery", () => {
         const triples = visualTriples(page);
         expect(triples.length, item.slug).toBeGreaterThan(0);
         for (const triple of triples) {
-          const filename = filenameFromCommand(triple.command);
-          const before = triple.before
-            .replaceAll("␠", " ")
-            .replaceAll("⇥", "\t");
-          const after = triple.after.replaceAll("␠", " ").replaceAll("⇥", "\t");
-          const result = runExample({
-            config: triple.config,
-            input: before,
-            filename,
-            command: triple.command,
-            crlfInput: triple.crlfInput
-          });
-          expect(result.status, item.slug + "\n" + result.stderr).toBe(0);
-          stdoutMatchesAfter(result.stdout, after, triple.config);
+          verifyTriple(triple, item.slug);
+        }
+      }
+    },
+    { timeout: 20000 }
+  );
+});
+
+describe("comment directive examples gallery", () => {
+  test("directive index and directive-only pages exist with no stray files", () => {
+    expect(existsSync(DIRECTIVE_INDEX), "missing directive index").toBe(true);
+    for (const item of DIRECTIVE_ONLY_PAGES) {
+      const path = join(DIRECTIVE_EXAMPLES_DIR, item.slug + ".md");
+      expect(existsSync(path), "missing directive page for " + item.key).toBe(
+        true
+      );
+    }
+    const files = existsSync(DIRECTIVE_EXAMPLES_DIR)
+      ? readdirSync(DIRECTIVE_EXAMPLES_DIR).filter((name) =>
+          name.endsWith(".md")
+        )
+      : [];
+    expect(files.toSorted()).toEqual(
+      DIRECTIVE_ONLY_PAGES.map((item) => item.slug + ".md").toSorted()
+    );
+  });
+
+  test("directive index links directive-only pages, matching config pages, placement, and inline-table syntax", () => {
+    const index = readFileSync(DIRECTIVE_INDEX, "utf8");
+    expect(index).toContain("/toml-fmt/reference/comment-directives/");
+    expect(index).toContain("/toml-fmt/guides/comment-directives/");
+    expect(index).toContain("= {");
+    expect(index.toLowerCase()).toContain("document");
+    expect(index.toLowerCase()).toContain("attached");
+    for (const item of DIRECTIVE_ONLY_PAGES) {
+      expect(index).toContain(
+        "/toml-fmt/reference/comment-directive-examples/" + item.slug + "/"
+      );
+    }
+    for (const item of DIRECTIVE_MATCHING) {
+      expect(index).toContain(
+        "/toml-fmt/reference/configuration-examples/" + item.slug + "/"
+      );
+    }
+  });
+
+  test("reference and guide link the directive index and each supported key", () => {
+    const ref = readFileSync(DIRECTIVE_REF, "utf8");
+    expect(ref).toContain("/toml-fmt/reference/comment-directive-examples/");
+    for (const item of DIRECTIVE_MATCHING) {
+      expect(ref, item.key).toContain(
+        "[`" +
+          item.key +
+          "`](/toml-fmt/reference/configuration-examples/" +
+          item.slug +
+          "/)"
+      );
+    }
+    for (const item of DIRECTIVE_ONLY_PAGES) {
+      expect(ref, item.key).toContain(
+        "[`" +
+          item.key +
+          "`](/toml-fmt/reference/comment-directive-examples/" +
+          item.slug +
+          "/)"
+      );
+    }
+
+    const guide = readFileSync(DIRECTIVE_GUIDE, "utf8");
+    expect(guide).toContain("/toml-fmt/reference/comment-directive-examples/");
+    expect(guide).not.toContain("## Before/After Examples");
+  });
+
+  test("matching configuration-example pages have Comment Directive sections and link back to reference", () => {
+    expect(DIRECTIVE_MATCHING.length).toBe(DIRECTIVE_MATCHING_KEYS.size);
+    for (const item of DIRECTIVE_MATCHING) {
+      const page = readFileSync(join(EXAMPLES_DIR, item.slug + ".md"), "utf8");
+      expect(page, item.slug + " ref link").toContain(
+        "/toml-fmt/reference/comment-directives/"
+      );
+      const triples = directiveTriples(page);
+      expect(triples.length, item.slug).toBeGreaterThanOrEqual(2);
+      for (const triple of triples) {
+        expect(triple.before, item.slug + ": " + triple.heading).toContain(
+          "# toml-fmt:"
+        );
+        expect(triple.config, item.slug + ": " + triple.heading).toContain(
+          "respect_editorconfig = false"
+        );
+      }
+    }
+
+    const expandDepth = readFileSync(
+      join(EXAMPLES_DIR, "expand-table-depth.md"),
+      "utf8"
+    );
+    const cliOverride = directiveTriples(expandDepth).find((triple) =>
+      triple.sectionCommand?.includes("--expand-table-depth")
+    );
+    expect(cliOverride, "expand-table-depth CLI override example").toBeTruthy();
+
+    const sortMethod = readFileSync(
+      join(EXAMPLES_DIR, "sort-method.md"),
+      "utf8"
+    );
+    expect(sortMethod).toContain("`method`");
+
+    const tableKeysOrder = readFileSync(
+      join(EXAMPLES_DIR, "sort-table-keys-order.md"),
+      "utf8"
+    );
+    expect(directiveTriples(tableKeysOrder).length).toBeGreaterThanOrEqual(3);
+    expect(tableKeysOrder).toContain("table_keys_order");
+  });
+
+  test("directive-only pages cover required scenarios and link back to reference", () => {
+    for (const item of DIRECTIVE_ONLY_PAGES) {
+      const page = readFileSync(
+        join(DIRECTIVE_EXAMPLES_DIR, item.slug + ".md"),
+        "utf8"
+      );
+      expect(visualTriples(page).length, item.slug + " untagged triples").toBe(
+        0
+      );
+    }
+
+    const aot = readFileSync(
+      join(DIRECTIVE_EXAMPLES_DIR, "sort-array-tables-order.md"),
+      "utf8"
+    );
+    expect(aot).toContain("/toml-fmt/reference/comment-directives/");
+    expect(aot).toContain('"ascending"');
+    expect(aot).toContain('"descending"');
+    expect(aot).toContain("array_tables_order");
+    expect(directiveTriples(aot).length).toBeGreaterThanOrEqual(3);
+
+    const disableFile = readFileSync(
+      join(DIRECTIVE_EXAMPLES_DIR, "disable-file.md"),
+      "utf8"
+    );
+    expect(disableFile).toContain("/toml-fmt/reference/comment-directives/");
+    expect(disableFile).toContain('disable-file = ["all"]');
+    expect(disableFile).toContain("disable-file = []");
+    expect(
+      /end_of_line|insert_final_newline|trim_trailing_whitespace/.test(
+        disableFile
+      )
+    ).toBe(true);
+    const maskBeatsCli = directiveTriples(disableFile).find(
+      (triple) =>
+        triple.sectionCommand !== undefined &&
+        / --[a-z-]+/.test(triple.sectionCommand.replace(/--config\s+\S+/, ""))
+    );
+    expect(
+      maskBeatsCli,
+      "disable-file CLI-cannot-re-enable example"
+    ).toBeTruthy();
+
+    const disableNode = readFileSync(
+      join(DIRECTIVE_EXAMPLES_DIR, "disable.md"),
+      "utf8"
+    );
+    expect(disableNode).toContain("/toml-fmt/reference/comment-directives/");
+    expect(disableNode).toContain('disable = ["all"]');
+    expect(disableNode).toContain("disable = []");
+    expect(disableNode.toLowerCase()).toContain("barrier");
+    expect(directiveTriples(disableNode).length).toBeGreaterThanOrEqual(4);
+  });
+
+  test(
+    "all Comment Directive and Disable Mask examples match toml-fmt output",
+    () => {
+      ensureBinary();
+      const pages = [
+        ...DIRECTIVE_MATCHING.map((item) => ({
+          label: item.slug,
+          path: join(EXAMPLES_DIR, item.slug + ".md")
+        })),
+        ...DIRECTIVE_ONLY_PAGES.map((item) => ({
+          label: item.slug,
+          path: join(DIRECTIVE_EXAMPLES_DIR, item.slug + ".md")
+        }))
+      ];
+      for (const entry of pages) {
+        const page = readFileSync(entry.path, "utf8");
+        const triples = directiveTriples(page);
+        expect(triples.length, entry.label).toBeGreaterThan(0);
+        for (const triple of triples) {
+          expect(triple.before, entry.label + ": " + triple.heading).toContain(
+            "# toml-fmt:"
+          );
+          expect(triple.config, entry.label + ": " + triple.heading).toContain(
+            "respect_editorconfig = false"
+          );
+          verifyTriple(triple, entry.label + " (" + triple.heading + ")");
         }
       }
     },

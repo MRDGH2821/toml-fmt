@@ -91,3 +91,79 @@ name = "demo"
 ```toml
 package.name = "demo"
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 3
+```
+
+**Before**
+
+```toml
+# toml-fmt: collapse.table_depth = 1
+
+[package]
+name = "demo"
+
+[package.metadata.docs]
+all-features = true
+```
+
+**After**
+
+```toml
+# toml-fmt: collapse.table_depth = 1
+
+[package]
+name = "demo"
+metadata.docs.all-features = true
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 3
+```
+
+**Before**
+
+```toml
+[first]
+name = "a"
+
+[first.sub]
+k = 1
+
+# toml-fmt: collapse.table_depth = 1
+[second]
+name = "b"
+
+[second.sub]
+k = 2
+```
+
+**After**
+
+```toml
+[first]
+name = "a"
+
+[first.sub]
+k = 1
+
+# toml-fmt: collapse.table_depth = 1
+[second]
+name = "b"
+sub.k = 2
+```

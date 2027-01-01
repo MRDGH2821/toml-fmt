@@ -72,3 +72,81 @@ all-features = true
 name = "demo"
 metadata.docs.all-features = true
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+```
+
+**Before**
+
+```toml
+# toml-fmt: expand.tables = ["package.metadata.docs"]
+
+[package]
+name = "demo"
+
+[package.metadata.docs]
+all-features = true
+```
+
+**After**
+
+```toml
+# toml-fmt: expand.tables = ["package.metadata.docs"]
+
+[package]
+name = "demo"
+
+[package.metadata.docs]
+all-features = true
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[collapse]
+table_depth = 1
+```
+
+**Before**
+
+```toml
+[first]
+name = "a"
+
+[first.metadata]
+flag = true
+
+[second]
+name = "b"
+
+# toml-fmt: expand.tables = ["second.metadata"]
+[second.metadata]
+flag = true
+```
+
+**After**
+
+```toml
+[first]
+name = "a"
+metadata.flag = true
+
+[second]
+name = "b"
+
+# toml-fmt: expand.tables = ["second.metadata"]
+[second.metadata]
+flag = true
+```

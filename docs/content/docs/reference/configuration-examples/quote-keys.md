@@ -85,3 +85,59 @@ style = "preserve"
 already_bare = 1
 "dot.key" = 2
 ```
+
+## Comment Directive: document scope
+
+See the [Comment Directives Reference](/toml-fmt/reference/comment-directives/).
+
+Config:
+
+```toml
+respect_editorconfig = false
+[quote]
+keys = "preserve"
+```
+
+**Before**
+
+```toml
+# toml-fmt: quote.keys = "remove"
+
+"bare" = 1
+"needs space" = 2
+```
+
+**After**
+
+```toml
+# toml-fmt: quote.keys = "remove"
+
+bare = 1
+"needs space" = 2
+```
+
+## Comment Directive: node scope
+
+Config:
+
+```toml
+respect_editorconfig = false
+[quote]
+keys = "preserve"
+```
+
+**Before**
+
+```toml
+"keep" = 1
+# toml-fmt: quote.keys = "remove"
+"strip" = 2
+```
+
+**After**
+
+```toml
+"keep" = 1
+# toml-fmt: quote.keys = "remove"
+strip = 2
+```
