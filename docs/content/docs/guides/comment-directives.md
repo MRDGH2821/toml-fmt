@@ -275,6 +275,25 @@ mr_boxington = true
 version = "1.101.0"
 ```
 
+### `expand.tables`
+
+Before:
+
+```toml
+# toml-fmt: expand.tables = ["a.b"]
+
+a.b.c = 1
+```
+
+After:
+
+```toml
+# toml-fmt: expand.tables = ["a.b"]
+
+[a.b]
+c = 1
+```
+
 ### `collapse.table_depth`
 
 Before:
@@ -296,6 +315,26 @@ After:
 [package]
 name = "demo"
 metadata.docs.all-features = true
+```
+
+### `collapse.tables`
+
+Before:
+
+```toml
+# toml-fmt: collapse.tables = ["a.b"]
+
+[a.b]
+c = 1
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.tables = ["a.b"]
+
+[a]
+b.c = 1
 ```
 
 ### `collapse.arrays_of_tables`
