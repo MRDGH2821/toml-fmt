@@ -106,6 +106,470 @@ Above a `[table]`, `disable` covers the whole table subtree. Above a
 File-level options such as line endings, final newlines, and trimming remain
 controlled by `disable-file`.
 
+## Before/After Examples
+
+Each example shows a small input file (including directives), followed by
+the exact output produced by `toml-fmt`.
+
+Unless stated otherwise, run with:
+
+```sh
+toml-fmt --config /dev/null -
+```
+
+### `sort.array_tables_order`
+
+Document-scoped `sort.array_tables_order` reorders `[[...]]` elements.
+
+Before:
+
+```toml
+# toml-fmt: sort.array_tables_order = "ascending"
+
+[[items]]
+b = 2
+
+[[items]]
+a = 1
+```
+
+After:
+
+```toml
+# toml-fmt: sort.array_tables_order = "ascending"
+
+[[items]]
+a = 1
+
+[[items]]
+b = 2
+```
+
+### `sort.table_keys_order`
+
+`sort.table_keys_order` sorts keys inside the targeted table. Placement
+changes scope across `[[...]]` groups and elements:
+
+#### Directive above the first `[[...]]` element (group scope)
+
+Before:
+
+```toml
+# toml-fmt: sort.table_keys_order = "descending"
+
+[[tools]]
+alpha = 1
+beta = 2
+
+[[tools]]
+alpha = 3
+beta = 4
+```
+
+After:
+
+```toml
+# toml-fmt: sort.table_keys_order = "descending"
+
+[[tools]]
+beta = 2
+alpha = 1
+
+[[tools]]
+beta = 4
+alpha = 3
+```
+
+#### Directive above a later `[[...]]` element (element scope)
+
+Before:
+
+```toml
+[[tools]]
+alpha = 1
+beta = 2
+
+# toml-fmt: sort.table_keys_order = "descending"
+[[tools]]
+alpha = 3
+beta = 4
+```
+
+After:
+
+```toml
+[[tools]]
+alpha = 1
+beta = 2
+
+# toml-fmt: sort.table_keys_order = "descending"
+[[tools]]
+beta = 4
+alpha = 3
+```
+
+### `sort.method`
+
+`sort.method` changes the key comparison algorithm used by enabled sorting
+passes.
+
+Before:
+
+```toml
+# toml-fmt: sort.table_keys_order = "ascending", sort.method = "version_sort"
+
+[project]
+item10 = 1
+item2 = 2
+```
+
+After:
+
+```toml
+# toml-fmt: sort.table_keys_order = "ascending", sort.method = "version_sort"
+
+[project]
+item2 = 2
+item10 = 1
+```
+
+### `expand.table_depth`
+
+Before:
+
+```toml
+# toml-fmt: expand.table_depth = 1
+
+a.b = 1
+a.c = 2
+```
+
+After:
+
+```toml
+# toml-fmt: expand.table_depth = 1
+
+[a]
+b = 1
+c = 2
+```
+
+### `expand.inline_tables`
+
+Before:
+
+```toml
+# toml-fmt: expand.table_depth = 2, expand.inline_tables = true
+
+tools.rust = { components = ["clippy", "rustfmt"], mr_boxington = true, version = "1.101.0" }
+```
+
+After:
+
+```toml
+# toml-fmt: expand.table_depth = 2, expand.inline_tables = true
+
+[tools.rust]
+components = ["clippy", "rustfmt"]
+mr_boxington = true
+version = "1.101.0"
+```
+
+### `expand.tables`
+
+Before:
+
+```toml
+# toml-fmt: expand.tables = ["a.b"]
+
+a.b.c = 1
+```
+
+After:
+
+```toml
+# toml-fmt: expand.tables = ["a.b"]
+
+[a.b]
+c = 1
+```
+
+### `collapse.table_depth`
+
+Before:
+
+```toml
+# toml-fmt: collapse.table_depth = 1
+
+[package]
+name = "demo"
+[package.metadata.docs]
+all-features = true
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.table_depth = 1
+
+[package]
+name = "demo"
+metadata.docs.all-features = true
+```
+
+### `collapse.tables`
+
+Before:
+
+```toml
+# toml-fmt: collapse.tables = ["a.b"]
+
+[a.b]
+c = 1
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.tables = ["a.b"]
+
+[a]
+b.c = 1
+```
+
+### `collapse.arrays_of_tables`
+
+Before:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.arrays_of_tables = true
+
+[[outer]]
+name = "outer1"
+
+[[outer.inner]]
+id = 1
+
+[[outer.inner]]
+id = 2
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.arrays_of_tables = true
+
+[[outer]]
+name = "outer1"
+inner = [{ id = 1 }, { id = 2 }]
+```
+
+### `collapse.empty_tables`
+
+Before:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.empty_tables = true
+
+[a]
+
+[a.b]
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.empty_tables = true
+
+[a]
+b = {}
+```
+
+### `collapse.commented_only_tables`
+
+Before:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.commented_only_tables = true
+
+[a]
+
+[a.b]
+# only comment
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.commented_only_tables = true
+
+[a]
+# only comment
+b = {}
+```
+
+### `collapse.skip_on_max_line_length`
+
+For this example, run with:
+
+```sh
+toml-fmt --config /dev/null --max-line-length 20 -
+```
+
+Before:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.skip_on_max_line_length = true
+
+[package]
+[package.metadata.docs]
+all-features = true
+```
+
+After:
+
+```toml
+# toml-fmt: collapse.table_depth = 1, collapse.skip_on_max_line_length = true
+
+[package]
+
+[package.metadata.docs]
+all-features = true
+```
+
+### `quote.keys`
+
+This example places `quote.keys` on a specific key (attached node scope).
+
+Before:
+
+```toml
+# toml-fmt: quote.keys = "remove"
+
+"alpha" = "hello"
+```
+
+After:
+
+```toml
+# toml-fmt: quote.keys = "remove"
+
+alpha = "hello"
+```
+
+### `quote.style`
+
+Before:
+
+```toml
+# toml-fmt: quote.style = "single"
+
+greeting = "hello"
+"with space" = "hi"
+```
+
+After:
+
+```toml
+# toml-fmt: quote.style = "single"
+
+
+greeting = 'hello'
+'with space' = 'hi'
+```
+
+### `disable-file`
+
+For these examples, formatting is enabled via CLI:
+
+```sh
+toml-fmt --config /dev/null --sort-keys --quote-keys remove --quote-style single -
+```
+
+#### `disable-file = ["all"]` (disable everything)
+
+Before:
+
+```toml
+# toml-fmt: disable-file = ["all"]
+
+"b" = 2
+"a" = 1
+```
+
+After:
+
+```toml
+# toml-fmt: disable-file = ["all"]
+
+"b" = 2
+"a" = 1
+```
+
+#### `disable-file = []` (disable nothing)
+
+Before:
+
+```toml
+# toml-fmt: disable-file = []
+
+"b" = 2
+"a" = 1
+```
+
+After:
+
+```toml
+# toml-fmt: disable-file = []
+
+a = 1
+b = 2
+```
+
+### `disable`
+
+For these examples, formatting is enabled via CLI:
+
+```sh
+toml-fmt --config /dev/null --sort-keys --quote-keys remove --quote-style single -
+```
+
+#### `disable = ["all"]` (disable node scope)
+
+Before:
+
+```toml
+a = 2
+# toml-fmt: disable = ["all"]
+"b" = 1
+```
+
+After:
+
+```toml
+a = 2
+# toml-fmt: disable = ["all"]
+"b" = 1
+```
+
+#### `disable = []` (disable nothing)
+
+Before:
+
+```toml
+a = 2
+# toml-fmt: disable = []
+"b" = 1
+```
+
+After:
+
+```toml
+a = 2
+# toml-fmt: disable = []
+b = 1
+```
+
 ## Override directives from the CLI
 
 Explicit CLI flags override Comment Directive formatting settings. For example,
