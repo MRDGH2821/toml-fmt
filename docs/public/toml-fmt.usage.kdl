@@ -1,6 +1,6 @@
 name toml-fmt
 bin toml-fmt
-version "0.2.1"
+version "0.3.0"
 about "Format TOML files to stdout without modifying them on disk."
 after_help #"""
 Examples:
