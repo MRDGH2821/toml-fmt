@@ -4,39 +4,6 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
-## Unreleased
-
-### Migration
-
-Sort settings now live under `[sort]`, `[default.sort]`, and
-`[override."...".sort]` as `keys`, `tables`, `arrays`, `inline_tables`,
-`method`, and `table_keys_order`. Comment Directive and Disable Mask names
-are `sort.keys`, `sort.tables`, `sort.arrays`, `sort.inline_tables`,
-`sort.method`, `sort.table_keys_order`, and `sort.array_tables_order`.
-The directive alias `method` still means `sort.method`.
-
-`sort.table_keys_order = "schema"` uses built-in Schema Order for
-`pyproject.toml` and `Cargo.toml`. The default remains `ascending`. Detecting
-those filenames does not enable sorting.
-
-In 0.3.0, flat `sort_keys`, `sort_tables`, `sort_arrays`,
-`sort_inline_tables`, and `sort_method` still parse and warn on stderr.
-The old directive and mask names `table_keys_order` and `array_tables_order`
-do the same. Mixing a flat key with the matching nested key, or mixing an
-old name with the new name in one file, exits `3`. 0.4.0 rejects leftover
-flat keys and old directive or mask names.
-
-Run `toml-fmt migrate` to preview the config rewrite, then
-`toml-fmt migrate --write` to apply it. `toml-fmt migrate PATH...` rewrites
-deprecated directive and mask names in those TOML files.
-
-`sort.tables` uses `sort.table_keys_order`, so `descending` reverses table
-sections and an explicit order overrides Schema Order for that pass.
-`toml-fmt migrate` leaves the current nested form
-`sort = { table_keys_order = "..." }` unchanged.
-
----
-
 ## [0.2.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.2.0..v0.2.1) - 2026-12-29
 
 ### Bug Fixes

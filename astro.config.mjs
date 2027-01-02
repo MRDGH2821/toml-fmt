@@ -39,7 +39,8 @@ export default defineConfig({
             {
               label: "CI and .editorconfig",
               slug: "guides/ci-and-editorconfig"
-            }
+            },
+            { label: "Migrate to 0.3.0", slug: "guides/migrating-to-0-3" }
           ]
         },
         {
