@@ -4,6 +4,81 @@ All notable changes to this project will be documented in this file. See [conven
 
 ---
 
+## [0.3.0](https://github.com/MRDGH2821/toml-fmt/compare/v0.2.1..v0.3.0) - 2027-01-02
+
+### Bug Fixes
+
+- preserve outer decor when sorting inline tables - ([8c8cf59](https://github.com/MRDGH2821/toml-fmt/commit/8c8cf595c0b4a456c2076dc654102a848e5c8fab)) - MRDGH2821
+- preserve outer decor when sorting arrays - ([933f91f](https://github.com/MRDGH2821/toml-fmt/commit/933f91f894a33feadb160d10204b2eafe88b2dcc)) - MRDGH2821
+- allow multiline arrays inside inline tables in TOML v1.0.0 - ([fcd1cb0](https://github.com/MRDGH2821/toml-fmt/commit/fcd1cb05b33c9bc9be47e18d17209925e46c2f8c)) - MRDGH2821
+- honor disable = ["sort.method"] at entry scope - ([f47c9a2](https://github.com/MRDGH2821/toml-fmt/commit/f47c9a24fd9d3292007b7c683b44085be8eb7806)) - MRDGH2821
+
+### Documentation
+
+- define Schema Order in the glossary - ([04c1bff](https://github.com/MRDGH2821/toml-fmt/commit/04c1bffc27baf2f70a4c1b49d6f495147d0a4a95)) - MRDGH2821
+- document Schema Order and renamed order directives - ([e6489c2](https://github.com/MRDGH2821/toml-fmt/commit/e6489c26fd6b9441bc04d7da350eeb5d3fa1403f)) - MRDGH2821
+- add Comment Directive before/after examples (#59) - ([17d335f](https://github.com/MRDGH2821/toml-fmt/commit/17d335f34c8f36b76a7b2aa52cad3e21d19f15a4)) - MRDGH2821
+- add expand.tables and collapse.tables examples (#59) - ([e0b79e7](https://github.com/MRDGH2821/toml-fmt/commit/e0b79e785a4772be37d65596db575dd121976e3a)) - MRDGH2821
+- fix CLI flags for collapse.skip_on_max_line_length example - ([7470fe6](https://github.com/MRDGH2821/toml-fmt/commit/7470fe6d3dfe1600320acc1c6c08d8f1828b5043)) - MRDGH2821
+- add before/after examples for disable masks - ([2738ff4](https://github.com/MRDGH2821/toml-fmt/commit/2738ff4c8c9545ff080f25a55f5e943523a6dda6)) - MRDGH2821
+- add Before/After examples for every config key - ([0595b42](https://github.com/MRDGH2821/toml-fmt/commit/0595b427bf0fdc7a7b79262b6151e7e9dbb6edbf)) - MRDGH2821
+- match configuration example labels to the issue brief - ([d30d0f3](https://github.com/MRDGH2821/toml-fmt/commit/d30d0f35ec2ee04fcfc899336b52b3965124e260)) - MRDGH2821
+- note Markdown limits on configuration example output - ([8f76b7c](https://github.com/MRDGH2821/toml-fmt/commit/8f76b7c0f4a6e321e2940ce505e48087dcce1f02)) - MRDGH2821
+- add Comment Directive and Disable Mask example gallery - ([98ad9ee](https://github.com/MRDGH2821/toml-fmt/commit/98ad9ee5da7f812814383e89e3df88560bf5db8b)) - MRDGH2821
+- link directive index entries to section anchors to fix jscpd clone - ([edf49ea](https://github.com/MRDGH2821/toml-fmt/commit/edf49eafb4640ec78732dec3efeb114a119b137e)) - MRDGH2821
+- refine glossary and ADR disable-mask contracts - ([66fcee8](https://github.com/MRDGH2821/toml-fmt/commit/66fcee8717161b4463d129eab967fb3bde8b3925)) - MRDGH2821
+- move 0.3.0 migration notes to a dedicated guide - ([7fb0a9f](https://github.com/MRDGH2821/toml-fmt/commit/7fb0a9fe2f26830a3ee05b60577cf56fce3eafc3)) - MRDGH2821
+- fix accuracy conflicts across reference, guides, and galleries - ([e1bbcb5](https://github.com/MRDGH2821/toml-fmt/commit/e1bbcb5b3ad8fb302ae17f7b2eabf43924f7618f)) - MRDGH2821
+- trim README to minimal quickstart and docs links - ([ba2d69a](https://github.com/MRDGH2821/toml-fmt/commit/ba2d69af92a10c384c1b7f8aea792d5a9a5f0640)) - MRDGH2821
+- add minimal install guide to README - ([a9e983b](https://github.com/MRDGH2821/toml-fmt/commit/a9e983bb4740b3a9585a0e172d405c5f671b142b)) - MRDGH2821
+- add mise install command to README - ([09871ba](https://github.com/MRDGH2821/toml-fmt/commit/09871ba7f12efa73534544ca55ba62db9d2da041)) - MRDGH2821
+
+### Features
+
+- nest sort options under [sort] - ([00965eb](https://github.com/MRDGH2821/toml-fmt/commit/00965ebbcec963aa9d27273cfab741ff02fa64f4)) - MRDGH2821
+- add Schema Order for manifest table keys - ([3b30597](https://github.com/MRDGH2821/toml-fmt/commit/3b305975df4641c897500d7222698e7709e51d12)) - MRDGH2821
+- rename order directives under sort - ([be49c43](https://github.com/MRDGH2821/toml-fmt/commit/be49c43186465a4e4d9b5dd95a082bf6a4bd00e2)) - MRDGH2821
+- add CLI flags for sort order - ([4ae4dc7](https://github.com/MRDGH2821/toml-fmt/commit/4ae4dc7419a5ab0d981be50a50f5f8e6afb26c0f)) - MRDGH2821
+- rewrite deprecated directive names with migrate - ([3594aa9](https://github.com/MRDGH2821/toml-fmt/commit/3594aa91e0a1acada177378bc87dce10e7803418)) - MRDGH2821
+
+### Miscellaneous Chores
+
+- **(copier)** update template - ([f930c8b](https://github.com/MRDGH2821/toml-fmt/commit/f930c8b9644adee75fbf20c4f2705ca6301ebf0c)) - MRDGH2821
+- **(copier)** update template - ([ac10e80](https://github.com/MRDGH2821/toml-fmt/commit/ac10e804d183edc4b25a19c1085083ebcf8e444c)) - MRDGH2821
+- **(github)** remove unused plan job from release workflow - ([e9f7a4e](https://github.com/MRDGH2821/toml-fmt/commit/e9f7a4e0876de67658ef735a2b8829011ab41b6a)) - MRDGH2821
+- **(jscpd)** ignore configuration-examples in jscpd - ([e15dd5f](https://github.com/MRDGH2821/toml-fmt/commit/e15dd5fe271d0673514bf057881cc57621fd685a)) - MRDGH2821
+- **(jscpd)** relax threshold to unblock MegaLinter - ([4df2c71](https://github.com/MRDGH2821/toml-fmt/commit/4df2c717709d26f0f2ee9dab4a71a1d48444726b)) - MRDGH2821
+- **(jscpd)** ignore specific duplicate offenders for threshold=0 - ([fe0bbd2](https://github.com/MRDGH2821/toml-fmt/commit/fe0bbd20ba8a7299ea171515db5a770b4536af43)) - MRDGH2821
+- **(jscpd)** ignore comment-directive-examples in jscpd - ([a1d4535](https://github.com/MRDGH2821/toml-fmt/commit/a1d4535aae90fe67f363ae00297c0c721b4a33c5)) - MRDGH2821
+- log issue 53 implementation - ([ba037c9](https://github.com/MRDGH2821/toml-fmt/commit/ba037c9983d24453a1316feccee488b6832221c4)) - MRDGH2821
+- log issue 53 verification - ([7fbee12](https://github.com/MRDGH2821/toml-fmt/commit/7fbee12dada3f372629c36f9c9aad0dfceb5ac96)) - MRDGH2821
+- merge pull request #62 from MRDGH2821/MRDGH2821/fix/v1-multiline-arrays - ([c8bf8af](https://github.com/MRDGH2821/toml-fmt/commit/c8bf8afaa6f15dced337fd186028295c45cd6b12)) - Mihir Rabade
+- merge main into preserve-sort-comments - ([f560a7b](https://github.com/MRDGH2821/toml-fmt/commit/f560a7bd1bbbb6261b5e4dbc890384a6da4c9562)) - MRDGH2821
+- merge pull request #63 from MRDGH2821/MRDGH2821/fix/preserve-sort-comments - ([2c8d5ce](https://github.com/MRDGH2821/toml-fmt/commit/2c8d5ced885fbbd6f258ca7d013094cf7ebf24b5)) - Mihir Rabade
+- merge main into nest-sort-config - ([137458e](https://github.com/MRDGH2821/toml-fmt/commit/137458e0a6dbf1ff636cf5e9fb9a0d3875ee25b7)) - MRDGH2821
+- merge pull request #64 from MRDGH2821/MRDGH2821/feat/nest-sort-config - ([8f4adc1](https://github.com/MRDGH2821/toml-fmt/commit/8f4adc1cb40dd5eff25533dffd1dae650b6bdfe4)) - Mihir Rabade
+- merge pull request #65 from MRDGH2821/MRDGH2821/docs/schema-order - ([596c228](https://github.com/MRDGH2821/toml-fmt/commit/596c2285a205a3c359169588673dc1463bebd0b4)) - Mihir Rabade
+- update lockfile - ([16b7609](https://github.com/MRDGH2821/toml-fmt/commit/16b7609739f6d092431a395269102259f31db0bc)) - MRDGH2821
+- merge pull request #66 from MRDGH2821/dev - ([186da1f](https://github.com/MRDGH2821/toml-fmt/commit/186da1fbb8e216b397be3a78aadf3926f24844a6)) - Mihir Rabade
+- merge pull request #67 from MRDGH2821/MRDGH2821/refactor/atomic-schema-order-commits - ([ea635eb](https://github.com/MRDGH2821/toml-fmt/commit/ea635ebf19a89c910b8427c469607501f075c89f)) - Mihir Rabade
+- merge pull request #69 from MRDGH2821/MRDGH2821/docs/comment-directives-before-after-59 - ([5aee9c8](https://github.com/MRDGH2821/toml-fmt/commit/5aee9c82d5b781cca87d498c0453e0a8ff96186e)) - Mihir Rabade
+- merge pull request #70 from MRDGH2821/MRDGH2821/docs/comment-directives-before-after-59 - ([6114cf9](https://github.com/MRDGH2821/toml-fmt/commit/6114cf9f78d23b2645e3fbed7e133b7e0aa78b69)) - Mihir Rabade
+- merge pull request #71 from MRDGH2821/MRDGH2821/fix/megalinter-jscpd-clone - ([8df2daf](https://github.com/MRDGH2821/toml-fmt/commit/8df2dafee5a4455794a99d9dd4cb95a6ccfa0d73)) - Mihir Rabade
+- merge pull request #72 from MRDGH2821/MRDGH2821/fix/v0.3.0-accuracy - ([92eb9c3](https://github.com/MRDGH2821/toml-fmt/commit/92eb9c39ec62ac2dc91f5d8801e11d3e48d13614)) - Mihir Rabade
+
+### Tests
+
+- cover v1.0.0 multiline arrays in inline tables - ([d14a800](https://github.com/MRDGH2821/toml-fmt/commit/d14a800853e490cf6cec56806786b77944706ba8)) - MRDGH2821
+- align Schema Order tests with the reviewed suite - ([c1bb9e1](https://github.com/MRDGH2821/toml-fmt/commit/c1bb9e166f8d5b1137bca03ff4692fb3cfe2be66)) - MRDGH2821
+- increase gallery test timeout to avoid CI flake - ([bcb4293](https://github.com/MRDGH2821/toml-fmt/commit/bcb42932344e30a8b057e5d261647800d223d85e)) - MRDGH2821
+- tighten config-examples gallery assertions - ([cff2c3b](https://github.com/MRDGH2821/toml-fmt/commit/cff2c3b8b5b958b5f9a3ddfed9da0fa77011e5da)) - MRDGH2821
+
+### Build
+
+- **(mise)** update lockfile - ([17fb52f](https://github.com/MRDGH2821/toml-fmt/commit/17fb52ffcc84c8803c249afa02a01edf852dd53b)) - MRDGH2821
+
+---
+
 ## [0.2.1](https://github.com/MRDGH2821/toml-fmt/compare/v0.2.0..v0.2.1) - 2026-12-29
 
 ### Bug Fixes
