@@ -37,7 +37,7 @@ Place an ordinary formatting `# toml-fmt:` directive directly above the
 header:
 
 ```toml
-# toml-fmt: array_tables_order = "ascending", method = "version_sort"
+# toml-fmt: sort.array_tables_order = "ascending", method = "version_sort"
 [[tools]]
 name = "ruff"
 

@@ -3,7 +3,7 @@ description: Before/After examples for ascending, descending, and Schema Order.
 title: sort.table_keys_order examples
 ---
 
-`sort.table_keys_order` chooses order only. Enable `sort.keys` or `sort.tables` to apply it. `schema` uses Schema Order for `pyproject.toml` and `Cargo.toml`.
+In config files, `sort.table_keys_order` chooses order only (enable `sort.keys` or `sort.tables` to apply it); as a Comment Directive it also enables sorting for that scope. `schema` uses Schema Order for `pyproject.toml` and `Cargo.toml`.
 
 Every Before/After example pins `respect_editorconfig = false`.
 

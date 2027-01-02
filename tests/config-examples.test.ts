@@ -284,7 +284,8 @@ function sectionTriples(markdown: string): VisualTriple[] {
       const sectionCommand = fences
         .findLast((fence) => fence.lang === "sh" && fence.index < config.index)
         ?.body.trim();
-      const slice = section.body.slice(0, after.index);
+      const prevEnd = i === 0 ? 0 : tomlFences[i - 1].index;
+      const slice = section.body.slice(prevEnd, after.index);
       triples.push({
         heading: section.heading,
         isDirective,
@@ -308,24 +309,47 @@ function directiveTriples(markdown: string): VisualTriple[] {
   return sectionTriples(markdown).filter((triple) => triple.isDirective);
 }
 
+function headingSlug(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[`*_~]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+function hasHeadingAnchor(markdown: string, anchor: string): boolean {
+  const headings = [...markdown.matchAll(/^#{1,6}\s+(.+)$/gm)];
+  return headings.some((match) => headingSlug(match[1]) === anchor);
+}
+
 function stdoutMatchesAfter(
   stdout: string,
   after: string,
-  config: string
+  config: string,
+  crlfInput: boolean
 ): void {
-  if (stdout === after) return;
+  const explicitLf = /end_of_line\s*=\s*"lf"/.test(config);
   const wantsCrlf =
-    /end_of_line\s*=\s*"crlf"/.test(config) || stdout.includes("\r\n");
+    /end_of_line\s*=\s*"crlf"/.test(config) || (crlfInput && !explicitLf);
+  const disablesFinalNewline = /insert_final_newline\s*=\s*false/.test(config);
+
   if (wantsCrlf) {
     expect(stdout.includes("\r\n")).toBe(true);
-    expect(stdout.replace(/\r\n/g, "\n")).toBe(after);
+    expect(stdout.replace(/\r\n/g, "").includes("\n")).toBe(false);
+    const normalized = stdout.replace(/\r\n/g, "\n");
+    if (disablesFinalNewline) {
+      expect(normalized.endsWith("\n")).toBe(false);
+      expect(normalized + "\n").toBe(after);
+      return;
+    }
+    expect(normalized).toBe(after);
     return;
   }
-  if (
-    /insert_final_newline\s*=\s*false/.test(config) &&
-    !stdout.endsWith("\n") &&
-    after.endsWith("\n")
-  ) {
+
+  expect(stdout.includes("\r\n")).toBe(false);
+  if (disablesFinalNewline) {
+    expect(stdout.endsWith("\n")).toBe(false);
     expect(stdout + "\n").toBe(after);
     return;
   }
@@ -344,7 +368,7 @@ function verifyTriple(triple: VisualTriple, label: string): void {
     crlfInput: triple.crlfInput
   });
   expect(result.status, label + "\n" + result.stderr).toBe(0);
-  stdoutMatchesAfter(result.stdout, after, triple.config);
+  stdoutMatchesAfter(result.stdout, after, triple.config, triple.crlfInput);
 }
 
 describe("configuration examples gallery", () => {
@@ -375,6 +399,18 @@ describe("configuration examples gallery", () => {
     expect(index).toContain("[override.");
     expect(index.toLowerCase()).toContain("precedence");
     expect(visualTriples(index).length).toBe(0);
+    const links = [
+      ...index.matchAll(
+        /\/toml-fmt\/reference\/configuration-examples\/([a-z0-9-]+)\//g
+      )
+    ];
+    expect(links.length).toBeGreaterThan(0);
+    for (const match of links) {
+      expect(
+        existsSync(join(EXAMPLES_DIR, match[1] + ".md")),
+        "broken index link: " + match[0]
+      ).toBe(true);
+    }
   });
 
   test("configuration reference links the index and each checklist key", () => {
@@ -498,6 +534,14 @@ describe("configuration examples gallery", () => {
             ).toBe(exit);
             const expected = stdout === "\n" ? "" : stdout;
             expect(result.stdout, item.slug + " stdout").toBe(expected);
+            const stderrFence = fences.find((fence) =>
+              fence.info.includes("stderr")
+            );
+            if (stderrFence) {
+              expect(result.stderr, item.slug + " stderr").toBe(
+                stderrFence.body
+              );
+            }
           }
           continue;
         }
@@ -548,6 +592,18 @@ describe("comment directive examples gallery", () => {
       expect(index).toContain(
         "/toml-fmt/reference/configuration-examples/" + item.slug + "/"
       );
+    }
+    const anchorLinks = [
+      ...index.matchAll(/\/toml-fmt\/reference\/([^)#]+?)\/#([a-z0-9-]+)/g)
+    ];
+    expect(anchorLinks.length).toBeGreaterThan(0);
+    for (const match of anchorLinks) {
+      const target = join(DOCS_DIR, "reference", match[1] + ".md");
+      expect(existsSync(target), "missing target for " + match[0]).toBe(true);
+      expect(
+        hasHeadingAnchor(readFileSync(target, "utf8"), match[2]),
+        "missing anchor #" + match[2] + " in " + target
+      ).toBe(true);
     }
   });
 

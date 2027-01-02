@@ -15,7 +15,7 @@ node-scoped option in `disable`; an empty array disables nothing.
 
 A disabled option takes precedence over config files and explicit CLI flags.
 Masks combine by union down the scope chain. Each disabled option acts as a
-barrier for its matching pass. For example, an entry with `sort_keys` disabled
+barrier for its matching pass. For example, an entry with `sort.keys` disabled
 keeps its position while enabled siblings sort, and a table with
 `collapse.table_depth` disabled is not collapsed while enabled sibling tables
 still reshape. Other formatter options still run.

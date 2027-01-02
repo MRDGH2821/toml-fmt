@@ -291,10 +291,13 @@ fn sort_table_recursive(
             continue;
         }
         let entry_dir = directives.effective_entry_directive(path);
-        let entry_method = cli
-            .sort_method
-            .or(entry_dir.sort_method)
-            .unwrap_or(effective_method);
+        let entry_method = if entry_mask.contains(FormatterOption::SortMethod) {
+            config.sort_method
+        } else {
+            cli.sort_method
+                .or(entry_dir.sort_method)
+                .unwrap_or(effective_method)
+        };
         let entry_sort_arrays = !entry_mask.contains(FormatterOption::SortArrays)
             && cli.sort_arrays.unwrap_or(effective_sort_arrays);
         let entry_sort_inline = !entry_mask.contains(FormatterOption::SortInlineTables)

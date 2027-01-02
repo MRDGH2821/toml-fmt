@@ -19,7 +19,7 @@ toml-fmt --config toml-fmt.toml example.toml
 
 ## Comment Directive: `disable-file = ["all"]`
 
-`all` disables every formatter option and leaves the file unchanged.
+`all` disables every formatter option and leaves the file unchanged after TOML parsing, `v1.0.0` validation (when enabled), and Comment Directive validation.
 
 Config:
 

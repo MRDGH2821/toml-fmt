@@ -74,8 +74,10 @@ In `disable-file`, `all` disables every formatter option. In node-level
 disables nothing.
 `toml_version` is always validated, so it is not accepted in a mask.
 `sort.method` selects the comparison method for active sorting passes.
-Disabling it ignores CLI and directive method overrides for that scope and
-keeps the config-file `sort.method`.
+Disabling it ignores CLI and directive method overrides for that scope: table
+and entry scopes keep the config-file `sort.method`, while an array-of-tables
+group keeps the matched rule's `method` when set or falls back to the
+config-file `sort.method`.
 `end_of_line`, `insert_final_newline`, and `trim_trailing_whitespace` apply to
 the whole file and are rejected as individual entries inside node-level `disable`.
 
@@ -99,8 +101,9 @@ the whole file and are rejected as individual entries inside node-level `disable
 | `collapse.commented_only_tables`                                                 | Do not collapse tables that contain only comments.                                                                                     |
 | `collapse.skip_on_max_line_length`                                               | Turn off the line-width skip rule so collapse can proceed.                                                                             |
 | `sort.keys`, `sort.tables`, `sort.arrays`, `sort.inline_tables`                  | Skip that sorting pass for the scope.                                                                                                  |
-| `sort.table_keys_order`, `sort.array_tables_order`                               | Keep ascending order for that scope. Disabling `sort.table_keys_order` ignores `schema`, `descending`, and CLI or directive overrides. |
-| `sort.method`                                                                    | Ignore CLI and directive `sort.method` overrides for the scope.                                                                        |
+| `sort.table_keys_order`                                                          | Keep ascending order for that scope, ignoring `schema`, `descending`, and CLI or directive overrides.                                  |
+| `sort.array_tables_order`                                                        | Skip reordering the `[[...]]` group completely (preserving source order).                                                              |
+| `sort.method`                                                                    | Ignore CLI and directive `sort.method` overrides for the scope (table/entry keep config `sort.method`; AOT keeps rule or config).      |
 | `quote.keys`, `quote.style`                                                      | Preserve key quoting or quote style for the scope.                                                                                     |
 | `trim_trailing_whitespace`                                                       | Skip trailing-whitespace trimming. `disable-file` only.                                                                                |
 | `all`                                                                            | Disable every option listed above in `disable-file`; in node-level `disable`, disable every node-scoped option.                        |

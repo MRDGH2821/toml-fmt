@@ -21,14 +21,22 @@ CLI flags stay `--sort-keys`, `--sort-tables`, `--sort-arrays`,
 `--sort-inline-tables`, and `--sort-method`. `--sort-table-keys-order` and
 `--sort-array-tables-order` set order only.
 
-Comment Directive and Disable Mask names are `sort.keys`, `sort.tables`,
-`sort.arrays`, `sort.inline_tables`, and `sort.method`. The directive alias
-`method` remains valid for `sort.method`. Comment Directive and Disable Mask
-names for the order settings are `sort.table_keys_order` and
-`sort.array_tables_order`. `table_keys_order` and `array_tables_order` still
-parse in 0.3.0 and warn. Disabling `sort.method` ignores CLI and
-directive method overrides for that scope and keeps the config-file method.
-This supersedes the ADR 0006 statement that `sort_method` is not a mask name.
+Disable Mask names for sort options are `sort.keys`, `sort.tables`,
+`sort.arrays`, `sort.inline_tables`, `sort.method`, `sort.table_keys_order`,
+and `sort.array_tables_order`. Comment Directive keys for sort options are
+`sort.method`, `sort.table_keys_order`, and `sort.array_tables_order` (the
+boolean sort passes remain config- and CLI-only, not directive keys). The
+directive alias `method` remains valid for `sort.method`. Old directive and
+mask names `table_keys_order`, `array_tables_order`, and `sort_method` (plus
+old mask names `sort_keys`, `sort_tables`, `sort_arrays`, and
+`sort_inline_tables`) still parse in 0.3.0 and warn.
+
+Disabling `sort.table_keys_order` forces ascending order for that scope,
+whereas disabling `sort.array_tables_order` skips reordering that `[[...]]`
+group completely (preserving source order). Disabling `sort.method` ignores CLI
+and directive method overrides for that scope: table and entry scopes keep the
+config-file `sort.method`, while an array-of-tables group keeps the matched
+rule's `method` when set or falls back to the config-file `sort.method`.
 
 ## Deprecation window
 
@@ -39,11 +47,11 @@ Mixing an old name and the matching new name in one file's directives or
 masks exits `3`. In `0.4.0`, leftover flat keys and old directive or mask
 names fail with exit `3`.
 
-`toml-fmt migrate` with no paths rewrites config files. `toml-fmt migrate
+`toml-fmt migrate` with no paths rewrites the resolved config file. `toml-fmt migrate
 PATH...` rewrites deprecated directive and Disable Mask names in those TOML
 files. Dry-run is the default. `--write` applies the rewrite. A table or file
 that already has both the old name and the matching new name is a conflict:
-migrate reports it and does not write.
+migrate reports it and does not write any files.
 
 ## Considered Options
 

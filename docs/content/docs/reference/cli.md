@@ -126,8 +126,10 @@ part of the key name.
 | `--quote-style <VALUE>`             | `preserve`, `double`, `single`      | `preserve`          | `quote.style`                     |
 
 `--sort-table-keys-order` and `--sort-array-tables-order` set order only. They
-override config and Comment Directives. A Disable Mask still wins. Disabling
-an order option keeps ascending order for that scope.
+override config and Comment Directives. A Disable Mask still wins: disabling
+`sort.table_keys_order` keeps ascending order for that scope, whereas disabling
+`sort.array_tables_order` skips reordering that `[[...]]` group completely
+(preserving source order).
 
 Array-of-Tables Sort Rules (`[[sort.array_of_tables]]`) are configured in
 TOML config files. `--sort-array-tables-order` overrides a matched rule's
@@ -204,13 +206,14 @@ With `PATH` arguments, migrate rewrites deprecated Comment Directive and
 Disable Mask names in those TOML files and directories: `sort_keys`,
 `sort_tables`, `sort_arrays`, `sort_inline_tables`, `sort_method`,
 `table_keys_order`, and `array_tables_order`. It writes the dotted form and
-does not format the files. `--config` or `--xdg` may be combined with paths.
+does not format the files. `--config` or `--xdg` may be combined with paths to
+migrate both the selected config file and the target TOML files.
 A directory walk skips `.git`, non-`.toml` files, and files matched by
 `ignore_files`. An explicit file path is still rewritten.
 
 The default is a dry-run that prints the planned changes. `--write` applies
-them. If a table or file already sets both an old name and the matching new
-name, migrate reports the conflict and does not write that file. `migrate -`
+them. If any table or file already sets both an old name and the matching new
+name, migrate reports the conflict and does not write any files. `migrate -`
 exits `2`.
 
 Without `--config` or `--xdg`, config migrate uses the project config
@@ -242,9 +245,9 @@ even if another file also needed formatting.
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                                                                                                                                                                                                    |
-| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                                                                                                                                                                                           |
-| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, `--expand-table-depth > --collapse-table-depth`, obsolete `--indent-width` / `--line-width` / `--table-depth` / `--skip-collapse-on-line-width`, `--in-place` with stdin, bare `toml-fmt` in a TTY, or invalid `completion` / `init` invocation. |
-| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, or file IO error.                                                                                                                                                                                                                   |
+| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success, all inputs already formatted, `--help`/`--version`, or `BrokenPipe` on stdout.                                                                                                                                                                                                                                                                                                                                   |
+| `1`  | One or more inputs need formatting under `--check` or `--diff` (with no errors).                                                                                                                                                                                                                                                                                                                                          |
+| `2`  | CLI usage error: invalid flag/argument, duplicate scalar flag, `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, `--expand-table-depth > --collapse-table-depth`, obsolete `--indent-width` / `--line-width` / `--table-depth` / `--skip-collapse-on-line-width`, `--in-place` with stdin, bare `toml-fmt` in a TTY, `migrate -`, `--config` combined with `--xdg`, or invalid `completion` / `init` invocation. |
+| `3`  | Parse, TOML v1.0.0 validation, config, Comment Directive, completion install/IO, `init` refusing an existing target without `--force`, `migrate` errors (missing config, conflict, or IO), or file IO error.                                                                                                                                                                                                              |

@@ -21,11 +21,11 @@ A file-glob-scoped configuration block that layers settings on top of base confi
 _Avoid_: File rule, scoped config
 
 **Array-of-Tables Sort Rule**:
-A configuration rule with a path selector that orders the elements of a `[[...]]` array by a chosen key's value, defaulting to each element's first key as written in source. Scoped to specific files via a File Override.
+A configuration rule with a path selector that orders the elements of a `[[...]]` array by a chosen key's value, defaulting to each element's first key as written in source. It may be unscoped (in base configuration) or scoped to specific files via a File Override.
 _Avoid_: Table sort rule, custom order
 
 **Schema Order**:
-A table-key order that places keys named by the built-in `pyproject.toml` or `Cargo.toml` metadata first, then leaves every other key in its source order.
+A table-key order that applies built-in manifest ordering rules for `pyproject.toml` and `Cargo.toml`. Schema-defined sections place known keys first and keep unlisted keys in source order, while other sections apply their section-specific ordering or fall back to the configured sort method.
 _Avoid_: Schema-aware sort, Tombi order
 
 **Comment Directive**:

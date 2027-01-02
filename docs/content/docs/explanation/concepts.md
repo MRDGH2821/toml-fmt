@@ -92,8 +92,9 @@ For each input, `toml-fmt` runs these passes in order:
 7. Sort keys, tables, arrays, and inline tables.
 8. Format spacing, indentation, trailing commas, line width, and alignment.
 9. Trim trailing whitespace outside multiline strings (when enabled via
-   `.editorconfig` and not disabled by a `disable-file` mask), apply
-   final newline policy, and emit the resolved line ending.
+   `.editorconfig`, `toml-fmt.toml`, or `--trim-trailing-whitespace` and not
+   disabled by a `disable-file` mask), apply final newline policy, and emit
+   the resolved line ending.
 
 ## `version_sort` vs `lexicographic`
 
