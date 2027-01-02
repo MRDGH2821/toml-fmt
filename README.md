@@ -7,6 +7,13 @@ built on `toml_edit` for comment-preserving structural edits.
 
 ## Install
 
+- **With [mise](https://mise.jdx.dev/):**
+
+```sh
+mise use -g packslip:MRDGH2821/toml-fmt  # verifies packslip signature
+# or: mise use -g github:MRDGH2821/toml-fmt
+```
+
 - **Prebuilt binary:** download the archive for your OS/architecture (Linux,
   macOS, or Windows; `x86_64` or `aarch64`) from
   [GitHub Releases](https://github.com/MRDGH2821/toml-fmt/releases) and place
