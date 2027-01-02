@@ -79,8 +79,11 @@ flags still override it.
 
 ## Override settings on the CLI
 
-Every scalar TOML config key in `snake_case` maps to a `kebab-case` CLI flag.
-Array-of-Tables Sort Rules have no CLI flag:
+Most scalar TOML config keys map to matching `kebab-case` CLI flags (with
+nested table prefixes such as `--expand-table-depth` and `--sort-keys`; note
+that `collapse.skip_on_max_line_length` maps to
+`--skip-collapse-on-max-line-length`, and `--sort-array-tables-order` is a
+CLI-only order override). Array-of-Tables Sort Rules have no CLI flag:
 
 ```sh
 toml-fmt --max-line-length 100 --align-entries --sort-keys=false config.toml
@@ -107,4 +110,6 @@ with `--trim-trailing-whitespace`. Document-level
 file.
 
 See the [Configuration reference](/toml-fmt/reference/configuration/) for
-every key and default.
+every key and default. If you are upgrading flat `sort_*` keys or old
+directive/mask names from `0.2.x`, see
+[Migrate to 0.3.0](/toml-fmt/guides/migrating-to-0-3/).

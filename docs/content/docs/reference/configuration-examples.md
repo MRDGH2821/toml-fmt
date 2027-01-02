@@ -37,8 +37,9 @@ keys = true
 
 `[override."<path-or-glob>"]` layers settings on matching files. Matching
 overrides apply in top-to-bottom source order on top of `[default]`. Scalar
-keys use later-wins replacement. `expand.tables` and `collapse.tables` are
-valid only inside an override. Stdin never matches an override.
+keys use later-wins replacement. In config files, `expand.tables` and
+`collapse.tables` are valid only inside an override. Stdin never matches an
+override.
 
 ## Core
 

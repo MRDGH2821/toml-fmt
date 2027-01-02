@@ -3,7 +3,7 @@ description: Before/After examples for trim_trailing_whitespace false and true.
 title: trim_trailing_whitespace examples
 ---
 
-`trim_trailing_whitespace` strips trailing spaces on ordinary lines and preserves multiline strings.
+`trim_trailing_whitespace` strips trailing spaces and tabs on ordinary lines and preserves multiline strings and comment lines.
 
 Every Before/After example pins `respect_editorconfig = false`.
 

@@ -19,12 +19,18 @@ fails with exit code `2`.
 **Fix:** Provide one or more file or directory paths when using `-i`, or omit
 `-i` to write formatted TOML to stdout.
 
-## Exit code 2: `expected a positive integer, got 0`
+## Exit code 2: invalid width/length or obsolete flag
 
 **Symptom:** `--indent-size 0`, `--tab-width 0`, `--max-line-length 0`, or
-obsolete `--indent-width` / `--line-width` fails with exit code `2`.
+obsolete `--indent-width` / `--line-width` fails with exit code `2`:
 
-**Fix:** Pass an integer `>= 1`. Only `table_blank_lines`,
+- `--tab-width 0`: `expected a positive integer, got 0`
+- `--indent-size 0`: `expected a positive integer or "tab", got "0"`
+- `--max-line-length 0`: `expected a positive integer or "off", got "0"`
+- `--indent-width` / `--line-width`: unknown flag error
+
+**Fix:** Pass an integer `>= 1` (and replace obsolete flags with the
+`.editorconfig`-matching names). Only `table_blank_lines`,
 `allowed_blank_lines`, `expand.table_depth`, and `collapse.table_depth` accept
 `0`.
 
@@ -43,7 +49,7 @@ Omitting `=<BOOL>` on these flags sets the flag to `true` and treats the next
 argument as a path. Presence-only switches such as `--check` or `--in-place`
 cannot be disabled with `=false`.
 
-## Exit code 3: `unknown field 'indent_width'` or `'line_width'`
+## Exit code 3: ``unknown field `indent_width` `` or `` `line_width` ``
 
 **Symptom:** Putting obsolete `indent_width` or `line_width` in a project config
 (`toml-fmt.toml` or `.config/toml-fmt.toml`) fails with exit code `3` and an

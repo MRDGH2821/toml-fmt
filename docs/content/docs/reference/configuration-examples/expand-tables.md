@@ -3,7 +3,7 @@ description: Before/After examples for File Override expand.tables path matching
 title: expand.tables examples
 ---
 
-`expand.tables` is valid only inside `[override."<path-or-glob>"]`. Matching files keep the listed paths as `[table]` headers.
+In config files, `expand.tables` is valid only inside `[override."<path-or-glob>"]`. Matching files keep the listed paths as `[table]` headers.
 
 Every Before/After example pins `respect_editorconfig = false`.
 

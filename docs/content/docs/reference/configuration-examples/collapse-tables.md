@@ -3,7 +3,7 @@ description: Before/After examples for File Override collapse.tables path matchi
 title: collapse.tables examples
 ---
 
-`collapse.tables` is valid only inside `[override."<path-or-glob>"]`. Matching files collapse the listed paths into dotted keys.
+In config files, `collapse.tables` is valid only inside `[override."<path-or-glob>"]`. Matching files collapse the listed paths into dotted keys.
 
 Every Before/After example pins `respect_editorconfig = false`.
 

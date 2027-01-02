@@ -22,6 +22,7 @@ toml-fmt --config custom.toml .     # use an explicit config file
 toml-fmt --toml-version v1.0.0 .    # validate and emit strict TOML v1.0.0
 toml-fmt -- -dash-prefixed.toml     # option terminator for leading-dash paths
 toml-fmt init                       # write a commented starter config file
+toml-fmt migrate                    # preview sorting config/directive migration
 toml-fmt completion zsh             # print a shell completion script
 ```
 
@@ -30,7 +31,7 @@ boolean formatting flags accept `=true` / `=false` (e.g.,
 `--collapse-empty-tables=false`); passing one without `=<BOOL>` sets it to
 `true`. Presence-only switches such as `--check`, `--diff`, and `--in-place`
 are enabled by their presence and cannot be disabled with `=false`. See the CLI
-reference for the `completion` and `init` subcommands.
+reference for the `completion`, `init`, and `migrate` subcommands.
 
 Diagnostics are written to stderr prefixed with `toml-fmt:` (respecting
 `NO_COLOR` and TTY detection).
