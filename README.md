@@ -5,6 +5,21 @@
 A general-purpose Rust TOML formatter CLI targeting **TOML v1.1.0** by default,
 built on `toml_edit` for comment-preserving structural edits.
 
+## Install
+
+- **Prebuilt binary:** download the archive for your OS/architecture (Linux,
+  macOS, or Windows; `x86_64` or `aarch64`) from
+  [GitHub Releases](https://github.com/MRDGH2821/toml-fmt/releases) and place
+  `toml-fmt` on your `PATH`. Releases include a signed `packslip.sigstore.json`
+  bundle.
+- **From source** (requires Rust edition `2024`):
+
+```sh
+cargo install --git https://github.com/MRDGH2821/toml-fmt.git
+```
+
+Verify the installation with `toml-fmt --version`.
+
 ## Quick start
 
 `toml-fmt` prints formatted TOML to **stdout** by default. Pass `-i` /
