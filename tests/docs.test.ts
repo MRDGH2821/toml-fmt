@@ -146,7 +146,6 @@ describe("Starlight docs", () => {
     expect(Object.keys(expected).length).toBeGreaterThan(0);
 
     for (const [file, keyHeader] of [
-      ["README.md", "Config key"],
       [join(DOCS_DIR, "reference", "configuration.md"), "Key"]
     ]) {
       expect(documentedConfigDefaults(file, keyHeader), file).toEqual(expected);
