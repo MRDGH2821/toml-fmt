@@ -1928,3 +1928,24 @@ k = \"v\"
 "
     );
 }
+
+#[test]
+fn disable_sort_method_on_entry_ignores_cli_and_directive_overrides() {
+    let input = "\
+# toml-fmt: disable = [\"sort.method\"], sort.method = \"version_sort\"
+items = [\"a10\", \"a2\", \"a1\"]
+";
+    let mut cfg = Config {
+        sort_arrays: true,
+        sort_method: SortMethod::Lexicographic,
+        ..Config::default()
+    };
+    cfg.cli_overrides.sort_method = Some(SortMethod::VersionSort);
+    assert_eq!(
+        assert_idempotent(input, &cfg),
+        "\
+# toml-fmt: disable = [\"sort.method\"], sort.method = \"version_sort\"
+items = [\"a1\", \"a10\", \"a2\"]
+"
+    );
+}
